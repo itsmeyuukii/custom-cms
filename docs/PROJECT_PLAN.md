@@ -44,7 +44,10 @@ SECURITY_REVIEW #3),
 [FORM_ERRORS_PLAN.md](FORM_ERRORS_PLAN.md) (design for showing admin
 form errors to editors instead of a generic error screen),
 [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md) (design for checking block
-image and link URLs, for SECURITY_REVIEW #8 and #9)
+image and link URLs, for SECURITY_REVIEW #8 and #9),
+[TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md) (design for inferring
+collection data and block prop types from their configs, with blocks
+moving to the Collections field config, defined only in code)
 
 ---
 
@@ -198,6 +201,14 @@ default sequence, not a locked contract.
     limited to this site and Vercel Blob, Hero links can't be
     `javascript:`, checked on write (Ajv formats) and on render, and
     the CSP's `img-src` narrowed to match.
+13. **Typed config** — design in [TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md).
+    Collection data and block props get types inferred from their
+    configs (no generate step); blocks move to the Collections field
+    config, defined only in code, and `Component.schema` is dropped
+    over two deploys, with a stored-content check in the build.
+    Builds on item 12: its Ajv formats become field `format`s. A
+    follow-up RELATIONSHIPS_PLAN (relationship picker, existence
+    checks, API filtering) builds on this one.
 
 Reasoning for that order, and everything after it, follows.
 
