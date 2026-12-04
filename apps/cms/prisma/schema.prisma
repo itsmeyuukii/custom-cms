@@ -170,6 +170,9 @@ model Block {
   updatedAt DateTime @updatedAt
 
   @@index([pageId, order])
+  // `data @> ...` lookups for who references a document
+  // (docs/RELATIONSHIPS_PLAN.md §3); jsonb_path_ops serves only `@>`.
+  @@index([data(ops: JsonbPathOps)], type: Gin)
 }
 
 model Media {
@@ -206,6 +209,9 @@ model Document {
 
   @@unique([collection, slug])
   @@index([collection, status])
+  // `data @> ...` lookups: who references a document, and API filters
+  // (docs/RELATIONSHIPS_PLAN.md §3, §5).
+  @@index([data(ops: JsonbPathOps)], type: Gin)
 }
 
 // Fixed-window rate-limit counters (docs/RATE_LIMIT_PLAN.md). One row per

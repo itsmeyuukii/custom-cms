@@ -64,3 +64,63 @@ export function collectReferences(
   collect(fields, data, blocks, "", out);
   return out;
 }
+
+// --- Where references can be (docs/RELATIONSHIPS_PLAN.md §3) ---
+// The reverse of collectReferences: from the fields alone, every place a
+// reference to one collection can sit, so "who uses document X" is one
+// JSONB containment query (`data @> pattern`) per place, at any depth.
+
+export type PathSegment =
+  | { key: string } // an object key
+  | { item: true } // any item of an array field
+  | { block: string }; // any item of a blocks field that is this block
+
+export type ReferencePath = { many: boolean; path: PathSegment[] };
+
+function paths(
+  fields: readonly Field[],
+  to: string,
+  blocks: Blocks,
+  prefix: PathSegment[],
+  out: ReferencePath[],
+) {
+  for (const field of fields) {
+    const here = [...prefix, { key: field.name }];
+    if (field.type === "relationship" && field.to === to) {
+      out.push({ many: field.many === true, path: here });
+    } else if (field.type === "array") {
+      paths(field.fields, to, blocks, [...here, { item: true }], out);
+    } else if (field.type === "blocks") {
+      for (const [key, block] of Object.entries(blocks)) {
+        if (field.allow && !field.allow.includes(key)) continue;
+        paths(block.fields, to, blocks, [...here, { block: key }], out);
+      }
+    }
+  }
+}
+
+/** Every place in data shaped by `fields` that can reference `to`. */
+export function referencePaths(
+  fields: readonly Field[],
+  to: string,
+  blocks: Blocks = blockConfigs,
+): ReferencePath[] {
+  const out: ReferencePath[] = [];
+  paths(fields, to, blocks, [], out);
+  return out;
+}
+
+/** The JSON that data referencing `id` at `path` contains (for `@>`). */
+export function containmentPattern(
+  { many, path }: ReferencePath,
+  id: string,
+): unknown {
+  let value: unknown = many ? [id] : id;
+  for (let i = path.length - 1; i >= 0; i--) {
+    const segment = path[i];
+    if ("key" in segment) value = { [segment.key]: value };
+    else if ("item" in segment) value = [value];
+    else value = [{ component: segment.block, data: value }];
+  }
+  return value;
+}

@@ -6,8 +6,56 @@ can't be deleted out from under the documents that use it, and the
 public API can filter by a relationship and include the related
 document, without ever showing unpublished content.
 
-**Status: phases 1 and 2 of 5 done. Phase 3 (delete protection) not
-started.**
+**Status: phases 1 to 3 of 5 done. Phase 4 (picker) not started.**
+
+Phase 3 (2026-12-05): `referencePaths(fields, to)` and
+`containmentPattern(path, id)` in `src/fields/references.ts` turn the
+fields into one JSONB pattern per place a reference to a collection can
+sit (`{"category": id}`, `{"tags": [id]}`,
+`{"credits": [{"person": id}]}`,
+`{"content": [{"component": "quote", "data": {"by": id}}]}`), with a
+blocks field's `allow` respected. `findReferrers` in
+`src/lib/references.ts` runs one `data @> p1 OR data @> p2 ...` query
+per collection and per block type (page blocks joined to their page's
+title). `assertNotReferenced` locks the target `FOR UPDATE`, then
+refuses with `Can't delete: used by Post "Hello" and Page "Home"
+(block). Remove those references first.` (first five named, then "and N
+more"). `deleteDocument` runs it and the delete in one transaction, and
+the admin's Delete button is now an `ActionForm`, so the refusal shows
+inline. Other failures (deleting twice) still reach the error screen.
+`documentTitle(config, document)` (`src/collections/title.ts`) names
+documents: titleField, else slug, else id. Migration
+`data_gin_indexes` adds `jsonb_path_ops` GIN indexes on
+`Document.data` and `Block.data`.
+
+Tests written first: `referencePaths`/`containmentPattern` unit tests
+(functions missing) and `src/lib/referrers.int.test.ts` (6 failed:
+direct, `many`, collection-blocks and page-block referrers; the
+message; and both orders of a concurrent write and delete, where the
+second transaction is shown to block on the first's lock and then
+refuse, or find no target). `title.test.ts` was added with the helper.
+
+Checked against real data: `EXPLAIN` (with sequential scans off, the
+tables being tiny) shows the block query on `Block_data_idx`, and the
+`OR`ed document patterns as a `BitmapOr` over `Document_data_idx`. With
+the collection filter, the planner chose the existing
+`(collection, slug)` index instead, which is cheaper at this size. A
+Playwright test in `e2e/categories.spec.ts` has an admin create a
+category and a post that uses it. Deleting the category shows the
+refusal naming the post, and the category is still there after a
+reload. Once the post's Category is cleared, the delete goes through.
+That spec passed 20 of 20 repeated runs, and the full suite passed
+(34) on one run. Other runs hit failures only at login or logout steps
+of tests this phase doesn't touch (`auth.spec.ts` logout,
+`admin-forms`/`rbac`/`pages` logins), under parallel load. That's the
+existing flake noted in phase 2, and CI's one retry hides it there.
+
+One deviation: Prisma named the migration by UTC time
+(`20261204221901_...`), which sorts before the hand-written
+`20261205...` migrations already in production. It was renamed to
+`20261205100000_data_gin_indexes` (and the dev and test databases'
+`_prisma_migrations` rows updated), so a fresh database applies it
+last. See PROJECT_PLAN §7.
 
 Phase 2 (2026-12-05): `collectReferences(fields, data)` in
 `src/fields/references.ts` lists every relationship id in a piece of

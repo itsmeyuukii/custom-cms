@@ -55,6 +55,56 @@ test.describe("categories (collection)", () => {
     );
   });
 
+  test("a category a post uses can't be deleted until the post lets go", async ({
+    page,
+  }) => {
+    const stamp = Date.now();
+    const postTitle = `E2E Uses Category ${stamp}`;
+
+    // Admin: the seeded Editor role can't delete categories.
+    await loginAndWait(page, "admin");
+    await page.goto("/admin/categories/new");
+    await page.getByLabel("Name").fill(`E2E Used ${stamp}`);
+    await page.getByLabel("Slug").fill(`e2e-used-${stamp}`);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(/\/admin\/categories\/(?!new$)[^/]+$/);
+    const categoryUrl = page.url();
+    const categoryId = new URL(categoryUrl).pathname.split("/").pop()!;
+
+    await page.goto("/admin/posts/new");
+    await page.getByLabel("Title").fill(postTitle);
+    await page.getByLabel("Slug").fill(`e2e-uses-category-${stamp}`);
+    await page.getByLabel("Body").fill("Holds on to its category.");
+    await page.getByLabel("Category").fill(categoryId);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
+    const postUrl = page.url();
+
+    // RELATIONSHIPS_PLAN phase 3: refused, naming the post.
+    await page.goto(categoryUrl);
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      `Can't delete: used by Post "${postTitle}". Remove those references first.`,
+    );
+    await page.reload();
+    await expect(page.getByLabel("Name")).toHaveValue(`E2E Used ${stamp}`);
+
+    // Once the post no longer points at it, the delete goes through.
+    await page.goto(postUrl);
+    await page.getByLabel("Category").fill("");
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(new URL(postUrl).pathname),
+    );
+    await page.getByRole("button", { name: "Save" }).click();
+    expect((await saved).ok()).toBe(true);
+
+    await page.goto(categoryUrl);
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page).toHaveURL(/\/admin\/categories$/);
+  });
+
   test("viewer sees Categories but can't create one", async ({ page }) => {
     await loginAndWait(page, "viewer");
 

@@ -3,7 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { defineBlock } from "@/components/blocks/define";
-import { collectReferences } from "./references";
+import {
+  collectReferences,
+  containmentPattern,
+  referencePaths,
+} from "./references";
 import type { Field } from "./types";
 
 const quote = defineBlock({
@@ -93,5 +97,77 @@ describe("collectReferences", () => {
         content: [{ component: "hero", data: { heading: "Hi" } }],
       }),
     ).toEqual([]);
+  });
+});
+
+// Phase 3: where a collection's or block's data can hold a reference to
+// a given collection, as JSONB containment patterns for `data @> ...`.
+describe("referencePaths", () => {
+  const fields: Field[] = [
+    { name: "title", type: "text" },
+    { name: "category", type: "relationship", to: "categories" },
+    { name: "tags", type: "relationship", to: "tags", many: true },
+    {
+      name: "credits",
+      type: "array",
+      fields: [{ name: "person", type: "relationship", to: "authors" }],
+    },
+    { name: "content", type: "blocks" },
+  ];
+
+  it("lists every relationship to a collection, at any depth", () => {
+    expect(referencePaths(fields, "authors", blocks)).toEqual([
+      {
+        many: false,
+        path: [{ key: "credits" }, { item: true }, { key: "person" }],
+      },
+      {
+        many: false,
+        path: [{ key: "content" }, { block: "quote" }, { key: "by" }],
+      },
+    ]);
+    expect(referencePaths(fields, "tags", blocks)).toEqual([
+      { many: true, path: [{ key: "tags" }] },
+    ]);
+    expect(referencePaths(fields, "nothing", blocks)).toEqual([]);
+  });
+
+  it("respects a blocks field's allow list", () => {
+    expect(
+      referencePaths(
+        [{ name: "content", type: "blocks", allow: ["hero"] }],
+        "authors",
+        blocks,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("containmentPattern", () => {
+  it("builds the JSON a document containing the id must contain", () => {
+    expect(
+      containmentPattern({ many: false, path: [{ key: "category" }] }, "c1"),
+    ).toEqual({ category: "c1" });
+    expect(
+      containmentPattern({ many: true, path: [{ key: "tags" }] }, "t1"),
+    ).toEqual({ tags: ["t1"] });
+    expect(
+      containmentPattern(
+        {
+          many: false,
+          path: [{ key: "credits" }, { item: true }, { key: "person" }],
+        },
+        "p1",
+      ),
+    ).toEqual({ credits: [{ person: "p1" }] });
+    expect(
+      containmentPattern(
+        {
+          many: false,
+          path: [{ key: "content" }, { block: "quote" }, { key: "by" }],
+        },
+        "a1",
+      ),
+    ).toEqual({ content: [{ component: "quote", data: { by: "a1" } }] });
   });
 });

@@ -10,7 +10,7 @@
 import type { ContentStatus, Prisma } from "@prisma/client";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
-import { assertReferencesExist } from "@/lib/references";
+import { assertNotReferenced, assertReferencesExist } from "@/lib/references";
 import { validateDocumentData } from "./validation";
 import { getCollectionConfig } from "./registry";
 import { requireCollectionAccess } from "./access";
@@ -123,5 +123,10 @@ export async function deleteDocument(id: string) {
   const config = getCollectionConfig(existing.collection);
   await requireCollectionAccess(config, "delete");
 
-  await prisma.document.delete({ where: { id } });
+  // Refused while anything still references it (docs/RELATIONSHIPS_PLAN.md
+  // §3), checked under a FOR UPDATE lock in the delete's transaction.
+  await prisma.$transaction(async (tx) => {
+    await assertNotReferenced(tx, existing);
+    await tx.document.delete({ where: { id } });
+  });
 }

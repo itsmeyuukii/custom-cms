@@ -63,8 +63,15 @@ export async function setDocumentStatusAction(
   revalidatePath(`/admin/${collectionSlug}/${id}`);
 }
 
-export async function deleteDocumentAction(collectionSlug: string, id: string) {
-  await deleteDocument(id);
+export async function deleteDocumentAction(
+  collectionSlug: string,
+  id: string,
+): Promise<FormState> {
+  // Bound to (collectionSlug, id), used as an ActionForm action; the form
+  // has no fields. A refusal (still referenced, RELATIONSHIPS_PLAN §3) is shown on the
+  // form; anything else still reaches the error screen.
+  const state = await toFormState(() => deleteDocument(id));
+  if (state.error) return state;
 
   revalidatePath(`/admin/${collectionSlug}`);
   redirect(`/admin/${collectionSlug}`);

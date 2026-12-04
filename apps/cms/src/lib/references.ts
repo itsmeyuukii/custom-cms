@@ -7,7 +7,16 @@
 
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { collectionRegistry } from "@/collections/registry";
-import { collectReferences, type Reference } from "@/fields/references";
+import { documentTitle } from "@/collections/title";
+import type { CollectionConfig } from "@/collections/types";
+import { blockConfigs } from "@/components/blocks/configs";
+import type { BlockConfig } from "@/components/blocks/define";
+import {
+  collectReferences,
+  containmentPattern,
+  referencePaths,
+  type Reference,
+} from "@/fields/references";
 import type { Field } from "@/fields/types";
 import { UserError } from "./form-errors";
 
@@ -61,4 +70,125 @@ export async function assertReferencesExist(
   if (missing.length > 0) {
     throw new UserError(missing.map(describeMissing).join("; "));
   }
+}
+
+// --- Delete protection (docs/RELATIONSHIPS_PLAN.md §3) ---
+
+export type Referrer =
+  | { kind: "document"; id: string; collection: string; title: string }
+  | { kind: "block"; id: string; pageId: string; pageTitle: string };
+
+type Configs = {
+  collections: readonly CollectionConfig[];
+  blocks: Readonly<Record<string, BlockConfig>>;
+};
+
+const defaultConfigs = (): Configs => ({
+  collections: Object.values(collectionRegistry),
+  blocks: blockConfigs,
+});
+
+/** `data @> p1 OR data @> p2 ...`, one pattern per place a reference can be. */
+function containsAny(column: Prisma.Sql, patterns: unknown[]): Prisma.Sql {
+  return Prisma.join(
+    patterns.map((p) => Prisma.sql`${column} @> ${JSON.stringify(p)}::jsonb`),
+    " OR ",
+  );
+}
+
+/** Documents and page blocks whose data references document `target`. */
+export async function findReferrers(
+  tx: Prisma.TransactionClient,
+  target: { id: string; collection: string },
+  { collections, blocks }: Configs = defaultConfigs(),
+): Promise<Referrer[]> {
+  const referrers: Referrer[] = [];
+
+  for (const config of collections) {
+    const patterns = referencePaths(
+      config.fields,
+      target.collection,
+      blocks,
+    ).map((path) => containmentPattern(path, target.id));
+    if (patterns.length === 0) continue;
+    const rows = await tx.$queryRaw<
+      { id: string; slug: string | null; data: unknown }[]
+    >`
+      SELECT "id", "slug", "data" FROM "Document"
+      WHERE "collection" = ${config.slug} AND "id" <> ${target.id}
+        AND (${containsAny(Prisma.sql`"data"`, patterns)})
+      ORDER BY "createdAt"`;
+    for (const row of rows) {
+      referrers.push({
+        kind: "document",
+        id: row.id,
+        collection: config.slug,
+        title: documentTitle(config, row),
+      });
+    }
+  }
+
+  for (const [key, block] of Object.entries(blocks)) {
+    const patterns = referencePaths(
+      block.fields,
+      target.collection,
+      blocks,
+    ).map((path) => containmentPattern(path, target.id));
+    if (patterns.length === 0) continue;
+    const rows = await tx.$queryRaw<
+      { id: string; pageId: string; pageTitle: string }[]
+    >`
+      SELECT b."id", b."pageId", p."title" AS "pageTitle"
+      FROM "Block" b
+      JOIN "Component" c ON c."id" = b."componentId"
+      JOIN "Page" p ON p."id" = b."pageId"
+      WHERE c."key" = ${key} AND (${containsAny(Prisma.sql`b."data"`, patterns)})
+      ORDER BY b."createdAt"`;
+    for (const row of rows) referrers.push({ kind: "block", ...row });
+  }
+
+  return referrers;
+}
+
+const NAMED_REFERRERS = 5;
+
+function describeReferrer(referrer: Referrer, configs: Configs): string {
+  if (referrer.kind === "block") return `Page "${referrer.pageTitle}" (block)`;
+  const config = configs.collections.find(
+    (c) => c.slug === referrer.collection,
+  );
+  return `${config?.label ?? referrer.collection} "${referrer.title}"`;
+}
+
+/**
+ * Locks `target` FOR UPDATE and throws a UserError naming what still
+ * references it. Call inside the delete's transaction, before deleting:
+ * a concurrent write holding the target FOR SHARE (assertReferencesExist)
+ * finishes first and is then found here, or waits and then finds no
+ * target.
+ */
+export async function assertNotReferenced(
+  tx: Prisma.TransactionClient,
+  target: { id: string; collection: string },
+  configs: Configs = defaultConfigs(),
+): Promise<void> {
+  await tx.$queryRaw`
+    SELECT "id" FROM "Document" WHERE "id" = ${target.id} FOR UPDATE`;
+
+  const referrers = await findReferrers(tx, target, configs);
+  if (referrers.length === 0) return;
+
+  const named = referrers
+    .slice(0, NAMED_REFERRERS)
+    .map((r) => describeReferrer(r, configs));
+  const rest = referrers.length - named.length;
+  const list =
+    rest > 0
+      ? `${named.join(", ")} and ${rest} more`
+      : named.length > 1
+        ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`
+        : named[0];
+  throw new UserError(
+    `Can't delete: used by ${list}. Remove those references first.`,
+  );
 }
