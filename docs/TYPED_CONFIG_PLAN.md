@@ -1,0 +1,369 @@
+# Typed Config — Design Plan
+
+Goal: a collection's document data and a block's props get their
+TypeScript types from the config that defines them, with no
+code-generation step. Blocks are defined with the same `fields` config
+as Collections, and that config, in code, is the only copy of a
+block's shape.
+
+**Status: design only, nothing implemented yet.**
+
+## The problem
+
+Three places describe the same content, and nothing keeps them in step:
+
+- **Collection data has no type.** `posts` is declared as a plain
+  `CollectionConfig`, so TypeScript forgets its field names. Readers
+  cast: `document.data as Record<string, unknown>` in `serialize.ts`
+  and the collection edit page, `block.data` the same way in
+  `BlockRenderer`. A typo in a field name compiles.
+- **Every block is written twice.** `HeroProps` in `Hero.tsx` and the
+  `hero` JSON Schema in `prisma/seed.ts` are separate copies. The block
+  registry types every component as `ComponentType<any>` (the one
+  deliberate `any` in the repo).
+- **A block's schema lives in the database.** `Component.schema` is
+  seeded with `update: {}`, so a change in code never reaches an
+  existing database. Adding two URL formats needed a hand-written SQL
+  migration ([URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md) §2). TypeScript
+  can't infer types from a database row without generating code from
+  it.
+
+Payload solves this with `payload generate:types` (and an import map
+for its admin components). This plan gets the same types by inference
+instead: the config objects are ordinary TypeScript, so the compiler
+can read them directly. A generate step would be one more step a clean
+build can miss, which is exactly the `prisma generate` failure this
+project has hit twice ([PROJECT_PLAN.md](PROJECT_PLAN.md) §7). We
+don't need an import map either: Payload's admin refers to components
+by file path, ours imports them.
+
+## Decisions
+
+- **Infer types, don't generate them.** `defineCollection` and
+  `defineBlock` are identity functions with a `const` type parameter,
+  so TypeScript keeps the literal config (field names, `required`,
+  select values) and `DataOf<...>` maps it to a data type. Nothing to
+  run, nothing to commit, nothing to forget in CI.
+- **Blocks use the Collections field config** (agreed over keeping
+  JSON Schema plus `json-schema-to-ts`). One config language for both,
+  one type helper, one Zod validator generator, and later generated
+  admin forms for block data instead of the JSON textarea. `required`,
+  `array` (lists) and `relationship` work in blocks exactly as in
+  collections.
+- **Code is the only copy of a block's fields** (agreed). The
+  `Component.schema` column goes away. The `Component` table stays:
+  `Block.componentId` references it, and it keeps `key`, `name` and
+  `description`.
+- **The column is dropped in two deploys**, so there is no window where
+  running code reads a column that's gone. Deploy A (phase 2) stops
+  reading it and makes it nullable. Deploy B (phase 4), a separate
+  later PR, drops it.
+- **A block's `Component` row is created when first used**, not by a
+  deploy-time sync. Adding a block upserts the row by `key`, with
+  `name`/`description` from the code config. A new block type needs no
+  seed row and no deploy step.
+- **Block data stays closed.** The Zod object built for a block is
+  `.strict()`, so unknown props are rejected, as `closeSchema` does
+  with Ajv today ([BLOCK_VALIDATION_PLAN.md](BLOCK_VALIDATION_PLAN.md)).
+  The 64 KB cap stays. Error messages keep their
+  `path: message` form.
+- **URL formats move onto text fields:** `format: "link-url"` or
+  `format: "image-url"` on a `text` field adds a Zod refinement using
+  the same `isSafeLinkUrl` / `isAllowedImageUrl` from
+  `src/lib/url-safety.ts`. The render guards in `Hero` and `CardGrid`
+  stay.
+- **Stored content is checked against the code config on every
+  deploy.** Because the code config is now the only copy, a field
+  rename or a stricter rule that forgot its data migration must fail
+  the deploy, not quietly blank a button on live pages (§5).
+- **Read-side typing is one cast, in one place.** Writes are
+  validated, and the stored-content check covers old data, so reads
+  don't re-parse with Zod. `documentData(config, document)` and the
+  block renderer each hold the single cast for their side.
+
+## How this relates to what already exists
+
+- **Collections** ([COLLECTIONS_PLAN.md](COLLECTIONS_PLAN.md)): the
+  field types, `collectionToZod` and `FieldInput` are reused as they
+  are. They move from `src/collections/` to `src/fields/` because
+  blocks now use them too. Collection behavior doesn't change.
+- **Block validation** ([BLOCK_VALIDATION_PLAN.md](BLOCK_VALIDATION_PLAN.md)):
+  Ajv and `closeSchema` are replaced by the Zod validator built from
+  the block's fields. Same guarantees (closed objects, size cap,
+  readable `UserError`s), and no database lookup, so the separate async
+  pass in `src/collections/blocks.ts` folds into the collection's Zod
+  schema.
+- **URL safety** ([URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md), done
+  #61-#65): its Ajv formats (`addFormat` in `block-validation.ts`)
+  become field `format`s here; the `block_url_formats` migration that
+  wrote them into `Component.schema` becomes moot once the column
+  goes.
+- **Form errors** ([FORM_ERRORS_PLAN.md](FORM_ERRORS_PLAN.md)):
+  unchanged; validation still throws `UserError`.
+- **The portfolio app** (`apps/my-portfolio/src/lib/cms.ts`) keeps its
+  own `CmsBlock`/`CmsPage` types. The API response shape doesn't
+  change. Sharing the inferred types is an open question.
+- **Follow-up: RELATIONSHIPS_PLAN.** A `relationship` field is typed
+  (`string` / `string[]`) by this plan, but its admin input stays a
+  text box of ids, the target's existence isn't checked, and the
+  public API has no filters. A tags-style picker, existence checks and
+  API filtering get their own plan, built on this one.
+
+## 1. Shared field layer: `src/fields/`
+
+`src/collections/types.ts`, `validation.ts` and `FieldInput.tsx` move
+here (collections re-export, so imports keep working during the
+move). Arrays in configs become `readonly` so `const` inference works.
+One addition, on text fields:
+
+```ts
+// src/fields/types.ts
+export interface TextField extends BaseField {
+  type: "text" | "textarea" | "richText";
+  minLength?: number;
+  maxLength?: number;
+  format?: "link-url" | "image-url"; // refined with src/lib/url-safety.ts
+}
+
+export interface SelectField extends BaseField {
+  type: "select";
+  options: readonly { label: string; value: string }[];
+  many?: boolean;
+}
+
+export interface ArrayField extends BaseField {
+  type: "array";
+  fields: readonly Field[];
+}
+
+export interface BlocksField extends BaseField {
+  type: "blocks";
+  allow?: readonly string[]; // narrowed to BlockKey by inference
+}
+```
+
+The type mapping, field by field:
+
+```ts
+// src/fields/infer.ts
+type Many<F, T> = F extends { many: true } ? T[] : T;
+type Simplify<T> = { [K in keyof T]: T[K] }; // flattens the & for hovers
+
+// A blocks field's items: a union over its allowed keys (all if no
+// `allow`), each `{ component: key; data: that block's props }`.
+type AllowedKeys<F extends BlocksField> = F["allow"] extends readonly string[]
+  ? Extract<F["allow"][number], BlockKey>
+  : BlockKey;
+type BlockItem<K extends BlockKey> = {
+  [P in K]: { component: P; data: BlockProps<(typeof blockConfigs)[P]> };
+}[K];
+
+type ValueOf<F extends Field> = F extends {
+  type: "text" | "textarea" | "richText" | "date" | "upload";
+}
+  ? string
+  : F extends { type: "number" }
+    ? number
+    : F extends { type: "boolean" }
+      ? boolean
+      : F extends SelectField
+        ? Many<F, F["options"][number]["value"]>
+        : F extends RelationshipField
+          ? Many<F, string>
+          : F extends ArrayField
+            ? DataOf<F["fields"]>[]
+            : F extends BlocksField
+              ? BlockItem<AllowedKeys<F>>[]
+              : never;
+
+/** `required: true` fields are required keys, the rest are optional. */
+export type DataOf<Fs extends readonly Field[]> = Simplify<
+  {
+    [
+      F in Fs[number] as F extends { required: true } ? F["name"] : never
+    ]: ValueOf<F>;
+  } & {
+    [
+      F in Fs[number] as F extends { required: true } ? never : F["name"]
+    ]?: ValueOf<F>;
+  }
+>;
+```
+
+`fieldsToZod(fields, { closed })` is today's `fieldsToZodObject` plus
+the `format` refinement and a `closed` option (`.strict()` on every
+object, nested `array` items included).
+
+Tests come first: `infer.test.ts` with Vitest's `expectTypeOf`
+(checked by `npm run typecheck`, which covers test files), and unit
+tests for `format` and `closed` in `validation.test.ts`.
+
+## 2. Typed collections
+
+```ts
+// src/collections/types.ts
+export function defineCollection<const C extends CollectionConfig>(c: C) {
+  return c;
+}
+export type CollectionData<C extends CollectionConfig> = DataOf<C["fields"]>;
+
+// src/collections/posts.ts
+export const posts = defineCollection({
+  slug: "posts",
+  fields: [
+    { name: "title", type: "text", required: true },
+    { name: "excerpt", type: "textarea" },
+    // ...
+  ],
+});
+// CollectionData<typeof posts>
+//   = { title: string; slug: string; body: string;
+//       excerpt?: string; publishedAt?: string }
+```
+
+`documentData(config, document)` in `src/collections/serialize.ts`
+returns `CollectionData<C>` and replaces the `document.data` casts in
+`serialize.ts` and the collection edit page. `documentToJson` builds
+on it.
+
+## 3. Blocks defined in code
+
+Each block gets a config file with no React in it, so server-side
+validation can import it without pulling in components:
+
+```ts
+// src/components/blocks/hero.config.ts
+export const hero = defineBlock({
+  key: "hero",
+  name: "Hero",
+  description: "Large banner with heading, subtext, and a call-to-action button.",
+  fields: [
+    { name: "heading", type: "text", required: true },
+    { name: "subheading", type: "text" },
+    { name: "ctaLabel", type: "text" },
+    { name: "ctaHref", type: "text", format: "link-url" },
+  ],
+});
+
+// src/components/blocks/configs.ts (server-safe registry)
+export const blockConfigs = { hero, "card-grid": cardGrid } as const;
+export type BlockKey = keyof typeof blockConfigs;
+export type BlockProps<B extends BlockConfig> = DataOf<B["fields"]>;
+
+// src/components/blocks/Hero.tsx
+export function Hero(props: BlockProps<typeof hero>) { ... }
+
+// src/components/blocks/registry.tsx: the `any` goes away
+export const blockRegistry: {
+  [K in BlockKey]: ComponentType<BlockProps<(typeof blockConfigs)[K]>>;
+} = { hero: Hero, "card-grid": CardGrid };
+```
+
+Forgetting to register a component, or registering one whose props
+don't match its config, is now a type error. `BlockRenderer` narrows
+`block.component.key` with an `isBlockKey` guard and holds the one
+read-side cast.
+
+`src/lib/block-validation.ts` keeps its exports (`validateBlockData`,
+`assertValidBlock`, `MAX_BLOCK_DATA_BYTES`) but validates against
+`fieldsToZod(config.fields, { closed: true })`, cached per key, with no
+database read. An unknown key is a `UserError` (`Unknown component
+"x"`), as today. A collection `blocks` field validates each item in
+its Zod schema (a union over the allowed keys), so `blocks.ts` and its
+async pass go away.
+
+The page editor lists blocks from `blockConfigs` instead of
+`prisma.component.findMany`, and `addBlock` takes a `key`: it
+validates, upserts the `Component` row by key, then creates the
+`Block`.
+
+## 4. Database
+
+Two migrations, in different phases (different deploys):
+
+```sql
+-- phase 2: block_component_schema_optional (old code still reads it)
+ALTER TABLE "Component" ALTER COLUMN "schema" DROP NOT NULL;
+
+-- phase 4: drop_component_schema (nothing reads it any more)
+ALTER TABLE "Component" DROP COLUMN "schema";
+```
+
+`prisma/seed.ts` stops writing `schema` in phase 2 and drops its
+component upserts in phase 4 (rows are created on first use).
+
+## 5. Changing a block's fields safely
+
+Stored blocks keep the old shape whichever copy of the schema changes,
+so a rename (`ctaHref` → `href`) is always a data migration. The
+playbook, added to CLAUDE.md:
+
+1. Change the config and add a Prisma migration in the **same PR**
+   that rewrites the key in stored data. One SQL statement for
+   `Block.data`, one for `blocks` fields inside `Document.data`.
+   Milliseconds even for thousands of rows.
+2. `prisma migrate deploy` runs in the Vercel build, before the new
+   code serves traffic, so data and code switch together.
+3. During the build (a few minutes) the old code renders the renamed
+   data: the button disappears, nothing crashes. If that gap matters,
+   first ship a component reading `href ?? ctaHref`, then the rename,
+   then remove the fallback.
+
+The safety net is `checkStoredContent()` in
+`src/lib/content-check.ts`: it validates every `Block` and every
+collection `Document` against the current code config and lists what
+fails (with ids). It runs:
+
+- as `npm run check:content`, in the CI e2e job after `db:seed`;
+- in the Vercel build script, after `prisma migrate deploy` and before
+  `next build`, so a deploy whose code doesn't match stored data never
+  goes live.
+
+## 6. Phased build order
+
+1. **Shared fields and typed collections.** Move the field layer to
+   `src/fields/`; `readonly` arrays; `DataOf`, `defineCollection`,
+   `documentData`; text `format`; the `closed` option. Type tests and
+   unit tests written first and failing. `posts` uses
+   `defineCollection`; the `document.data` casts go. No behavior
+   change.
+2. **Blocks in code (deploy A).** `defineBlock`, the Hero and
+   CardGrid configs, typed registry (the `any` goes), props from the
+   configs, validation from code, page editor and `addBlock` on
+   `blockConfigs`, collection `blocks` validated in Zod, and the
+   `DROP NOT NULL` migration. Existing `block-validation` unit,
+   integration and e2e tests must still pass with the same messages.
+   Before merging, check that dev and production block data passes the
+   new validator.
+3. **Stored-content check.** `content-check.ts` (integration test
+   first: a block with a renamed key fails it), `check:content`, the
+   CI step and the build script step. The rename playbook goes into
+   CLAUDE.md.
+4. **Drop the column (deploy B).** The drop migration, seed cleanup,
+   remove `ajv`. Update CLAUDE.md's "adding a new block type" steps
+   (no seed row any more), and mark the superseded parts of
+   BLOCK_VALIDATION_PLAN and URL_SAFETY_PLAN.
+5. **Generated admin forms for block data.** The page editor renders
+   `FieldInput`s from the block's fields instead of the JSON textarea,
+   reusing the collection form parsing. Playwright test first: adding
+   a Hero through the form.
+
+## Open questions
+
+- **The Vercel build step needs a database read.** Phase 3 assumes
+  the build's `DATABASE_URL` is the one being deployed to, as
+  `migrate deploy` already does. Preview deployments should be
+  checked against whichever database they use before turning it on.
+- **Strict collections:** blocks reject unknown keys, collections
+  strip them (Zod's default). Making collections strict too would be
+  consistent, but could reject data some client already sends. Leave
+  as is unless a reason comes up.
+- **Sharing types with `my-portfolio`.** A `packages/cms-types`
+  workspace could export `BlockProps` and `CollectionData`.
+  [MONOREPO_PLAN.md](MONOREPO_PLAN.md) defers shared packages until two
+  sites need one; revisit then.
+- **Blocks inside blocks** (a `blocks` field in a block config) are
+  not supported by the types in §1, to avoid a recursive registry
+  type. Add if a real block needs it.
+- **Replacing `Block.componentId` with a `key` column** would make the
+  `Component` table unnecessary. Not worth a data migration now.
