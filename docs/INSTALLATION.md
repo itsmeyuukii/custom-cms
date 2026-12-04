@@ -140,8 +140,8 @@ npm run db:seed
 
 The first command creates every table from `prisma/schema.prisma` and
 writes the migration SQL to `prisma/migrations/` (committed to git). The
-second runs `prisma/seed.ts`, which creates a starter admin login and
-registers the example page components.
+second runs `prisma/seed.ts`, which creates the starter logins (admin, editor,
+viewer) and their roles.
 
 ## 9. Run it
 

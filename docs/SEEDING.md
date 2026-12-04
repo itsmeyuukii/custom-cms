@@ -8,8 +8,13 @@ care), and what it does and doesn't do on repeat runs.
 
 - Three users, one per role: `admin@example.com`, `editor@example.com`,
   `viewer@example.com` — all sharing one password (see below).
-- Two example page Components: `hero`, `card-grid` (with their JSON
-  Schema, matching `src/components/blocks/registry.tsx`).
+- The RBAC permissions and the Admin, Editor and Viewer roles, each
+  seeded user assigned its matching role.
+
+It creates no block types: those are defined in code
+(`src/components/blocks/configs.ts`), and their `Component` row is
+created the first time a block of that type is added to a page
+(docs/TYPED_CONFIG_PLAN.md).
 
 ## The password: `SEED_USER_PASSWORD`
 
@@ -83,8 +88,8 @@ strings).
 
 **Nothing, for anything that already exists.** Every write in
 `seed.ts` is a Prisma `upsert` with an empty `update: {}` — meaning if
-a row already exists (matched by email for users, by `key` for
-Components), it is left completely untouched. Only genuinely new rows
+a row already exists (matched by email for users, by `key` or `slug` for
+permissions and roles), it is left completely untouched. Only genuinely new rows
 get created.
 
 **Practical implications:**
@@ -95,7 +100,7 @@ get created.
   `SEED_USER_PASSWORD` and re-running — the existing user's
   `passwordHash` is never touched once created. Use
   `npm run user:set-password` instead (next section).
-- If you add a new Component or a new seeded user to `seed.ts` later,
+- If you add a new permission or a new seeded user to `seed.ts` later,
   running it again against an already-seeded database only creates the
   _new_ additions — existing ones are skipped, as above.
 

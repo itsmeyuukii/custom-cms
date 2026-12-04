@@ -7,6 +7,13 @@ images come from this site or Vercel Blob
 
 **Status: done (2026-12-04). All three phases complete.**
 
+**Partly superseded (2026-12-05) by
+[TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md).** The Ajv formats below
+became `format: "image-url"` and `format: "link-url"` on text fields in
+the block configs, checked by the same functions with the same messages
+(`URL_FORMATS` in `src/lib/url-safety.ts`). The render guards and the
+CSP are unchanged.
+
 Phase 3: the CSP's `img-src` is now
 `'self' data: blob: https://*.public.blob.vercel-storage.com`, built
 from the same `BLOB_HOST_SUFFIX` the validation uses. The unit test

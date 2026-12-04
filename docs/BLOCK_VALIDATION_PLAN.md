@@ -7,6 +7,15 @@ finding #3.
 
 **Status: done (2026-11-09). All four phases complete.**
 
+**Partly superseded (2026-12-05) by
+[TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md).** Block fields now live in
+code (`src/components/blocks/*.config.ts`) and are validated with Zod
+(`src/fields/validation.ts`). The JSON Schema in `Component.schema`
+(column dropped), Ajv, `closeSchema` and the database lookup described
+below are gone. What still holds: block data is closed (undeclared props
+are rejected), capped at 64 KB, checked in `addBlock` and in collection
+`blocks` fields, and reported in the same `path: message` wording.
+
 Phase 4 (audit): a throwaway read-only script (deleted after) ran every
 existing page `Block` through `validateBlockData` against the local dev
 database: 1 block, 0 failing. No registered collection has `blocks` or
