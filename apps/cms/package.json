@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 4001",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "prisma generate && prisma migrate deploy && npm run check:content && next build",
     "start": "next start -p 4001",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -17,7 +17,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
-    "user:set-password": "tsx prisma/set-password.ts"
+    "user:set-password": "tsx prisma/set-password.ts",
+    "check:content": "tsx prisma/check-content.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

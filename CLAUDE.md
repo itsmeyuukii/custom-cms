@@ -108,6 +108,22 @@ inside `apps/cms/` directly to work on just that app.
   missing step until a genuinely clean environment (CI, a fresh Vercel
   build) exposes it. Hit this exact bug twice — see
   `docs/PROJECT_PLAN.md` §7 "Known gotchas".
+- **Changing a block or collection field.** Block and collection
+  fields live only in code (`docs/TYPED_CONFIG_PLAN.md`), and stored
+  data keeps its old shape. So a rename (`ctaHref` → `href`), a removed
+  block, or a stricter rule needs a data migration **in the same PR**
+  as the config change: a Prisma migration that rewrites `Block.data`
+  (and `blocks` items inside `Document.data`, or the collection's own
+  `Document.data`). `prisma migrate deploy` applies it in the Vercel
+  build, so data and code switch together; during the build the old
+  code renders the new data (a missing prop renders as missing, no
+  crash). If that gap matters, ship a fallback (`href ?? ctaHref`)
+  first, then the rename, then drop the fallback. The safety net is
+  `npm run check:content` (`src/lib/content-check.ts`): it runs in the
+  build script after `migrate deploy` (so in CI's e2e job and on every
+  Vercel deploy) and fails the build, listing ids, when any stored
+  block or document doesn't match its config. Run it locally against
+  the dev database before opening such a PR.
 - Seed script (`prisma/seed.ts`) is idempotent (`upsert`, never
   `create` alone) and reads `SEED_USER_PASSWORD` from the environment
   rather than hardcoding a real password — falls back to `changeme123`

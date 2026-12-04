@@ -6,8 +6,40 @@ code-generation step. Blocks are defined with the same `fields` config
 as Collections, and that config, in code, is the only copy of a
 block's shape.
 
-**Status: phases 1 and 2 of 5 done. Phase 3 (stored-content check)
-not started.**
+**Status: phases 1 to 3 of 5 done. Phase 4 (drop the column) not
+started.**
+
+Phase 3 (2026-12-05): `checkStoredContent()` in
+`src/lib/content-check.ts` reads every `Block` and `Document` (any
+status, in batches of 500) and returns the ones that fail the configs
+in code, with ids: block data through `validateBlockData`, a block
+whose key isn't in `blockConfigs` (`Unknown component`), a document
+through its collection, or a document whose collection isn't
+registered. `npm run check:content` (`prisma/check-content.ts`) prints
+ids and messages, never the data, and exits 1 on any problem. Document
+validation now goes through one `validateDocumentData(config, data)` in
+`src/collections/validation.ts`, used by the collection actions too
+(same messages). The rename playbook is in CLAUDE.md, under Database
+conventions. Tests written first: `content-check.int.test.ts` (a Hero
+with `ctaHref` renamed to `href`, a block whose component left the
+code, an invalid and an unknown-collection document, plus valid rows
+that must not be reported) failed with the module missing, and
+`collections/validation.test.ts` failed (3) with the function missing.
+One deviation:
+
+- **No separate CI step.** The check is part of the `build` script
+  (`prisma generate && prisma migrate deploy && npm run check:content
+&& next build`), and CI's e2e job runs `npm run build` right after
+  `db:seed`, so a separate step would run it twice.
+
+Checked against real data: the dev database passes. The test database
+reported its one invalid Hero (the pre-#52 leftover phase 2 found),
+which was deleted as test data. With a Hero saved as
+`{ heading, href }` in the test database, `npm run build` stopped at
+the check naming that block, and `next build` didn't run; the page was
+deleted afterwards. Production is checked by its first deploy with
+this change: if a draft there doesn't match, that deploy fails with
+the ids, and the current deployment stays live.
 
 Phase 2 (2026-12-04, deploy A): `defineBlock`, `BlockConfig` and
 `BlockProps` are in `src/components/blocks/define.ts`, with
@@ -434,10 +466,14 @@ fails (with ids). It runs:
 
 ## Open questions
 
-- **The Vercel build step needs a database read.** Phase 3 assumes
-  the build's `DATABASE_URL` is the one being deployed to, as
-  `migrate deploy` already does. Preview deployments should be
-  checked against whichever database they use before turning it on.
+- **Which database preview builds use.** Preview builds run the same
+  `build` script, so the check reads whatever `DATABASE_URL` the
+  Preview environment has, the database `migrate deploy` has already
+  been migrating. That's not recorded anywhere in `docs/` and can't be
+  seen from the repo. If Preview shares production's database, every
+  PR's preview already applies that PR's migrations to production
+  before merge, a bigger problem than this check; worth confirming in
+  the Vercel dashboard (Settings → Environment Variables).
 - **Strict collections:** blocks reject unknown keys, collections
   strip them (Zod's default). Making collections strict too would be
   consistent, but could reject data some client already sends. Leave
