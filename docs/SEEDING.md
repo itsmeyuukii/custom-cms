@@ -93,14 +93,46 @@ get created.
   data.
 - **It will _not_ let you reset a seeded user's password** by changing
   `SEED_USER_PASSWORD` and re-running — the existing user's
-  `passwordHash` is never touched once created. There's no self-service
-  password reset built yet; changing a seeded user's password today
-  requires either deleting that user first (so the next seed run
-  re-creates them with the new password) or writing a small one-off
-  script to update `passwordHash` directly.
+  `passwordHash` is never touched once created. Use
+  `npm run user:set-password` instead (next section).
 - If you add a new Component or a new seeded user to `seed.ts` later,
   running it again against an already-seeded database only creates the
   _new_ additions — existing ones are skipped, as above.
+
+## Changing a password
+
+There's no password-change screen in the admin. To set one user's
+password (including rotating the seeded accounts in production,
+[SECURITY_REVIEW.md](SECURITY_REVIEW.md) #5), inside `apps/cms/`:
+
+```bash
+npm run user:set-password -- admin@example.com
+```
+
+It prints the target database (host and name, no credentials), sets a
+generated 24-character password and prints it **once**: store it in
+your password manager before closing the terminal. To pick the password
+yourself, set `NEW_PASSWORD` for that one command; it must be at least
+12 characters and not `changeme123`. The email must match exactly, as
+at login.
+
+Against production, override `DATABASE_URL` for the single command, the
+same way as seeding a remote database above:
+
+```bash
+DATABASE_URL="postgresql://...production..." npm run user:set-password -- admin@example.com
+```
+
+Check that the printed `Database:` line is the one you meant. Do the
+same for `editor@example.com` and `viewer@example.com`, which were
+seeded with the same password. (The Users admin only changes roles; it
+can't delete a user. Removing all roles from one leaves it able to log
+in but see nothing, so rotating is the way to lock it.)
+
+Changing a password doesn't sign anyone out: sessions are JWTs and stay
+valid until they expire. If the old password may already have been
+used by someone else, also rotate `AUTH_SECRET` in Vercel and redeploy,
+which ends every session.
 
 ## Verifying it worked
 

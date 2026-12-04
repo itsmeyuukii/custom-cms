@@ -145,7 +145,6 @@ correctly at its public URL with real data from the database.
   trace as `POST /admin` clearing it, then `GET /admin/pages` etc. setting
   it again. `e2e/auth.spec.ts`'s logout test is the detector and is
   occasionally flaky because of it (CI retries once).
-- Branch protection not configured — CI reports status but doesn't yet block a failing merge
 
 `npm run format:check`, `npm run lint`, and `npm run typecheck` all pass
 clean as of this writing, and CI runs all three on every push/PR.
@@ -394,10 +393,10 @@ permissions` server-side (not just a hidden button), confirmed via
    else. `.github/workflows/ci.yml` runs on every push to `main` and
    every PR: `npm install`, `prisma generate`, `next typegen`, then
    `format:check` + `lint` + `typecheck`. Hit two real issues getting it
-   green — worth knowing about, see §7 gotchas below. **Not yet done:**
-   making this a required check in GitHub's branch protection settings
-   (so a failing PR is actually blocked from merging, not just flagged)
-   — that's a repo-settings change only doable from the GitHub UI itself.
+   green — worth knowing about, see §7 gotchas below. Required since
+   2026-12-04: branch protection on `main` (set through the GitHub
+   API, `gh api -X PUT repos/<owner>/<repo>/branches/main/protection`)
+   requires a PR and passing `checks` and `e2e` jobs, admins included.
 7. ~~Rate limiting on login and on public API endpoints~~ — **done, 2026-11-03**
    ([SECURITY_REVIEW.md](SECURITY_REVIEW.md) finding #4) — design in
    [RATE_LIMIT_PLAN.md](RATE_LIMIT_PLAN.md): Postgres-backed fixed
