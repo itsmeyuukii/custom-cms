@@ -6,8 +6,39 @@ can't be deleted out from under the documents that use it, and the
 public API can filter by a relationship and include the related
 document, without ever showing unpublished content.
 
-**Status: phase 1 of 5 done. Phase 2 (existence on write) not
+**Status: phases 1 and 2 of 5 done. Phase 3 (delete protection) not
 started.**
+
+Phase 2 (2026-12-05): `collectReferences(fields, data)` in
+`src/fields/references.ts` lists every relationship id in a piece of
+data with its path (`category`, `tags.1`, `credits.0.person`,
+`content.0.data.by` through a block's config), skipping values of the
+wrong shape. `src/lib/references.ts` has `missingReferences` (one query
+per target collection, optionally `FOR SHARE`), `describeMissing`
+(`category: no Category with id "x"`) and `assertReferencesExist(tx,
+fields, data)`. `createDocument`, `updateDocument` and `addBlock` now
+run the check and their write in one `prisma.$transaction`, with the
+targets locked. `checkStoredContent` also reports dangling ids, on
+rows that pass validation, with one existence query per collection
+for the whole run. Tests written first: `src/fields/references.test.ts`
+(module missing), `src/lib/references.int.test.ts` (module missing: a
+draft target is accepted, a missing id or one from another collection
+is rejected, every missing id in a `many` field is listed) and a
+dangling-reference case in `content-check.int.test.ts` (failed: not
+reported). One deviation: `referencePaths` moves to phase 3, the only
+phase that uses it (for the delete-time containment queries), rather
+than shipping unused here.
+
+Checked against real data: a new Playwright test in
+`e2e/categories.spec.ts` saves a post whose Category is
+`no-such-category` through the real form. The editor sees
+`category: no Category with id "no-such-category"`, keeps the input,
+and no post is created. The full suite passed on a production build
+(33, 1 skipped) except `auth.spec.ts` "logging out ends the session".
+That test fails about 3 runs in 5 locally on its own, and neither it
+nor its `logout` helper has changed since #41, so it's an existing
+flake, left for its own fix. The build's content check passed on the
+test database.
 
 Phase 1 (2026-12-05): the `categories` collection
 (`src/collections/categories.ts`: name, slug, description,

@@ -1,0 +1,74 @@
+// docs/RELATIONSHIPS_PLAN.md §2: a write's relationship targets must
+// exist in their `to` collection (any status), checked against the real
+// database inside the write's transaction.
+
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Field } from "@/fields/types";
+import { UserError } from "./form-errors";
+import { prisma } from "./prisma";
+import { assertReferencesExist } from "./references";
+
+const ids: string[] = [];
+let draftCategory = "";
+let post = "";
+
+beforeAll(async () => {
+  const create = async (collection: string) => {
+    const document = await prisma.document.create({
+      data: { collection, slug: `test-${randomUUID()}`, data: {} },
+    });
+    ids.push(document.id);
+    return document.id;
+  };
+  draftCategory = await create("categories"); // DRAFT by default
+  post = await create("posts");
+});
+
+afterAll(async () => {
+  await prisma.document.deleteMany({ where: { id: { in: ids } } });
+});
+
+const fields: Field[] = [
+  { name: "category", type: "relationship", to: "categories" },
+  { name: "more", type: "relationship", to: "categories", many: true },
+];
+
+function check(data: unknown) {
+  return prisma.$transaction((tx) => assertReferencesExist(tx, fields, data));
+}
+
+describe("assertReferencesExist", () => {
+  it("accepts targets that exist, drafts included", async () => {
+    await expect(
+      check({ category: draftCategory, more: [draftCategory] }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("accepts data with no references", async () => {
+    await expect(check({})).resolves.toBeUndefined();
+  });
+
+  it("rejects an id that doesn't exist, naming the field and target", async () => {
+    const run = check({ category: "missing-id" });
+
+    await expect(run).rejects.toThrow(UserError);
+    await expect(check({ category: "missing-id" })).rejects.toThrow(
+      'category: no Category with id "missing-id"',
+    );
+  });
+
+  it("rejects an id from another collection", async () => {
+    await expect(check({ category: post })).rejects.toThrow(
+      `category: no Category with id "${post}"`,
+    );
+  });
+
+  it("reports every missing id in a many field", async () => {
+    await expect(
+      check({ more: [draftCategory, "gone-1", "gone-2"] }),
+    ).rejects.toThrow(
+      'more.1: no Category with id "gone-1"; more.2: no Category with id "gone-2"',
+    );
+  });
+});

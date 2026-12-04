@@ -10,6 +10,7 @@
 import type { ContentStatus, Prisma } from "@prisma/client";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
+import { assertReferencesExist } from "@/lib/references";
 import { validateDocumentData } from "./validation";
 import { getCollectionConfig } from "./registry";
 import { requireCollectionAccess } from "./access";
@@ -69,13 +70,18 @@ export async function createDocument(collectionSlug: string, input: unknown) {
   const data = parseDocumentData(config, input);
   await assertUniqueFields(config, data);
 
-  return prisma.document.create({
-    data: {
-      collection: config.slug,
-      slug: slugFromData(config, data),
-      data,
-      authorId: session.user.id,
-    },
+  // Targets checked and locked in the same transaction as the write
+  // (docs/RELATIONSHIPS_PLAN.md §2).
+  return prisma.$transaction(async (tx) => {
+    await assertReferencesExist(tx, config.fields, data);
+    return tx.document.create({
+      data: {
+        collection: config.slug,
+        slug: slugFromData(config, data),
+        data,
+        authorId: session.user.id,
+      },
+    });
   });
 }
 
@@ -87,12 +93,15 @@ export async function updateDocument(id: string, input: unknown) {
   const data = parseDocumentData(config, input);
   await assertUniqueFields(config, data, id);
 
-  return prisma.document.update({
-    where: { id },
-    data: {
-      slug: slugFromData(config, data),
-      data,
-    },
+  return prisma.$transaction(async (tx) => {
+    await assertReferencesExist(tx, config.fields, data);
+    return tx.document.update({
+      where: { id },
+      data: {
+        slug: slugFromData(config, data),
+        data,
+      },
+    });
   });
 }
 

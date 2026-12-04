@@ -29,6 +29,32 @@ test.describe("categories (collection)", () => {
     await expect(page.getByLabel("Category")).toHaveValue(categoryId);
   });
 
+  test("a post pointing at a category that doesn't exist is not saved", async ({
+    page,
+  }) => {
+    const slug = `e2e-post-missing-category-${Date.now()}`;
+
+    await loginAndWait(page, "editor");
+    await page.goto("/admin/posts/new");
+    await page.getByLabel("Title").fill("Missing category");
+    await page.getByLabel("Slug").fill(slug);
+    await page.getByLabel("Body").fill("Points nowhere.");
+    await page.getByLabel("Category").fill("no-such-category");
+    await page.getByRole("button", { name: "Create" }).click();
+
+    // RELATIONSHIPS_PLAN phase 2: checked against the database on write.
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      'category: no Category with id "no-such-category"',
+    );
+    await expect(page.getByLabel("Category")).toHaveValue("no-such-category");
+    await expect(page).toHaveURL(/\/admin\/posts\/new$/);
+
+    await page.goto("/admin/posts");
+    await expect(page.getByRole("row").filter({ hasText: slug })).toHaveCount(
+      0,
+    );
+  });
+
   test("viewer sees Categories but can't create one", async ({ page }) => {
     await loginAndWait(page, "viewer");
 
