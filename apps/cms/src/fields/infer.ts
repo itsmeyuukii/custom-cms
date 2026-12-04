@@ -4,6 +4,11 @@
 // these types map that to the shape of the stored data. No generate step.
 
 import type {
+  BlockConfigs,
+  BlockKey,
+  BlockProps,
+} from "@/components/blocks/configs";
+import type {
   ArrayField,
   BlocksField,
   Field,
@@ -16,11 +21,15 @@ type Many<F, T> = F extends { many: true } ? T[] : T;
 /** Flattens an intersection, so hovers and type tests see one object. */
 type Simplify<T> = { [K in keyof T]: T[K] };
 
-/**
- * A blocks field's items. Phase 2 narrows `component` to the registered
- * block keys and `data` to that block's props.
- */
-type BlockItem = { component: string; data: Record<string, unknown> };
+/** The blocks a blocks field allows: its `allow` list, or every block. */
+type AllowedKeys<F extends BlocksField> = F["allow"] extends readonly string[]
+  ? Extract<F["allow"][number], BlockKey>
+  : BlockKey;
+
+/** One item per allowed block: its key, and data typed as its props. */
+type BlockItem<K extends BlockKey> = {
+  [P in K]: { component: P; data: BlockProps<BlockConfigs[P]> };
+}[K];
 
 type ValueOf<F extends Field> = F extends {
   type: "text" | "textarea" | "richText" | "date" | "upload";
@@ -37,7 +46,7 @@ type ValueOf<F extends Field> = F extends {
           : F extends ArrayField
             ? DataOf<F["fields"]>[]
             : F extends BlocksField
-              ? BlockItem[]
+              ? BlockItem<AllowedKeys<F>>[]
               : never;
 
 /** `required: true` fields are required keys, the rest are optional. */

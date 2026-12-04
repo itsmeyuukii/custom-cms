@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
+import { blockConfigs } from "../src/components/blocks/configs";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -47,54 +48,16 @@ async function main() {
     },
   });
 
-  await prisma.component.upsert({
-    where: { key: "hero" },
-    update: {},
-    create: {
-      key: "hero",
-      name: "Hero",
-      description:
-        "Large banner with heading, subtext, and a call-to-action button.",
-      schema: {
-        type: "object",
-        properties: {
-          heading: { type: "string" },
-          subheading: { type: "string" },
-          ctaLabel: { type: "string" },
-          ctaHref: { type: "string", format: "link-url" },
-        },
-        required: ["heading"],
-      },
-    },
-  });
-
-  await prisma.component.upsert({
-    where: { key: "card-grid" },
-    update: {},
-    create: {
-      key: "card-grid",
-      name: "Card Grid",
-      description:
-        "A responsive grid of cards, each with an image, title, and description.",
-      schema: {
-        type: "object",
-        properties: {
-          cards: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                title: { type: "string" },
-                description: { type: "string" },
-                imageUrl: { type: "string", format: "image-url" },
-              },
-              required: ["title"],
-            },
-          },
-        },
-      },
-    },
-  });
+  // Block types come from code (docs/TYPED_CONFIG_PLAN.md §3); their
+  // fields aren't stored. addBlock also creates these rows on first use,
+  // so seeding them only makes a fresh database list the same names.
+  for (const { key, name, description } of Object.values(blockConfigs)) {
+    await prisma.component.upsert({
+      where: { key },
+      update: { name, description },
+      create: { key, name, description },
+    });
+  }
 
   // --- RBAC v2 (docs/RBAC_PLAN.md) ---
   // Seeds the fixed permission list and the three system roles, then

@@ -1,11 +1,15 @@
 import type { ComponentType } from "react";
-import { Hero } from "./Hero";
 import { CardGrid } from "./CardGrid";
+import type { BlockConfigs, BlockKey, BlockProps } from "./configs";
+import { Hero } from "./Hero";
 
-// Maps a Component.key (from the database) to the React component that
-// renders it. Add new block components here as they're built.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const blockRegistry: Record<string, ComponentType<any>> = {
+// Maps each block key to the component that renders it
+// (docs/TYPED_CONFIG_PLAN.md §3). Typed from the configs: a block without
+// a component, or a component whose props don't match its block's
+// fields, doesn't compile.
+export const blockRegistry: {
+  [K in BlockKey]: ComponentType<BlockProps<BlockConfigs[K]>>;
+} = {
   hero: Hero,
   "card-grid": CardGrid,
 };

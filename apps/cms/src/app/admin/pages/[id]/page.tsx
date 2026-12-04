@@ -1,3 +1,4 @@
+import { blockConfigs } from "@/components/blocks/configs";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -24,18 +25,22 @@ export default async function EditPage({
 }) {
   const { id } = await params;
 
-  const [page, components, session] = await Promise.all([
+  const [page, session] = await Promise.all([
     prisma.page.findUnique({
       where: { id },
       include: {
         blocks: { orderBy: { order: "asc" }, include: { component: true } },
       },
     }),
-    prisma.component.findMany({ orderBy: { name: "asc" } }),
     auth(),
   ]);
 
   if (!page) notFound();
+
+  // Blocks come from code (docs/TYPED_CONFIG_PLAN.md §3), by name.
+  const blockTypes = Object.values(blockConfigs).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
 
   const canWrite = await hasPermission(session?.user?.roleSlugs, "pages:edit");
 
@@ -100,11 +105,11 @@ export default async function EditPage({
           <ActionForm action={addBlockToPage} resetOnSuccess className="mt-2">
             <FieldGroup>
               <Field>
-                <Label htmlFor="componentId">Component</Label>
-                <Select id="componentId" name="componentId" required>
-                  {components.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
+                <Label htmlFor="component">Component</Label>
+                <Select id="component" name="component" required>
+                  {blockTypes.map((type) => (
+                    <option key={type.key} value={type.key}>
+                      {type.name}
                     </option>
                   ))}
                 </Select>

@@ -1,11 +1,8 @@
 import { isSafeLinkUrl } from "@/lib/url-safety";
+import type { BlockProps } from "./configs";
+import type { hero } from "./hero.config";
 
-type HeroProps = {
-  heading: string;
-  subheading?: string;
-  ctaLabel?: string;
-  ctaHref?: string;
-};
+type HeroProps = BlockProps<typeof hero>;
 
 export function Hero({ heading, subheading, ctaLabel, ctaHref }: HeroProps) {
   return (

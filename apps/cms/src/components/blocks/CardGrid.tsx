@@ -1,14 +1,8 @@
 import { isAllowedImageUrl } from "@/lib/url-safety";
+import type { cardGrid } from "./card-grid.config";
+import type { BlockProps } from "./configs";
 
-type Card = {
-  title: string;
-  description?: string;
-  imageUrl?: string;
-};
-
-type CardGridProps = {
-  cards?: Card[];
-};
+type CardGridProps = BlockProps<typeof cardGrid>;
 
 export function CardGrid({ cards = [] }: CardGridProps) {
   return (

@@ -55,9 +55,8 @@ export function isSafeLinkUrl(url: string): boolean {
 }
 
 /**
- * The URL formats a text field (or, until docs/TYPED_CONFIG_PLAN.md
- * phase 4, a block's JSON Schema) can declare, with the rule each one
- * shows an editor when it fails.
+ * The URL formats a text field can declare (`format` in src/fields/), with
+ * the rule each one shows an editor when it fails.
  */
 export const URL_FORMATS = {
   "image-url": {
