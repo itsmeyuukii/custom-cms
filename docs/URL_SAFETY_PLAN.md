@@ -5,7 +5,13 @@ images come from this site or Vercel Blob
 ([SECURITY_REVIEW.md](SECURITY_REVIEW.md) #8). Hero links can't be
 `javascript:` (#9). Then the CSP's `img-src` narrows to match.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 of 3 done.**
+
+Phase 1: `src/lib/url-safety.ts` (36 unit tests, written first,
+including the whitespace, control-character and backslash tricks) and
+the render guards in `CardGrid` and `Hero` (component tests that failed
+first). A `javascript:` Hero link and an external CardGrid image are
+no longer rendered, whatever is stored.
 
 ## The problem
 

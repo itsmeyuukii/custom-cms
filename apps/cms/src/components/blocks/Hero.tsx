@@ -1,3 +1,5 @@
+import { isSafeLinkUrl } from "@/lib/url-safety";
+
 type HeroProps = {
   heading: string;
   subheading?: string;
@@ -12,7 +14,8 @@ export function Hero({ heading, subheading, ctaLabel, ctaHref }: HeroProps) {
       {subheading && (
         <p className="max-w-2xl text-lg text-gray-600">{subheading}</p>
       )}
-      {ctaLabel && ctaHref && (
+      {/* SECURITY_REVIEW #9: never render a javascript: link. */}
+      {ctaLabel && ctaHref && isSafeLinkUrl(ctaHref) && (
         <a
           href={ctaHref}
           className="mt-4 rounded-full bg-black px-6 py-3 text-white transition hover:bg-gray-800"
