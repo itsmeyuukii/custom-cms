@@ -5,7 +5,14 @@ images come from this site or Vercel Blob
 ([SECURITY_REVIEW.md](SECURITY_REVIEW.md) #8). Hero links can't be
 `javascript:` (#9). Then the CSP's `img-src` narrows to match.
 
-**Status: phases 1 and 2 of 3 done.**
+**Status: done (2026-12-04). All three phases complete.**
+
+Phase 3: the CSP's `img-src` is now
+`'self' data: blob: https://*.public.blob.vercel-storage.com`, built
+from the same `BLOB_HOST_SUFFIX` the validation uses. The unit test
+was changed first and failed. The full local Playwright suite passes
+under the narrower policy, including the CSP-violation check across
+login and admin forms.
 
 Phase 2: `block-validation.ts` registers the `image-url` and
 `link-url` formats, and reports them as a readable rule ("must be a

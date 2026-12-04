@@ -17,8 +17,8 @@ attack surface not covered here.
 | 5   | Seeded admin password is weak and documented in plaintext                              | Medium       | Open — expected for local dev, must rotate before any shared/prod use |
 | 6   | 4 high-severity advisories in Prisma CLI's transitive deps (`mysql2`, `deepmerge-ts`)  | Low          | Open, dev-tooling only                                                |
 | 7   | No security headers configured (CSP, `X-Frame-Options`, etc.)                          | Low          | **Fixed** (2026-11-11)                                                |
-| 8   | `CardGrid` renders admin-supplied `imageUrl` with no allow-list                        | Low          | Open, planned in URL_SAFETY_PLAN.md                                   |
-| 9   | `Hero` renders `ctaHref` unchecked, so a `javascript:` link runs on click              | Medium       | Open, planned in URL_SAFETY_PLAN.md                                   |
+| 8   | `CardGrid` renders admin-supplied `imageUrl` with no allow-list                        | Low          | **Fixed** (2026-12-04)                                                |
+| 9   | `Hero` renders `ctaHref` unchecked, so a `javascript:` link runs on click              | Medium       | **Fixed** (2026-12-04)                                                |
 
 ---
 
@@ -193,15 +193,15 @@ Vercel already sends HSTS. Two deliberate loosenings:
   guide). A build with `script-src 'self'` alone broke login
   outright, confirmed by the e2e CSP test. Revisit with nonces or
   Next's experimental SRI if the public site ever needs a strict CSP.
-- `img-src` allows any `https:` origin, because Media files live on
-  Vercel Blob and CardGrid takes arbitrary image URLs. Narrowing that
-  is finding #8's allow-list.
+- `img-src` first allowed any `https:` origin, because CardGrid took
+  arbitrary image URLs. Since #8 (2026-12-04) it's only the app,
+  `data:`, `blob:` and `https://*.public.blob.vercel-storage.com`.
 
 `e2e/security-headers.spec.ts` checks the headers on `/`, `/login` and
 `/api/v1/pages`, and that logging in and using admin forms raises no
 CSP violations.
 
-## 8. Unvalidated `imageUrl` in `CardGrid` — Low
+## 8. Unvalidated `imageUrl` in `CardGrid` — Low — Fixed
 
 **File:** [src/components/blocks/CardGrid.tsx:18](../src/components/blocks/CardGrid.tsx#L18)
 
@@ -213,10 +213,17 @@ non-privileged users can influence this data (e.g. Collections system,
 or if `EDITOR`/`VIEWER` ever get scoped-down but still-real write access
 per finding #2).
 
-**Planned:** an allow-list (paths on this site, Vercel Blob) checked on
-write and on render. See [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md).
+**Fixed (2026-12-04):** image URLs must be a path on this site or an
+`https://*.public.blob.vercel-storage.com` URL (where Media uploads
+live). This is checked when a block is saved (an `image-url` format in
+block validation, added to existing databases by a migration) and when
+CardGrid renders, so older data is covered too. The CSP's `img-src`
+narrowed to the same hosts. The pattern matches any Vercel Blob store,
+not only this project's: an agreed trade-off, since pinning it would
+need the store's host in config everywhere. See
+[URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md).
 
-## 9. Unchecked `ctaHref` in `Hero` — Medium
+## 9. Unchecked `ctaHref` in `Hero` — Medium — Fixed
 
 **File:** [src/components/blocks/Hero.tsx](../apps/cms/src/components/blocks/Hero.tsx)
 
@@ -228,9 +235,13 @@ click the button. The CSP doesn't stop it, because `script-src` allows
 stored XSS by an editor against visitors and admins viewing the public
 page.
 
-**Planned:** only paths on this site, `#` anchors, and `http:`,
-`https:` or `mailto:` URLs, checked on write and on render. See
-[URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md).
+**Fixed (2026-12-04):** a link must be a path on this site, a `#`
+anchor, or an `http:`, `https:` or `mailto:` URL, with no surrounding
+whitespace, control characters or backslashes (browsers strip or
+rewrite those before reading the scheme). This is checked when a block
+is saved (a `link-url` format) and when Hero renders: an unsafe link
+drops the button entirely. Covered by unit, component, integration and
+Playwright tests. See [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md).
 
 ## Confirmed _not_ vulnerable (checked, worth stating explicitly)
 
@@ -254,9 +265,8 @@ _Findings #1 and #2 (the ones that mattered most — they meant the `Role`
 model this app is built around wasn't actually providing any protection)
 are fixed as of 2026-09-15, #4 (login rate limiting) as of 2026-11-03,
 #3 (block data validation) as of 2026-11-09, and #7 (security headers)
-as of 2026-11-11. Next worth doing: #5
-(rotate the seeded admin password in production), and #8 and #9 (block
-image and link URLs, planned in [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md))
-— see
-[PROJECT_PLAN.md](PROJECT_PLAN.md) §5 for how these fit into the overall
-roadmap._
+as of 2026-11-11, and #8 and #9 (block image and link URLs) as of
+2026-12-04. Still open: #5 (rotate the seeded admin password in
+production, a manual step) and #6 (dev-tooling advisories, left on
+purpose) — see [PROJECT_PLAN.md](PROJECT_PLAN.md) §5 for how these fit
+into the overall roadmap._

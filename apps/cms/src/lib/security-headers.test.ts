@@ -47,12 +47,12 @@ describe("securityHeaders", () => {
     expect(policy["connect-src"]).toEqual(["'self'"]);
   });
 
-  it("allows images from any https origin (Blob media, CardGrid URLs)", () => {
+  it("allows images only from the app and Vercel Blob (SECURITY_REVIEW #8)", () => {
     expect(csp(false)["img-src"]).toEqual([
       "'self'",
       "data:",
       "blob:",
-      "https:",
+      "https://*.public.blob.vercel-storage.com",
     ]);
   });
 
