@@ -27,6 +27,26 @@ describe("CardGrid", () => {
     expect(images[0]).toHaveAttribute("alt", "Fast");
   });
 
+  it("leaves out images from outside this site and Vercel Blob", () => {
+    // SECURITY_REVIEW #8: data saved before validation could hold any URL.
+    const blob = "https://abc.public.blob.vercel-storage.com/a.png";
+    render(
+      <CardGrid
+        cards={[
+          { title: "External", imageUrl: "https://evil.example/a.png" },
+          { title: "Blob", imageUrl: blob },
+        ]}
+      />,
+    );
+
+    const images = screen.getAllByRole("img");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAttribute("src", blob);
+    expect(
+      screen.getByRole("heading", { level: 3, name: "External" }),
+    ).toBeInTheDocument();
+  });
+
   it("renders an empty grid when cards is missing", () => {
     const { container } = render(<CardGrid />);
 

@@ -29,6 +29,20 @@ describe("Hero", () => {
     );
   });
 
+  it("leaves out a call to action whose link isn't safe", () => {
+    // SECURITY_REVIEW #9: a javascript: href would run on click.
+    render(
+      <Hero
+        heading="Welcome"
+        ctaLabel="Get started"
+        ctaHref="javascript:alert(1)"
+      />,
+    );
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText("Get started")).not.toBeInTheDocument();
+  });
+
   it("leaves out the call to action unless both label and href are set", () => {
     render(<Hero heading="Welcome" ctaLabel="Get started" />);
 

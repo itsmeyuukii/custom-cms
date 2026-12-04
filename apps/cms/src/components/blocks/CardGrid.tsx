@@ -1,3 +1,5 @@
+import { isAllowedImageUrl } from "@/lib/url-safety";
+
 type Card = {
   title: string;
   description?: string;
@@ -16,7 +18,8 @@ export function CardGrid({ cards = [] }: CardGridProps) {
           key={i}
           className="overflow-hidden rounded-xl border border-gray-200"
         >
-          {card.imageUrl && (
+          {/* SECURITY_REVIEW #8: older data may hold any URL. */}
+          {card.imageUrl && isAllowedImageUrl(card.imageUrl) && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={card.imageUrl}
