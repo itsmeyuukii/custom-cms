@@ -1,6 +1,8 @@
 import type { Document, Prisma } from "@prisma/client";
-import { describe, expect, it } from "vitest";
-import { documentToJson } from "./serialize";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { posts } from "./posts";
+import { documentData, documentToJson } from "./serialize";
+import type { CollectionData } from "./types";
 
 function makeDocument(data: Prisma.JsonObject): Document {
   return {
@@ -15,9 +17,23 @@ function makeDocument(data: Prisma.JsonObject): Document {
   };
 }
 
+describe("documentData", () => {
+  it("returns the stored data, typed from the collection config", () => {
+    const data = documentData(
+      posts,
+      makeDocument({ title: "Hello", slug: "hello", body: "World" }),
+    );
+
+    expect(data).toEqual({ title: "Hello", slug: "hello", body: "World" });
+    expectTypeOf(data).toEqualTypeOf<CollectionData<typeof posts>>();
+    expectTypeOf(data.title).toEqualTypeOf<string>();
+  });
+});
+
 describe("documentToJson", () => {
   it("flattens data alongside the document's own fields", () => {
     const json = documentToJson(
+      posts,
       makeDocument({ title: "Hello", body: "World" }),
     );
 
@@ -35,6 +51,7 @@ describe("documentToJson", () => {
 
   it("keeps the document's own fields when data has the same keys", () => {
     const json = documentToJson(
+      posts,
       makeDocument({
         id: "spoofed",
         slug: "spoofed",

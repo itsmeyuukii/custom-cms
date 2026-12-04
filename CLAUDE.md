@@ -128,7 +128,7 @@ Unit tests use Vitest, colocated with the code they test; the file
 suffix picks the project (see `docs/UNIT_TESTING_PLAN.md` §2). Run
 `npm run test:watch` inside `apps/cms/` while working.
 
-- **New or changed logic in `src/lib/` and `src/collections/` is
+- **New or changed logic in `src/lib/`, `src/fields/` and `src/collections/` is
   written test-first:** write the failing test, watch it fail, then
   write the code.
 - **Every bug fix starts with a failing test** that reproduces it, at

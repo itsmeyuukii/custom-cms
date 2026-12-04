@@ -6,7 +6,36 @@ code-generation step. Blocks are defined with the same `fields` config
 as Collections, and that config, in code, is the only copy of a
 block's shape.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 of 5 done. Phase 2 (blocks in code, deploy A) not
+started.**
+
+Phase 1 (2026-12-04): the field types, the Zod generator and
+`FieldInput` moved to `src/fields/` (`types.ts`, `validation.ts`,
+`FieldInput.tsx`), with `readonly` arrays. `src/collections/types.ts`
+keeps `CollectionConfig`, re-exports the field types, and adds
+`defineCollection` and `CollectionData`; `collectionToZod` stays in
+`src/collections/validation.ts` on top of the shared `fieldsToZod`.
+`DataOf` is in `src/fields/infer.ts`. Text fields take `format`
+(`link-url` / `image-url`), checked with the URL safety functions and
+their messages, now exported once from `src/lib/url-safety.ts` as
+`URL_FORMATS` (Ajv uses the same object until phase 4).
+`fieldsToZod(fields, { closed: true })` uses `z.strictObject` at every
+level, array items included. `posts` uses `defineCollection`, and
+`documentData(config, document)` holds the one read-side cast:
+`documentToJson` now takes the config, and the casts in `serialize.ts`
+and the collection edit page are gone. Tests written first: type tests
+(`src/fields/infer.test.ts`, `src/collections/types.test.ts`) failed
+typecheck with the helpers missing; the `format`, `closed` and
+`documentData` unit tests failed (9) before the code. One deviation,
+unavoidable until phase 2: a `blocks` field's items are typed
+`{ component: string; data: Record<string, unknown> }[]`, because
+`BlockKey` and block props don't exist yet. Phase 2 narrows them as
+§1 describes. Checked against the test database: a published post
+created directly returned the same JSON from `/api/v1/posts/<slug>`
+and the list endpoint (a stored `id` still can't replace the real
+one), and the posts, admin forms and RBAC Playwright specs passed (10)
+on a production build. CLAUDE.md's test-first rule now names
+`src/fields/`.
 
 ## The problem
 

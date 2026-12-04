@@ -53,3 +53,23 @@ export function isSafeLinkUrl(url: string): boolean {
   const parsed = parse(url);
   return parsed !== null && LINK_PROTOCOLS.has(parsed.protocol);
 }
+
+/**
+ * The URL formats a text field (or, until docs/TYPED_CONFIG_PLAN.md
+ * phase 4, a block's JSON Schema) can declare, with the rule each one
+ * shows an editor when it fails.
+ */
+export const URL_FORMATS = {
+  "image-url": {
+    validate: isAllowedImageUrl,
+    message:
+      "must be a path on this site (/...) or a Vercel Blob URL from the Media library",
+  },
+  "link-url": {
+    validate: isSafeLinkUrl,
+    message:
+      "must be a path on this site (/...), a #anchor, or an http, https or mailto URL",
+  },
+} as const;
+
+export type UrlFormat = keyof typeof URL_FORMATS;

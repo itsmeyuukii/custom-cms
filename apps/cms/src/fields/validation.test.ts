@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CollectionConfig, Field } from "./types";
-import { collectionToZod } from "./validation";
+import type { CollectionConfig, Field } from "@/collections/types";
+import { collectionToZod } from "@/collections/validation";
+import { fieldsToZod } from "./validation";
 
 function schemaFor(...fields: Field[]) {
   const config: CollectionConfig = { slug: "test", label: "Test", fields };
@@ -175,6 +176,97 @@ describe("collectionToZod", () => {
         schema.safeParse({ content: [{ component: "anything", data: 1 }] })
           .success,
       ).toBe(true);
+    });
+  });
+});
+
+// docs/TYPED_CONFIG_PLAN.md §1: text `format` and the `closed` option.
+describe("fieldsToZod", () => {
+  describe("text format", () => {
+    it("link-url allows site paths, anchors and http(s)/mailto, not javascript:", () => {
+      const schema = fieldsToZod([
+        { name: "href", type: "text", format: "link-url" },
+      ]);
+
+      for (const href of ["/start", "#top", "https://example.com"]) {
+        expect(schema.safeParse({ href }).success).toBe(true);
+      }
+      const result = schema.safeParse({ href: "javascript:alert(1)" });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({
+        path: ["href"],
+        message:
+          "must be a path on this site (/...), a #anchor, or an http, https or mailto URL",
+      });
+    });
+
+    it("image-url allows site paths and Vercel Blob, not other sites", () => {
+      const schema = fieldsToZod([
+        { name: "src", type: "text", format: "image-url" },
+      ]);
+
+      expect(schema.safeParse({ src: "/a.png" }).success).toBe(true);
+      expect(
+        schema.safeParse({
+          src: "https://abc.public.blob.vercel-storage.com/a.png",
+        }).success,
+      ).toBe(true);
+      const result = schema.safeParse({ src: "https://evil.example/a.png" });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe(
+        "must be a path on this site (/...) or a Vercel Blob URL from the Media library",
+      );
+    });
+
+    it("checks format inside array items too", () => {
+      const schema = fieldsToZod([
+        {
+          name: "cards",
+          type: "array",
+          fields: [{ name: "imageUrl", type: "text", format: "image-url" }],
+        },
+      ]);
+
+      const result = schema.safeParse({
+        cards: [{ imageUrl: "https://evil.example/a.png" }],
+      });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(["cards", 0, "imageUrl"]);
+    });
+  });
+
+  describe("closed", () => {
+    const fields = [
+      { name: "title", type: "text" },
+      {
+        name: "cards",
+        type: "array",
+        fields: [{ name: "title", type: "text" }],
+      },
+    ] as const;
+
+    it("strips unknown keys by default, as collections always have", () => {
+      const result = fieldsToZod(fields).safeParse({ title: "x", extra: 1 });
+
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual({ title: "x" });
+    });
+
+    it("rejects unknown keys at every level when closed", () => {
+      const schema = fieldsToZod(fields, { closed: true });
+
+      const top = schema.safeParse({ title: "x", onClick: "y" });
+      expect(top.success).toBe(false);
+      expect(top.error?.issues[0]).toMatchObject({
+        code: "unrecognized_keys",
+        keys: ["onClick"],
+      });
+
+      const nested = schema.safeParse({
+        cards: [{ title: "x", onClick: "y" }],
+      });
+      expect(nested.success).toBe(false);
+      expect(nested.error?.issues[0]?.path).toEqual(["cards", 0]);
     });
   });
 });
