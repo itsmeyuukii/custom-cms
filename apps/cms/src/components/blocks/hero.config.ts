@@ -8,8 +8,13 @@ export const hero = defineBlock({
   fields: [
     { name: "heading", type: "text", required: true },
     { name: "subheading", type: "text" },
-    { name: "ctaLabel", type: "text" },
+    { name: "ctaLabel", type: "text", label: "CTA label" },
     // SECURITY_REVIEW #9: never a javascript: link (docs/URL_SAFETY_PLAN.md).
-    { name: "ctaHref", type: "text", format: "link-url" },
+    {
+      name: "ctaHref",
+      type: "text",
+      label: "CTA link",
+      format: "link-url",
+    },
   ],
 });

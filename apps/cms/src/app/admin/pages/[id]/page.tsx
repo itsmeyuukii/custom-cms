@@ -1,13 +1,12 @@
-import { blockConfigs } from "@/components/blocks/configs";
+import { blockConfigs, isBlockKey } from "@/components/blocks/configs";
+import { FieldInput } from "@/fields/FieldInput";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { ActionForm } from "@/components/ui/action-form";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Select } from "@/components/ui/select";
-import { Field, FieldGroup, Label } from "@/components/ui/fieldset";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/fieldset";
 import { Badge } from "@/components/ui/badge";
 import { Text, TextLink } from "@/components/ui/text";
 import { addBlock, setPageStatus } from "../actions";
@@ -20,10 +19,13 @@ const statusColors = {
 
 export default async function EditPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ add?: string | string[] }>;
 }) {
   const { id } = await params;
+  const { add } = await searchParams;
 
   const [page, session] = await Promise.all([
     prisma.page.findUnique({
@@ -38,6 +40,7 @@ export default async function EditPage({
   if (!page) notFound();
 
   // Blocks come from code (docs/TYPED_CONFIG_PLAN.md §3), by name.
+  // `?add=<key>` opens the form generated from that block's fields.
   const blockTypes = Object.values(blockConfigs).sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -45,6 +48,8 @@ export default async function EditPage({
   const canWrite = await hasPermission(session?.user?.roleSlugs, "pages:edit");
 
   const addBlockToPage = addBlock.bind(null, page.id);
+  const adding =
+    typeof add === "string" && isBlockKey(add) ? blockConfigs[add] : null;
 
   return (
     <div className="max-w-2xl">
@@ -102,33 +107,44 @@ export default async function EditPage({
       {canWrite && (
         <>
           <h2 className="mt-8 font-semibold text-zinc-900">Add Block</h2>
-          <ActionForm action={addBlockToPage} resetOnSuccess className="mt-2">
-            <FieldGroup>
-              <Field>
-                <Label htmlFor="component">Component</Label>
-                <Select id="component" name="component" required>
-                  {blockTypes.map((type) => (
-                    <option key={type.key} value={type.key}>
-                      {type.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field>
-                <Label htmlFor="data">Data (JSON)</Label>
-                <Textarea
-                  id="data"
-                  name="data"
-                  rows={5}
-                  defaultValue="{}"
-                  className="font-mono text-xs"
-                />
-              </Field>
-            </FieldGroup>
-            <Button type="submit" className="mt-4">
-              Add Block
-            </Button>
-          </ActionForm>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {blockTypes.map((type) => (
+              <ButtonLink
+                key={type.key}
+                href={`/admin/pages/${page.id}?add=${type.key}`}
+                variant={adding?.key === type.key ? "primary" : "secondary"}
+                aria-current={adding?.key === type.key ? "true" : undefined}
+              >
+                Add {type.name}
+              </ButtonLink>
+            ))}
+          </div>
+          {adding && (
+            <ActionForm
+              key={adding.key}
+              action={addBlockToPage}
+              resetOnSuccess
+              className="mt-4 rounded-lg border border-zinc-200 p-4"
+            >
+              <h3 className="font-medium text-zinc-900">{adding.name}</h3>
+              {adding.description && <Text>{adding.description}</Text>}
+              <input type="hidden" name="_component" value={adding.key} />
+              <FieldGroup className="mt-4">
+                {adding.fields.map((field) => (
+                  <FieldInput key={field.name} field={field} />
+                ))}
+              </FieldGroup>
+              <div className="mt-4 flex gap-2">
+                <Button type="submit">Add Block</Button>
+                <ButtonLink
+                  href={`/admin/pages/${page.id}`}
+                  variant="secondary"
+                >
+                  Cancel
+                </ButtonLink>
+              </div>
+            </ActionForm>
+          )}
         </>
       )}
 

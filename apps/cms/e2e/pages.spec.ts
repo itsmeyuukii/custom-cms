@@ -23,11 +23,18 @@ test.describe("pages", () => {
     // A draft is never served publicly.
     expect((await page.request.get(`/${slug}`)).status()).toBe(404);
 
-    // Add a block
-    await page.getByLabel("Component").selectOption({ label: "Hero" });
-    await page.getByLabel("Data (JSON)").fill(JSON.stringify({ heading }));
+    // Add a Hero through the form generated from its fields
+    await page.getByRole("link", { name: "Add Hero" }).click();
+    await page
+      .getByRole("textbox", { name: "Heading", exact: true })
+      .fill(heading);
+    await page.getByLabel("CTA label").fill("Read more");
+    await page.getByLabel("CTA link").fill("/about");
     await page.getByRole("button", { name: "Add Block" }).click();
     await expect(page.locator("li pre")).toContainText(heading);
+    await expect(page.locator("li pre")).toContainText('"ctaHref": "/about"');
+    // Optional fields left empty aren't stored.
+    await expect(page.locator("li pre")).not.toContainText("subheading");
 
     // Publish: status flips, the public route now renders the block
     await page.getByRole("button", { name: "Set PUBLISHED" }).click();
@@ -54,7 +61,7 @@ test.describe("pages", () => {
     expect((await page.request.get(`/${slug}`)).status()).toBe(404);
   });
 
-  test("a block whose data doesn't match its component's schema is not added", async ({
+  test("a Card Grid whose cards don't match its fields is not added", async ({
     page,
   }) => {
     const slug = `e2e-invalid-block-${Date.now()}`;
@@ -67,17 +74,17 @@ test.describe("pages", () => {
     await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
     const pageUrl = page.url();
 
-    // Hero requires `heading`, and `onClick` isn't one of its props.
-    const invalid = JSON.stringify({ subheading: "no heading", onClick: "x" });
-    await page.getByLabel("Component").selectOption({ label: "Hero" });
-    await page.getByLabel("Data (JSON)").fill(invalid);
+    // A card needs a `title`, and `onClick` isn't one of its fields.
+    const invalid = JSON.stringify([{ description: "no title", onClick: "x" }]);
+    await page.getByRole("link", { name: "Add Card Grid" }).click();
+    await page.getByLabel("Cards").fill(invalid);
     await page.getByRole("button", { name: "Add Block" }).click();
 
     // The editor sees why, and keeps what they typed to fix it.
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      `Invalid data for "hero": (root): must have required property 'heading'; onClick: is not an allowed property`,
+      `Invalid data for "card-grid": cards.0.onClick: is not an allowed property; cards.0: must have required property 'title'`,
     );
-    await expect(page.getByLabel("Data (JSON)")).toHaveValue(invalid);
+    await expect(page.getByLabel("Cards")).toHaveValue(invalid);
 
     await page.goto(pageUrl);
     await expect(page.getByText("No blocks yet.")).toBeVisible();
@@ -96,19 +103,20 @@ test.describe("pages", () => {
     await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
     const pageUrl = page.url();
 
-    const unsafe = JSON.stringify({
-      heading: "Hi",
-      ctaLabel: "Click",
-      ctaHref: "javascript:alert(1)",
-    });
-    await page.getByLabel("Component").selectOption({ label: "Hero" });
-    await page.getByLabel("Data (JSON)").fill(unsafe);
+    await page.getByRole("link", { name: "Add Hero" }).click();
+    await page
+      .getByRole("textbox", { name: "Heading", exact: true })
+      .fill("Hi");
+    await page.getByLabel("CTA label").fill("Click");
+    await page.getByLabel("CTA link").fill("javascript:alert(1)");
     await page.getByRole("button", { name: "Add Block" }).click();
 
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
       `Invalid data for "hero": ctaHref: must be a path on this site (/...), a #anchor, or an http, https or mailto URL`,
     );
-    await expect(page.getByLabel("Data (JSON)")).toHaveValue(unsafe);
+    await expect(page.getByLabel("CTA link")).toHaveValue(
+      "javascript:alert(1)",
+    );
 
     await page.goto(pageUrl);
     await expect(page.getByText("No blocks yet.")).toBeVisible();
@@ -163,6 +171,7 @@ test.describe("pages", () => {
     await expect(viewer.getByRole("button", { name: "Add Block" })).toHaveCount(
       0,
     );
+    await expect(viewer.getByRole("link", { name: /^Add / })).toHaveCount(0);
     await viewerContext.close();
   });
 });

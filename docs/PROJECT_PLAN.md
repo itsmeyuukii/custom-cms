@@ -104,7 +104,7 @@ correctly at its public URL with real data from the database.
 - `src/app/admin` — a minimal admin area:
   - `/admin` — dashboard showing who's logged in
   - `/admin/pages` — list pages, create a new one
-  - `/admin/pages/[id]` — view a page, change its status, attach a Component to it as a Block (data entered as raw JSON for now — no visual form yet)
+  - `/admin/pages/[id]` — view a page, change its status, add a Block through a form generated from that block's fields (TYPED_CONFIG_PLAN phase 5; `array` fields such as Card Grid's cards are still a JSON textarea)
   - `/admin/posts` — now the generic `/admin/[collection]` Collections UI (see below); full create/edit/publish/delete
   - `/admin/media` — read-only placeholder list (no create/edit UI yet)
 - `src/app/[slug]` — the **public** page: looks up a published Page by its URL slug and renders its Blocks
@@ -123,9 +123,11 @@ correctly at its public URL with real data from the database.
 
 ## 4. What's NOT done yet
 
-- Block content is entered as raw JSON in the admin — no real visual editor
-  (Collections' `array`/`blocks` fields have the same limitation, by
-  design — see [COLLECTIONS_PLAN.md](COLLECTIONS_PLAN.md) phase 5)
+- `array` and `blocks` fields (Card Grid's cards, collection blocks)
+  are still entered as JSON in a textarea, with no add/remove UI; block
+  text fields get real form controls since TYPED_CONFIG_PLAN phase 5.
+  Existing blocks can't be edited or reordered in the admin yet, only
+  added
 - Gaps in automated tests: Playwright covers auth, RBAC, Pages CRUD,
   Media permissions/validation, and visual baselines for login, the admin
   shell and the admin screens. The real Media upload/delete test only
@@ -200,7 +202,8 @@ default sequence, not a locked contract.
     limited to this site and Vercel Blob, Hero links can't be
     `javascript:`, checked on write (Ajv formats) and on render, and
     the CSP's `img-src` narrowed to match.
-13. **Typed config** — design in [TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md).
+13. ~~Typed config~~ — done, 2026-12-05 (#66, #68-#72). Design in
+    [TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md).
     Collection data and block props get types inferred from their
     configs (no generate step); blocks move to the Collections field
     config, defined only in code, and `Component.schema` is dropped
@@ -523,6 +526,7 @@ itself later is still an open question, not a decision made.
 - **`tsc --noEmit` can pass locally but fail in CI on Next.js's generated types** (e.g. `Cannot find name 'LayoutProps'`). `tsconfig.json` includes `.next/types/**` — but there are _two separate_ generated-types locations: `.next/types/` (from `next build` or `next typegen`) and `.next/dev/types/` (from `next dev`, populated the first time you ever run the dev server on a machine). Once you've run `next dev` locally even once, `tsc` quietly succeeds using the dev-server copy, masking that `.next/types/` was never generated — which CI, having never run `next dev`, doesn't have. Fix: run `npx next typegen` (generates types without a full build) before type-checking in CI.
 - **`prisma migrate deploy` does not run `prisma generate` for you** — unlike `migrate dev` before Prisma 7 (see the next item). Our build script was `prisma migrate deploy && next build`, and it worked locally (because `node_modules/@prisma/client` was already generated from earlier local work) but failed on Vercel's genuinely fresh build with `Module '@prisma/client' has no exported member 'PrismaClient'` — the exact same "local leftover artifact masks a missing build step" trap as the `next typegen` gotcha above, just for a different generated artifact. Fix: `prisma generate && prisma migrate deploy && next build`.
 - **Since Prisma 7, `prisma migrate dev` doesn't run `prisma generate` either** (2026-12-04, TYPED_CONFIG_PLAN phase 2). Making `Component.schema` optional, `migrate dev` created and applied the migration, but `tsc` still said `schema` was required in `prisma.component.upsert` until `npx prisma generate` ran by hand. After any schema change, run `prisma generate` before trusting a type error that mentions a Prisma model.
+- **Playwright's `getByLabel` matches the label's text, not the accessible name** (2026-12-05, TYPED_CONFIG_PLAN phase 5). A required field's label renders `Heading *`; the asterisk is `aria-hidden`, so the textbox's accessible name is `Heading`, but `getByLabel("Heading", { exact: true })` still found nothing, and without `exact` it also matched `Subheading`. Use `getByRole("textbox", { name: "Heading", exact: true })` for an exact match on a required field.
 - **A Vercel storage integration's "Custom Prefix" field doesn't rename one variable — it prepends to several at once.** Connecting a database integration (e.g. Prisma Postgres) actually creates multiple env vars under the hood (a pooled URL, a direct URL, a provider-specific one — in our case suffixed `_POSTGRES_URL`, `_DATABASE_URL`, `_PRISMA_DATABASE_URL`). The "Custom Prefix" field prepends whatever you type (plus the visible trailing `_URL`) to _all_ of them, so typing "DATABASE" to try to get a clean `DATABASE_URL` instead produces `DATABASE_URL_POSTGRES_URL`, `DATABASE_URL_DATABASE_URL`, etc. — none of them literally `DATABASE_URL`. Easiest fix: leave the prefix empty when connecting (the default unprefixed name is often already what you want), or just manually create/edit a plain `DATABASE_URL` variable with the real value copied from one of the generated ones afterward.
 - **Some Vercel env vars marked "Secret" genuinely cannot be viewed or copied from the dashboard once saved** — no eye icon, and even "Copy to Clipboard" can show as locked/disabled in the `...` menu depending on how the variable was created (e.g. by an integration). If you need the actual value and it's locked in Vercel, check the integration/provider's own dashboard instead (e.g. Prisma Postgres's own resource page has a "Quickstart" panel showing real connection strings in plain, copyable text) — don't assume Vercel's UI is the only source of truth for a value you set there.
 - **Vercel's Deployment Protection blocks unauthenticated access to _every_ URL for a project by default, including what looks like it should be the public production site** — requests get a `302` to `vercel.com/sso-api`. This can make you think a deployment is broken when it's actually just protected. Check **Settings → Deployment Protection** and disable it for Production if the site is meant to be public. Separately: **the actual canonical production domain is whatever's listed under a deployment's "Domains" section — never guess it from the project name.** `<project-name>.vercel.app` is a _global_ namespace across all Vercel users, not scoped to your account — if that exact name is already taken by someone else, Vercel silently assigns a different one (ours ended up `custom-cms-lyart.vercel.app`, not `custom-cms.vercel.app`), and querying the guessed-wrong one will hit a completely unrelated stranger's app with no error indicating the mismatch.

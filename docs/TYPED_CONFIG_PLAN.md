@@ -6,8 +6,42 @@ code-generation step. Blocks are defined with the same `fields` config
 as Collections, and that config, in code, is the only copy of a
 block's shape.
 
-**Status: phases 1 to 4 of 5 done. Phase 5 (generated admin forms for
-block data) not started.**
+**Status: done (2026-12-05). All 5 phases complete.**
+
+Phase 5 (2026-12-05): the page editor's JSON textarea is replaced by a
+form generated from the block's fields. One "Add <block>" link per
+entry in `blockConfigs` opens `?add=<key>`, and the page renders that
+block's `FieldInput`s in an `ActionForm` (still a Server Component, no
+client switcher). `addBlock` reads the key from a hidden `_component`
+field, parses the form with `parseFormData(fields, formData)`, now in
+`src/fields/formData.ts` and shared with collections
+(`parseDocumentFormData` wraps it), then validates as before. Optional
+fields left empty aren't stored. `array` fields (Card Grid's cards)
+stay a JSON textarea, as in collection forms. `fieldLabel` in
+`src/fields/label.ts` gives the form label and the "must be valid
+JSON" message the same text. Hero's `ctaLabel` and `ctaHref` are
+labelled "CTA label" and "CTA link". Tests written first: the
+rewritten `e2e/pages.spec.ts` (adding a Hero through its fields, a Card
+Grid with invalid cards, the `javascript:` link through the CTA field,
+no "Add" links for a viewer) failed 3 of 5 on the old editor, waiting
+for the "Add Hero" link; `src/fields/formData.test.ts` failed with the
+module missing. Deviations:
+
+- **How a block type is picked** wasn't in the plan: links with
+  `?add=<key>` rather than a select that swaps fields client-side, so
+  the page stays server-rendered and two blocks' field ids can't clash.
+- **The required-field asterisk is now `aria-hidden`** in `FieldInput`
+  (collection forms too). The control's `required` already tells
+  assistive tech, and the label's accessible name is now the field's
+  name alone. See PROJECT_PLAN §7 for the Playwright locator this
+  needed.
+
+Checked against real data: the full Playwright suite passed on a
+production build against the test database (30, 1 skipped). The Hero
+it stored holds exactly the filled-in fields
+(`{"heading": ..., "ctaLabel": "Read more", "ctaHref": "/about"}`), and
+`check:content` passes afterwards. Production applied phase 4's
+`drop_component_schema` migration in the #71 deploy.
 
 Phase 4 (2026-12-05, deploy B): migration `drop_component_schema`
 drops `Component.schema`, after deploy A (#69) and the content check
