@@ -6,8 +6,63 @@ code-generation step. Blocks are defined with the same `fields` config
 as Collections, and that config, in code, is the only copy of a
 block's shape.
 
-**Status: phase 1 of 5 done. Phase 2 (blocks in code, deploy A) not
-started.**
+**Status: phases 1 and 2 of 5 done. Phase 3 (stored-content check)
+not started.**
+
+Phase 2 (2026-12-04, deploy A): `defineBlock`, `BlockConfig` and
+`BlockProps` are in `src/components/blocks/define.ts`, with
+`hero.config.ts`, `card-grid.config.ts` and the React-free
+`configs.ts` (`blockConfigs`, `BlockKey`, `isBlockKey`). Hero and
+CardGrid take their props from their configs, the registry is typed
+from them (the repo's one `any` is gone), and `BlockRenderer` holds the
+one read-side cast. A `blocks` field's items are now a union of the
+allowed blocks with their props, closing phase 1's deviation. Block
+data is validated by `fieldsToZod(config.fields, { closed: true })`
+in `src/fields/validation.ts`, with the 64 KB cap. Errors are
+formatted to the Ajv wording editors already knew (`(root): must have
+required property 'heading'`, `foo: is not an allowed property`,
+`cards: must be array`). `src/lib/block-validation.ts` keeps
+`validateBlockData` and `assertValidBlock` (now `(key, data)`,
+synchronous, returning the narrowed key) with no database read and no
+Ajv. A collection `blocks` field checks each item in its Zod schema, so
+`src/collections/blocks.ts` is gone. The page editor lists
+`blockConfigs`, and `addBlock` takes a key, validates, then upserts the
+`Component` row (name and description from code). Migration
+`block_component_schema_optional` drops `NOT NULL` on
+`Component.schema`, and the seed creates block rows from the configs
+without a schema.
+
+Tests written first: type tests for block props, the registry and the
+narrowed blocks field (13 type errors before the code), the rewritten
+`block-validation.test.ts` (failed: modules missing) and the collection
+`blocks` tests (3 failed). Deviations from the plan:
+
+- **The two database-backed test files were removed**
+  (`block-validation.int.test.ts`, `collections/blocks.int.test.ts`).
+  Their cases moved to unit tests, since validation no longer reads the
+  database; integration tests are down from 30 to 19.
+- **Two message changes.** A required text prop now rejects `""`
+  (`heading: must NOT have fewer than 1 characters`), matching
+  collections. A bad block inside a collection now carries the
+  collection prefix (`Invalid data for collection "x": content.1:
+Invalid data for "hero": ...`), since it's reported by the same Zod
+  pass.
+- **Ajv code is removed now** (it had no callers left); removing the
+  `ajv` package stays in phase 4. CLAUDE.md's "adding a new block
+  type" steps and its note about the registry's `any` were updated now
+  rather than in phase 4, since both were wrong once this shipped.
+
+Checked against real data: the one block in the dev database passes
+the new validator. The test database has one failing block, an
+invalid Hero left by an e2e run from before block validation (#52).
+It's test data, and phase 3's check will report anything like it.
+Production has no published pages, and drafts can't be read from
+outside. On the test database, with the `card-grid` row deleted, adding
+a Card Grid through the real page editor created the row (name and
+description from code, `schema` null) and its block. The full
+Playwright suite passed on a production build (30, 1 skipped),
+including the invalid-block and `javascript:` link tests with their
+unchanged messages.
 
 Phase 1 (2026-12-04): the field types, the Zod generator and
 `FieldInput` moved to `src/fields/` (`types.ts`, `validation.ts`,

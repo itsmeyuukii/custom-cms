@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { blockConfigs } from "@/components/blocks/configs";
 import { assertValidBlock } from "@/lib/block-validation";
 import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
@@ -40,7 +41,7 @@ export async function addBlock(
   await requirePermission("pages:edit");
 
   return toFormState(async () => {
-    const componentId = String(formData.get("componentId") ?? "");
+    const componentKey = String(formData.get("component") ?? "");
     const dataRaw = String(formData.get("data") ?? "{}");
 
     let data: unknown;
@@ -50,9 +51,18 @@ export async function addBlock(
       throw new UserError("Block data must be valid JSON");
     }
 
-    // Against the component's schema, before anything is written
-    // (docs/BLOCK_VALIDATION_PLAN.md).
-    await assertValidBlock({ id: componentId }, data);
+    // Against the block's config in code, before anything is written
+    // (docs/BLOCK_VALIDATION_PLAN.md, TYPED_CONFIG_PLAN.md §3).
+    const key = assertValidBlock(componentKey, data);
+    const { name, description } = blockConfigs[key];
+
+    // The Component row exists for Block.componentId; it's created the
+    // first time a block type is used, and its name follows the code.
+    const component = await prisma.component.upsert({
+      where: { key },
+      update: { name, description },
+      create: { key, name, description },
+    });
 
     const lastBlock = await prisma.block.findFirst({
       where: { pageId },
@@ -62,7 +72,7 @@ export async function addBlock(
     await prisma.block.create({
       data: {
         pageId,
-        componentId,
+        componentId: component.id,
         order: (lastBlock?.order ?? -1) + 1,
         data: data as object,
       },

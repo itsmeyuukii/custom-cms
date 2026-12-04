@@ -4,6 +4,9 @@
 
 import { describe, expectTypeOf, it } from "vitest";
 import type { DataOf } from "./infer";
+import { cardGrid } from "@/components/blocks/card-grid.config";
+import type { BlockProps } from "@/components/blocks/configs";
+import { hero } from "@/components/blocks/hero.config";
 import type { Field } from "./types";
 
 /** Infers like defineCollection does: a `const` type parameter, no `as const`. */
@@ -90,11 +93,20 @@ describe("DataOf", () => {
     }>();
   });
 
-  it("types blocks fields as component + data items (narrowed in phase 2)", () => {
-    const data = dataOf([{ name: "content", type: "blocks" }]);
+  it("types blocks fields as a union of the allowed blocks and their props", () => {
+    const data = dataOf([
+      { name: "intro", type: "blocks", required: true, allow: ["hero"] },
+      { name: "content", type: "blocks" },
+    ]);
 
+    type Hero = { component: "hero"; data: BlockProps<typeof hero> };
+    type CardGrid = {
+      component: "card-grid";
+      data: BlockProps<typeof cardGrid>;
+    };
     expectTypeOf(data).toEqualTypeOf<{
-      content?: { component: string; data: Record<string, unknown> }[];
+      intro: Hero[];
+      content?: (Hero | CardGrid)[];
     }>();
   });
 });

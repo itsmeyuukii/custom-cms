@@ -37,9 +37,12 @@ inside `apps/cms/` directly to work on just that app.
   (REST response envelope).
 - `src/components/blocks/` — the reusable page-building components
   (Hero, CardGrid, ...) plus `registry.tsx` (key → component map) and
-  `BlockRenderer.tsx`. Adding a new block type means: a component here,
-  an entry in `registry.tsx`, and a matching `Component` row (with a
-  JSON Schema) in `prisma/seed.ts` or created via the admin.
+  `BlockRenderer.tsx`. Adding a new block type means: a `<name>.config.ts`
+  here (`defineBlock`, with the same field config as collections), an
+  entry in `configs.ts`, the component (props typed
+  `BlockProps<typeof config>`) and its entry in `registry.tsx`. No seed
+  row: the `Component` row is created the first time the block is used
+  (`docs/TYPED_CONFIG_PLAN.md`).
 - `prisma/` — `schema.prisma`, `migrations/` (committed), `seed.ts`.
 - `docs/` — all planning/reference docs. Every substantial feature gets
   a design doc here _before_ being built (see `COLLECTIONS_PLAN.md`,
@@ -70,9 +73,9 @@ inside `apps/cms/` directly to work on just that app.
   `@prisma/client` (`import type { Role } from "@prisma/client"`)
   rather than redefining shapes that already exist in the schema.
 - **TypeScript strict mode is on.** Don't add `any` to work around a
-  type error — find the real shape. The one existing exception
-  (`src/components/blocks/registry.tsx`) is deliberate and commented,
-  for a genuinely polymorphic component map.
+  type error — find the real shape. There are none in `src/` (the block
+  registry's used to be the one exception; it's typed from the block
+  configs since `docs/TYPED_CONFIG_PLAN.md` phase 2).
 
 ## REST API conventions (`src/app/api/v1/`)
 
@@ -100,7 +103,7 @@ inside `apps/cms/` directly to work on just that app.
   script) — never run `migrate dev` against production.
 - **`prisma generate` must be an explicit step in any build/CI script**
   that type-checks or builds this project — don't assume it happened.
-  `migrate deploy` does _not_ auto-run it the way `migrate dev` does,
+  Neither `migrate deploy` nor, since Prisma 7, `migrate dev` runs it,
   and a locally-generated client sitting in `node_modules` will mask a
   missing step until a genuinely clean environment (CI, a fresh Vercel
   build) exposes it. Hit this exact bug twice — see

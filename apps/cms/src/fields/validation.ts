@@ -9,6 +9,11 @@
 
 import { z } from "zod";
 import { URL_FORMATS } from "@/lib/url-safety";
+import {
+  blockConfigs,
+  isBlockKey,
+  type BlockConfig,
+} from "@/components/blocks/configs";
 import type { Field } from "./types";
 
 export type FieldsToZodOptions = {
@@ -77,7 +82,29 @@ function fieldToZod(field: Field, options: FieldsToZodOptions): z.ZodTypeAny {
             message: `Component must be one of: ${allow.join(", ")}`,
           })
         : z.string();
-      schema = z.array(z.object({ component, data: z.unknown() }));
+      // Each item's data against its block's config, reported at the
+      // item's path (TYPED_CONFIG_PLAN §3; this was a separate async pass
+      // over the database's schemas before).
+      const item = z
+        .object({ component, data: z.unknown() })
+        .superRefine(({ component: key, data }, ctx) => {
+          if (allow && !allow.includes(key)) return; // reported above
+          if (!isBlockKey(key)) {
+            ctx.addIssue({
+              code: "custom",
+              message: `Unknown component "${key}"`,
+            });
+            return;
+          }
+          const result = validateBlockData(blockConfigs[key], data);
+          if (!result.ok) {
+            ctx.addIssue({
+              code: "custom",
+              message: `Invalid data for "${key}": ${result.message}`,
+            });
+          }
+        });
+      schema = z.array(item);
       break;
     }
     default: {
@@ -98,4 +125,92 @@ export function fieldsToZod(
     shape[field.name] = fieldToZod(field, options);
   }
   return options.closed ? z.strictObject(shape) : z.object(shape);
+}
+
+// --- Block data (docs/BLOCK_VALIDATION_PLAN.md, TYPED_CONFIG_PLAN §3) ---
+// Block data is spread straight into a component's props, so it's
+// checked closed (undeclared props are rejected) and size-capped. Errors
+// keep the `path: message` wording editors have seen since block
+// validation shipped with Ajv.
+
+export const MAX_BLOCK_DATA_BYTES = 64 * 1024;
+
+export type BlockValidationResult =
+  { ok: true } | { ok: false; message: string };
+
+// Building a schema walks the config; blocks are fixed at build time.
+const blockSchemas = new Map<string, z.ZodType>();
+
+function blockSchema(config: BlockConfig): z.ZodType {
+  let schema = blockSchemas.get(config.key);
+  if (!schema) {
+    schema = fieldsToZod(config.fields, { closed: true });
+    blockSchemas.set(config.key, schema);
+  }
+  return schema;
+}
+
+function join(path: readonly PropertyKey[]): string {
+  return path.map(String).join(".");
+}
+
+/** Whether `path` names a key that is absent from its parent object. */
+function isMissing(data: unknown, path: readonly PropertyKey[]): boolean {
+  let parent: unknown = data;
+  for (const key of path.slice(0, -1)) {
+    if (typeof parent !== "object" || parent === null) return false;
+    parent = (parent as Record<PropertyKey, unknown>)[key];
+  }
+  return (
+    typeof parent === "object" &&
+    parent !== null &&
+    !Object.hasOwn(parent, path[path.length - 1])
+  );
+}
+
+function describeIssue(issue: z.core.$ZodIssue, data: unknown): string[] {
+  const at = join(issue.path) || "(root)";
+  switch (issue.code) {
+    case "unrecognized_keys":
+      return issue.keys.map(
+        (key) => `${join([...issue.path, key])}: is not an allowed property`,
+      );
+    case "invalid_type":
+      if (issue.path.length > 0 && isMissing(data, issue.path)) {
+        const parent = join(issue.path.slice(0, -1)) || "(root)";
+        const name = String(issue.path[issue.path.length - 1]);
+        return [`${parent}: must have required property '${name}'`];
+      }
+      return [`${at}: must be ${issue.expected}`];
+    case "too_small":
+      if (issue.origin === "string") {
+        return [`${at}: must NOT have fewer than ${issue.minimum} characters`];
+      }
+      return [`${at}: ${issue.message}`];
+    default:
+      return [`${at}: ${issue.message}`];
+  }
+}
+
+/** Checks size, then `data` against the block's fields, closed. */
+export function validateBlockData(
+  config: BlockConfig,
+  data: unknown,
+): BlockValidationResult {
+  const bytes = Buffer.byteLength(JSON.stringify(data) ?? "");
+  if (bytes > MAX_BLOCK_DATA_BYTES) {
+    return {
+      ok: false,
+      message: `Block data is too large (max ${MAX_BLOCK_DATA_BYTES / 1024} KB)`,
+    };
+  }
+
+  const result = blockSchema(config).safeParse(data);
+  if (result.success) return { ok: true };
+
+  const message = result.error.issues
+    .flatMap((issue) => describeIssue(issue, data))
+    .sort()
+    .join("; ");
+  return { ok: false, message };
 }

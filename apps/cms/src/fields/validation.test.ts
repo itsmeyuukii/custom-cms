@@ -146,36 +146,85 @@ describe("collectionToZod", () => {
     );
   });
 
+  // Each item is validated against its block's config (TYPED_CONFIG_PLAN
+  // §3), with the block's path in front of the block's own message.
   describe("blocks fields", () => {
-    it("accepts only allowed component keys", () => {
-      const schema = schemaFor({
-        name: "content",
-        type: "blocks",
-        required: true,
-        allow: ["hero"],
-      });
+    const config: CollectionConfig = {
+      slug: "test",
+      label: "Test",
+      fields: [
+        { name: "title", type: "text" },
+        { name: "content", type: "blocks" },
+        { name: "intro", type: "blocks", allow: ["hero"] },
+        {
+          name: "sections",
+          type: "array",
+          fields: [{ name: "content", type: "blocks" }],
+        },
+      ],
+    };
 
+    function messages(input: unknown) {
+      const result = collectionToZod(config).safeParse(input);
+      return result.success
+        ? []
+        : result.error.issues.map(
+            (issue) => `${issue.path.join(".")}: ${issue.message}`,
+          );
+    }
+
+    it("accepts valid blocks at the top level and inside array fields", () => {
       expect(
-        schema.safeParse({ content: [{ component: "hero", data: {} }] })
-          .success,
-      ).toBe(true);
-      expect(
-        schema.safeParse({ content: [{ component: "card-grid", data: {} }] })
-          .success,
-      ).toBe(false);
+        messages({
+          title: "Hi",
+          content: [
+            { component: "hero", data: { heading: "One" } },
+            { component: "card-grid", data: { cards: [] } },
+          ],
+          sections: [
+            { content: [{ component: "hero", data: { heading: "Two" } }] },
+          ],
+        }),
+      ).toEqual([]);
+      expect(messages({ title: "Hi" })).toEqual([]);
     });
 
-    it("accepts any component key when allow is omitted", () => {
-      const schema = schemaFor({
-        name: "content",
-        type: "blocks",
-        required: true,
-      });
-
+    it("rejects block data that doesn't match the block, naming the block", () => {
       expect(
-        schema.safeParse({ content: [{ component: "anything", data: 1 }] })
-          .success,
-      ).toBe(true);
+        messages({
+          content: [
+            { component: "hero", data: { heading: "Fine" } },
+            { component: "hero", data: { heading: "Hi", foo: 1 } },
+          ],
+        }),
+      ).toEqual([
+        'content.1: Invalid data for "hero": foo: is not an allowed property',
+      ]);
+    });
+
+    it("rejects an unknown component key", () => {
+      expect(
+        messages({ content: [{ component: "no-such-component", data: {} }] }),
+      ).toEqual(['content.0: Unknown component "no-such-component"']);
+    });
+
+    it("accepts only allowed component keys", () => {
+      expect(
+        messages({ intro: [{ component: "card-grid", data: {} }] }),
+      ).toEqual(["intro.0.component: Component must be one of: hero"]);
+    });
+
+    it("checks blocks nested inside array fields", () => {
+      expect(
+        messages({
+          sections: [
+            { content: [{ component: "hero", data: { heading: "Fine" } }] },
+            { content: [{ component: "hero", data: {} }] },
+          ],
+        }),
+      ).toEqual([
+        `sections.1.content.0: Invalid data for "hero": (root): must have required property 'heading'`,
+      ]);
     });
   });
 });
