@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { blockConfigs } from "@/components/blocks/configs";
+import { blockConfigs, isBlockKey } from "@/components/blocks/configs";
+import { parseFormData } from "@/fields/formData";
 import { assertValidBlock } from "@/lib/block-validation";
 import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
@@ -41,15 +42,13 @@ export async function addBlock(
   await requirePermission("pages:edit");
 
   return toFormState(async () => {
-    const componentKey = String(formData.get("component") ?? "");
-    const dataRaw = String(formData.get("data") ?? "{}");
-
-    let data: unknown;
-    try {
-      data = JSON.parse(dataRaw);
-    } catch {
-      throw new UserError("Block data must be valid JSON");
+    // The form is generated from the block's fields (TYPED_CONFIG_PLAN
+    // phase 5); `_component` can't clash with a field name.
+    const componentKey = String(formData.get("_component") ?? "");
+    if (!isBlockKey(componentKey)) {
+      throw new UserError(`Unknown component "${componentKey}"`);
     }
+    const data = parseFormData(blockConfigs[componentKey].fields, formData);
 
     // Against the block's config in code, before anything is written
     // (docs/BLOCK_VALIDATION_PLAN.md, TYPED_CONFIG_PLAN.md §3).

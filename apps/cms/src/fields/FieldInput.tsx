@@ -1,23 +1,16 @@
 // Renders one form control per FieldType (docs/COLLECTIONS_PLAN.md §4
-// phase 5), built on the shared UI kit in src/components/ui/. `array`/
-// `blocks` render as raw JSON textareas rather than a dynamic add/remove
-// UI, matching the project's existing precedent of entering Block data as
-// raw JSON (see src/app/admin/pages/[id]/page.tsx) until a real visual
-// editor exists for either.
+// phase 5), built on the shared UI kit in src/components/ui/. Collection
+// forms and, since docs/TYPED_CONFIG_PLAN.md phase 5, the page editor's
+// block forms use it. `array`/`blocks` render as JSON textareas rather
+// than a dynamic add/remove UI, until a real editor exists for either.
 
 import type { Field } from "./types";
+import { fieldLabel } from "./label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Field as FormField, Label } from "@/components/ui/fieldset";
-
-function titleCase(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[-_]/g, " ")
-    .replace(/^./, (c) => c.toUpperCase());
-}
 
 function toDateInputValue(value: unknown): string {
   return typeof value === "string" ? value.slice(0, 10) : "";
@@ -34,7 +27,7 @@ export function FieldInput({
   defaultValue?: unknown;
   disabled?: boolean;
 }) {
-  const label = field.label ?? titleCase(field.name);
+  const label = fieldLabel(field);
 
   if (field.type === "boolean") {
     return (
@@ -53,7 +46,13 @@ export function FieldInput({
     <FormField>
       <Label htmlFor={field.name}>
         {label}
-        {field.required && <span className="text-red-500"> *</span>}
+        {/* `required` on the control already tells assistive tech. */}
+        {field.required && (
+          <span aria-hidden="true" className="text-red-500">
+            {" "}
+            *
+          </span>
+        )}
       </Label>
       <FieldControl
         field={field}
