@@ -192,11 +192,12 @@ default sequence, not a locked contract.
     `UserError`s returned to the form via `useActionState`, so editors
     see why a save failed and keep their input; unexpected errors get a
     readable `admin/error.tsx` screen.
-12. **Block URL safety** — design in [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md)
+12. ~~Block URL safety~~ — done, 2026-12-04 (#61, #62, #64, #65). Design in
+    [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md)
     ([SECURITY_REVIEW.md](SECURITY_REVIEW.md) #8 and #9). CardGrid images
     limited to this site and Vercel Blob, Hero links can't be
-    `javascript:`, checked on write (Ajv formats) and on render, then
-    the CSP's `img-src` narrows to match. Builds on items 10 and 11.
+    `javascript:`, checked on write (Ajv formats) and on render, and
+    the CSP's `img-src` narrowed to match.
 
 Reasoning for that order, and everything after it, follows.
 
