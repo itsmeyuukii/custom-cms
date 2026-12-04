@@ -37,17 +37,27 @@ or the Scope line's `**rating** — reason` label.
    git checkout -b feat/short-description
    ```
 
-2. **Run the pre-commit checks** (per `CLAUDE.md` — don't skip this):
+2. **Run the pre-commit checks** (the same four CI runs, per
+   `CLAUDE.md` — don't skip this), from the repo root:
 
    ```bash
+   npm run format
    npm run format:check
    npm run lint
    npm run typecheck
+   npm run test
    ```
 
-   If `format:check` fails, run `npm run format` to fix it, then
-   re-check. Fix any real lint/type errors before proceeding — don't
-   commit broken code hoping CI catches it later.
+   Run `npm run format` _first_, so formatting is fixed before the
+   commit rather than in a follow-up "fix formatting" commit. Fix any
+   real lint/type/test failures before proceeding — don't commit broken
+   code hoping CI catches it later.
+
+   If the change touches code covered by a `*.int.test.ts` (rate
+   limiter, RBAC lookups, block validation, collection access/blocks),
+   also run `npm run test:int` with `DATABASE_URL` pointing at the
+   `*_test` database (`docs/INSTALLATION.md` §10). CI runs it too, but
+   a failure there is cheaper to find locally.
 
 3. **Review what's changing** before staging — `git status` and
    `git diff` (or `git diff --staged` if already staged). Never blindly
