@@ -47,7 +47,10 @@ form errors to editors instead of a generic error screen),
 image and link URLs, for SECURITY_REVIEW #8 and #9),
 [TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md) (design for inferring
 collection data and block prop types from their configs, with blocks
-moving to the Collections field config, defined only in code)
+moving to the Collections field config, defined only in code),
+[RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) (design for checked
+relationship fields: existence on write, delete protection, an admin
+picker, and API filtering and populate)
 
 ---
 
@@ -208,9 +211,13 @@ default sequence, not a locked contract.
     configs (no generate step); blocks move to the Collections field
     config, defined only in code, and `Component.schema` is dropped
     over two deploys, with a stored-content check in the build.
-    Builds on item 12: its Ajv formats become field `format`s. A
-    follow-up RELATIONSHIPS_PLAN (relationship picker, existence
-    checks, API filtering) builds on this one.
+    . **Relationships** — design in [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md).
+    Builds on item 13 (the shared field layer and the stored-content
+    check). Adds a `categories` collection as the first real
+    relationship (posts → category), checks targets exist on write,
+    refuses deleting a document that's still referenced, replaces the
+    id text box with a picker, and adds `?where[field]=` and
+    `?populate=` to the public API (published targets only).
 
 Reasoning for that order, and everything after it, follows.
 
