@@ -6,7 +6,37 @@ can't be deleted out from under the documents that use it, and the
 public API can filter by a relationship and include the related
 document, without ever showing unpublished content.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 of 5 done. Phase 2 (existence on write) not
+started.**
+
+Phase 1 (2026-12-05): the `categories` collection
+(`src/collections/categories.ts`: name, slug, description,
+`titleField: "name"`) is registered, so it gets the admin screens and
+`/api/v1/categories` like posts. `CollectionConfig` takes `titleField`
+(posts: `"title"`), not read anywhere yet: the picker and referrer
+messages use it in later phases. Posts gain an optional `category`
+relationship to `categories`, still entered as an id in this phase.
+`configProblems(collections, blocks)` in
+`src/collections/config-check.ts` reports a relationship whose `to`
+isn't registered (at any depth in array fields, and in block configs)
+and a `titleField` that isn't a text field. A unit test runs it over
+the real registry. Migration `categories_permissions` adds
+`categories:create`, `categories:edit` and `categories:delete` and
+grants them like `posts:*` (Admin all, Editor create and edit), and
+the seed has the same keys and grants for fresh databases. Tests
+written first: `config-check.test.ts` (module missing) and the type
+tests for posts' `category` and the categories data type (4 type
+errors). New Playwright spec `e2e/categories.spec.ts`: an editor
+creates a category and sets its id on a post; a viewer sees Categories
+without a "New" button. Checked against real data: the migration
+granted exactly Admin create/edit/delete and Editor create/edit on the
+dev and test databases, and `migrate dev` reported no drift. The full
+Playwright suite passed on a production build (32, 1 skipped). The
+stored post's `category` held the draft category's id, and
+`/api/v1/categories` listed nothing and returned 404 for that draft's
+slug. The sidebar gained "Categories", so every admin visual baseline
+changed; they were regenerated on CI's Linux runner (never on Windows)
+and reviewed before committing.
 
 Follow-up named in [TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md), which
 types a relationship as `string` / `string[]` but left its input,

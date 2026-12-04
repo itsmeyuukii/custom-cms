@@ -5,10 +5,12 @@
 // specific collection by name.
 
 import type { CollectionConfig } from "./types";
+import { categories } from "./categories";
 import { posts } from "./posts";
 
 export const collectionRegistry: Record<string, CollectionConfig> = {
   posts,
+  categories,
 };
 
 export function getCollectionConfig(slug: string): CollectionConfig {

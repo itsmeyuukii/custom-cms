@@ -3,6 +3,7 @@
 // `npm run typecheck`.
 
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { categories } from "./categories";
 import { posts } from "./posts";
 import { defineCollection, type CollectionData } from "./types";
 
@@ -35,6 +36,17 @@ describe("posts", () => {
       body: string;
       excerpt?: string;
       publishedAt?: string;
+      category?: string;
+    }>();
+  });
+});
+
+describe("categories", () => {
+  it("has its data type inferred from its fields", () => {
+    expectTypeOf<CollectionData<typeof categories>>().toEqualTypeOf<{
+      name: string;
+      slug: string;
+      description?: string;
     }>();
   });
 });

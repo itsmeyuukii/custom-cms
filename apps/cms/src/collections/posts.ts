@@ -11,6 +11,7 @@ export const posts = defineCollection({
   label: "Post",
   labelPlural: "Posts",
   slugField: "slug",
+  titleField: "title",
   access: {
     read: "public",
     create: ["posts:create"],
@@ -23,5 +24,6 @@ export const posts = defineCollection({
     { name: "excerpt", type: "textarea" },
     { name: "body", type: "richText", required: true },
     { name: "publishedAt", type: "date" },
+    { name: "category", type: "relationship", to: "categories" },
   ],
 });
