@@ -2,7 +2,7 @@
 // createDocument/updateDocument validate (docs/COLLECTIONS_PLAN.md §4
 // phase 5). This only does type coercion per FieldType, matching what
 // FieldInput.tsx renders for that type — actual shape/required validation
-// still happens in src/collections/validation.ts, not here.
+// still happens in src/fields/validation.ts, not here.
 
 import { UserError } from "@/lib/form-errors";
 import type { CollectionConfig, Field } from "./types";

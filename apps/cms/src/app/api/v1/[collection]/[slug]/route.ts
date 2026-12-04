@@ -37,5 +37,5 @@ export async function GET(
     return apiError("NOT_FOUND", `${config.label} not found`, 404);
   }
 
-  return apiSuccess(documentToJson(document));
+  return apiSuccess(documentToJson(config, document));
 }

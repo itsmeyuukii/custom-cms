@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasCollectionAccess } from "@/collections/access";
-import { FieldInput } from "@/collections/FieldInput";
+import { FieldInput } from "@/fields/FieldInput";
+import { documentData } from "@/collections/serialize";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,7 @@ export default async function EditDocument({
     hasCollectionAccess(session?.user?.roleSlugs, config, "delete"),
   ]);
 
-  const data = document.data as Record<string, unknown>;
+  const data: Record<string, unknown> = documentData(config, document);
   const updateThisDocument = updateDocumentAction.bind(null, slug, id);
   const deleteThisDocument = deleteDocumentAction.bind(null, slug, id);
 

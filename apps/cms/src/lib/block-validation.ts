@@ -6,7 +6,7 @@
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
-import { isAllowedImageUrl, isSafeLinkUrl } from "@/lib/url-safety";
+import { URL_FORMATS } from "@/lib/url-safety";
 
 export const MAX_BLOCK_DATA_BYTES = 64 * 1024;
 
@@ -19,18 +19,8 @@ const ajv = new Ajv({ allErrors: true, strict: true });
 
 // URL props (docs/URL_SAFETY_PLAN.md): schemas opt in with `format`.
 // Strict mode also makes an unknown format fail to compile.
-const URL_FORMATS = {
-  "image-url": {
-    validate: isAllowedImageUrl,
-    message:
-      "must be a path on this site (/...) or a Vercel Blob URL from the Media library",
-  },
-  "link-url": {
-    validate: isSafeLinkUrl,
-    message:
-      "must be a path on this site (/...), a #anchor, or an http, https or mailto URL",
-  },
-} as const;
+// The formats and their messages live in url-safety.ts, shared with the
+// field validator (src/fields/validation.ts).
 
 for (const [name, { validate }] of Object.entries(URL_FORMATS)) {
   ajv.addFormat(name, { type: "string", validate });

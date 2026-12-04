@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasCollectionAccess } from "@/collections/access";
-import { FieldInput } from "@/collections/FieldInput";
+import { FieldInput } from "@/fields/FieldInput";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/fieldset";

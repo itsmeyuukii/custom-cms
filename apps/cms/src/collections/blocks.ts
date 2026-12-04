@@ -1,6 +1,6 @@
 // Validates the data inside a collection's `blocks` fields against each
 // block's Component schema (docs/BLOCK_VALIDATION_PLAN.md §3). Zod (in
-// validation.ts) only checks the `{ component, data }` shape; this needs
+// src/fields/validation.ts) only checks the `{ component, data }` shape; this needs
 // a database lookup per component, so it runs as a separate async step.
 //
 // Kept out of actions.ts on purpose: every export of a "use server" file
@@ -13,7 +13,7 @@ import type { CollectionConfig, Field } from "./types";
 type BlockItem = { component: string; data: unknown };
 
 async function checkFields(
-  fields: Field[],
+  fields: readonly Field[],
   values: Record<string, unknown>,
   path: string,
 ) {

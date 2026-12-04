@@ -4,9 +4,9 @@
 // parallel collection:posts:* taxonomy, per the access-shape note in
 // COLLECTIONS_PLAN.md §2.
 
-import type { CollectionConfig } from "./types";
+import { defineCollection } from "./types";
 
-export const posts: CollectionConfig = {
+export const posts = defineCollection({
   slug: "posts",
   label: "Post",
   labelPlural: "Posts",
@@ -24,4 +24,4 @@ export const posts: CollectionConfig = {
     { name: "body", type: "richText", required: true },
     { name: "publishedAt", type: "date" },
   ],
-};
+});

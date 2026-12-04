@@ -52,9 +52,12 @@ export async function GET(
     prisma.document.count({ where }),
   ]);
 
-  return apiSuccess(documents.map(documentToJson), {
-    page,
-    pageSize: cappedPageSize,
-    total,
-  });
+  return apiSuccess(
+    documents.map((document) => documentToJson(config, document)),
+    {
+      page,
+      pageSize: cappedPageSize,
+      total,
+    },
+  );
 }
