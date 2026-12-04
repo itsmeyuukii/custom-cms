@@ -17,7 +17,8 @@ attack surface not covered here.
 | 5   | Seeded admin password is weak and documented in plaintext                              | Medium       | Open — expected for local dev, must rotate before any shared/prod use |
 | 6   | 4 high-severity advisories in Prisma CLI's transitive deps (`mysql2`, `deepmerge-ts`)  | Low          | Open, dev-tooling only                                                |
 | 7   | No security headers configured (CSP, `X-Frame-Options`, etc.)                          | Low          | **Fixed** (2026-11-11)                                                |
-| 8   | `CardGrid` renders admin-supplied `imageUrl` with no allow-list                        | Low          | Open                                                                  |
+| 8   | `CardGrid` renders admin-supplied `imageUrl` with no allow-list                        | Low          | Open, planned in URL_SAFETY_PLAN.md                                   |
+| 9   | `Hero` renders `ctaHref` unchecked, so a `javascript:` link runs on click              | Medium       | Open, planned in URL_SAFETY_PLAN.md                                   |
 
 ---
 
@@ -212,6 +213,25 @@ non-privileged users can influence this data (e.g. Collections system,
 or if `EDITOR`/`VIEWER` ever get scoped-down but still-real write access
 per finding #2).
 
+**Planned:** an allow-list (paths on this site, Vercel Blob) checked on
+write and on render. See [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md).
+
+## 9. Unchecked `ctaHref` in `Hero` — Medium
+
+**File:** [src/components/blocks/Hero.tsx](../apps/cms/src/components/blocks/Hero.tsx)
+
+Found 2026-12-04 while planning #8. `<a href={ctaHref}>` renders
+whatever string is stored, and block validation only checks that it's
+a string. A `javascript:` URL runs in the visitor's session when they
+click the button. The CSP doesn't stop it, because `script-src` allows
+`'unsafe-inline'` (#7). Writing blocks needs `pages:edit`, so this is
+stored XSS by an editor against visitors and admins viewing the public
+page.
+
+**Planned:** only paths on this site, `#` anchors, and `http:`,
+`https:` or `mailto:` URLs, checked on write and on render. See
+[URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md).
+
 ## Confirmed _not_ vulnerable (checked, worth stating explicitly)
 
 - **SQL injection**: no raw `$queryRaw`/`$executeRaw` anywhere — every
@@ -235,7 +255,8 @@ model this app is built around wasn't actually providing any protection)
 are fixed as of 2026-09-15, #4 (login rate limiting) as of 2026-11-03,
 #3 (block data validation) as of 2026-11-09, and #7 (security headers)
 as of 2026-11-11. Next worth doing: #5
-(rotate the seeded admin password in production) and #8 (an image URL
-allow-list) — see
+(rotate the seeded admin password in production), and #8 and #9 (block
+image and link URLs, planned in [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md))
+— see
 [PROJECT_PLAN.md](PROJECT_PLAN.md) §5 for how these fit into the overall
 roadmap._

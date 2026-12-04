@@ -42,7 +42,9 @@ component and test-database integration tests, and the test-first rule),
 validating block data against its component's JSON Schema, for
 SECURITY_REVIEW #3),
 [FORM_ERRORS_PLAN.md](FORM_ERRORS_PLAN.md) (design for showing admin
-form errors to editors instead of a generic error screen)
+form errors to editors instead of a generic error screen),
+[URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md) (design for checking block
+image and link URLs, for SECURITY_REVIEW #8 and #9)
 
 ---
 
@@ -190,6 +192,11 @@ default sequence, not a locked contract.
     `UserError`s returned to the form via `useActionState`, so editors
     see why a save failed and keep their input; unexpected errors get a
     readable `admin/error.tsx` screen.
+12. **Block URL safety** — design in [URL_SAFETY_PLAN.md](URL_SAFETY_PLAN.md)
+    ([SECURITY_REVIEW.md](SECURITY_REVIEW.md) #8 and #9). CardGrid images
+    limited to this site and Vercel Blob, Hero links can't be
+    `javascript:`, checked on write (Ajv formats) and on render, then
+    the CSP's `img-src` narrows to match. Builds on items 10 and 11.
 
 Reasoning for that order, and everything after it, follows.
 
