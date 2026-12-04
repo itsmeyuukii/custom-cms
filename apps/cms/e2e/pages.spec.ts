@@ -83,6 +83,37 @@ test.describe("pages", () => {
     await expect(page.getByText("No blocks yet.")).toBeVisible();
   });
 
+  test("a Hero with a javascript: link is not added (SECURITY_REVIEW #9)", async ({
+    page,
+  }) => {
+    const slug = `e2e-unsafe-link-${Date.now()}`;
+
+    await loginAndWait(page, "editor");
+    await page.goto("/admin/pages/new");
+    await page.getByLabel("Title").fill(`E2E ${slug}`);
+    await page.getByLabel("Slug").fill(slug);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+    const pageUrl = page.url();
+
+    const unsafe = JSON.stringify({
+      heading: "Hi",
+      ctaLabel: "Click",
+      ctaHref: "javascript:alert(1)",
+    });
+    await page.getByLabel("Component").selectOption({ label: "Hero" });
+    await page.getByLabel("Data (JSON)").fill(unsafe);
+    await page.getByRole("button", { name: "Add Block" }).click();
+
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      `Invalid data for "hero": ctaHref: must be a path on this site (/...), a #anchor, or an http, https or mailto URL`,
+    );
+    await expect(page.getByLabel("Data (JSON)")).toHaveValue(unsafe);
+
+    await page.goto(pageUrl);
+    await expect(page.getByText("No blocks yet.")).toBeVisible();
+  });
+
   test("creating a page with a slug that's taken says so", async ({ page }) => {
     const slug = `e2e-dup-${Date.now()}`;
 

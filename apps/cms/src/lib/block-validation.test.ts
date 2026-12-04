@@ -12,7 +12,7 @@ const heroSchema = {
     heading: { type: "string" },
     subheading: { type: "string" },
     ctaLabel: { type: "string" },
-    ctaHref: { type: "string" },
+    ctaHref: { type: "string", format: "link-url" },
   },
   required: ["heading"],
 };
@@ -27,7 +27,7 @@ const cardGridSchema = {
         properties: {
           title: { type: "string" },
           description: { type: "string" },
-          imageUrl: { type: "string" },
+          imageUrl: { type: "string", format: "image-url" },
         },
         required: ["title"],
       },
@@ -49,7 +49,7 @@ describe("closeSchema", () => {
             properties: {
               title: { type: "string" },
               description: { type: "string" },
-              imageUrl: { type: "string" },
+              imageUrl: { type: "string", format: "image-url" },
             },
             required: ["title"],
           },
@@ -173,5 +173,62 @@ describe("validateBlockData", () => {
     expect(() =>
       validateBlockData({ type: "object", propertees: {} }, {}),
     ).toThrow(/propertees/);
+  });
+
+  it("throws for a schema with an unknown format instead of validating nothing", () => {
+    expect(() =>
+      validateBlockData({ type: "string", format: "image-uri" }, "x"),
+    ).toThrow(/image-uri/);
+  });
+});
+
+// docs/URL_SAFETY_PLAN.md: the image-url and link-url formats.
+describe("validateBlockData URL formats", () => {
+  it("accepts site paths, Vercel Blob images and safe links", () => {
+    expect(
+      validateBlockData(cardGridSchema, {
+        cards: [
+          { title: "A", imageUrl: "/a.png" },
+          {
+            title: "B",
+            imageUrl: "https://abc.public.blob.vercel-storage.com/b.png",
+          },
+        ],
+      }),
+    ).toEqual({ ok: true });
+    for (const ctaHref of ["/go", "#top", "https://example.com"]) {
+      expect(
+        validateBlockData(heroSchema, {
+          heading: "Hi",
+          ctaLabel: "Go",
+          ctaHref,
+        }),
+      ).toEqual({ ok: true });
+    }
+  });
+
+  it("rejects an image from another site, saying what's allowed", () => {
+    expect(
+      validateBlockData(cardGridSchema, {
+        cards: [{ title: "A", imageUrl: "https://evil.example/a.png" }],
+      }),
+    ).toEqual({
+      ok: false,
+      message:
+        "cards.0.imageUrl: must be a path on this site (/...) or a Vercel Blob URL from the Media library",
+    });
+  });
+
+  it("rejects a javascript: link, saying what's allowed", () => {
+    expect(
+      validateBlockData(heroSchema, {
+        heading: "Hi",
+        ctaHref: "javascript:alert(1)",
+      }),
+    ).toEqual({
+      ok: false,
+      message:
+        "ctaHref: must be a path on this site (/...), a #anchor, or an http, https or mailto URL",
+    });
   });
 });
