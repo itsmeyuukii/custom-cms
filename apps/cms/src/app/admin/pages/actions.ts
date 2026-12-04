@@ -8,6 +8,7 @@ import { assertValidBlock } from "@/lib/block-validation";
 import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { assertReferencesExist } from "@/lib/references";
 
 export async function createPage(
   _prevState: FormState,
@@ -63,18 +64,24 @@ export async function addBlock(
       create: { key, name, description },
     });
 
-    const lastBlock = await prisma.block.findFirst({
-      where: { pageId },
-      orderBy: { order: "desc" },
-    });
+    // Relationship targets checked and locked with the write
+    // (docs/RELATIONSHIPS_PLAN.md §2).
+    await prisma.$transaction(async (tx) => {
+      await assertReferencesExist(tx, blockConfigs[key].fields, data);
 
-    await prisma.block.create({
-      data: {
-        pageId,
-        componentId: component.id,
-        order: (lastBlock?.order ?? -1) + 1,
-        data: data as object,
-      },
+      const lastBlock = await tx.block.findFirst({
+        where: { pageId },
+        orderBy: { order: "desc" },
+      });
+
+      await tx.block.create({
+        data: {
+          pageId,
+          componentId: component.id,
+          order: (lastBlock?.order ?? -1) + 1,
+          data: data as object,
+        },
+      });
     });
 
     revalidatePath(`/admin/pages/${pageId}`);

@@ -20,6 +20,7 @@ const ids = {
   validDoc: "",
   invalidDoc: "",
   unknownDoc: "",
+  danglingDoc: "",
 };
 
 beforeAll(async () => {
@@ -63,12 +64,24 @@ beforeAll(async () => {
   ).id;
   ids.invalidDoc = (await doc("posts", { title: "Hi", slug: "hi" })).id;
   ids.unknownDoc = (await doc(`test-${tag}`, {})).id;
+  ids.danglingDoc = (
+    await doc("posts", {
+      title: "Hi",
+      slug: "hi",
+      body: "x",
+      category: `missing-${tag}`,
+    })
+  ).id;
 });
 
 afterAll(async () => {
   await prisma.page.deleteMany({ where: { id: ids.page } });
   await prisma.document.deleteMany({
-    where: { id: { in: [ids.validDoc, ids.invalidDoc, ids.unknownDoc] } },
+    where: {
+      id: {
+        in: [ids.validDoc, ids.invalidDoc, ids.unknownDoc, ids.danglingDoc],
+      },
+    },
   });
   await prisma.user.deleteMany({ where: { id: ids.user } });
   const keys = [ids.unknownComponent, ...(ids.heroCreated ? ["hero"] : [])];
@@ -122,5 +135,18 @@ describe("checkStoredContent", () => {
 
     expect(reported).not.toContain(ids.validBlock);
     expect(reported).not.toContain(ids.validDoc);
+  });
+});
+
+describe("checkStoredContent references", () => {
+  it("reports a relationship whose target no longer exists", async () => {
+    const problems = await checkStoredContent();
+
+    expect(problems).toContainEqual({
+      kind: "document",
+      id: ids.danglingDoc,
+      collection: "posts",
+      message: `category: no Category with id "missing-${tag}"`,
+    });
   });
 });

@@ -10,7 +10,9 @@ import { isBlockKey, blockConfigs } from "@/components/blocks/configs";
 import { collectionRegistry } from "@/collections/registry";
 import { validateDocumentData } from "@/collections/validation";
 import { validateBlockData } from "@/fields/validation";
+import { collectReferences, type Reference } from "@/fields/references";
 import { prisma } from "./prisma";
+import { describeMissing, missingReferences } from "./references";
 
 export type ContentProblem =
   | {
@@ -38,9 +40,19 @@ function documentProblem(collection: string, data: unknown) {
   return result.ok ? undefined : result.message;
 }
 
-/** Every stored Block and Document (any status) that fails its config. */
+type ProblemTarget =
+  | Omit<Extract<ContentProblem, { kind: "block" }>, "message">
+  | Omit<Extract<ContentProblem, { kind: "document" }>, "message">;
+
+/**
+ * Every stored Block and Document (any status) that fails its config, or
+ * references a document that doesn't exist (docs/RELATIONSHIPS_PLAN.md
+ * §6). References are only checked on rows that pass validation.
+ */
 export async function checkStoredContent(): Promise<ContentProblem[]> {
   const problems: ContentProblem[] = [];
+  // Every reference, with the row it came from; checked in one pass.
+  const references = new Map<Reference, ProblemTarget>();
 
   for (let cursor: string | undefined; ;) {
     const blocks = await prisma.block.findMany({
@@ -50,15 +62,20 @@ export async function checkStoredContent(): Promise<ContentProblem[]> {
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });
     for (const block of blocks) {
-      const message = blockProblem(block.component.key, block.data);
+      const target = {
+        kind: "block" as const,
+        id: block.id,
+        pageId: block.pageId,
+        component: block.component.key,
+      };
+      const message = blockProblem(target.component, block.data);
       if (message) {
-        problems.push({
-          kind: "block",
-          id: block.id,
-          pageId: block.pageId,
-          component: block.component.key,
-          message,
-        });
+        problems.push({ ...target, message });
+      } else if (isBlockKey(target.component)) {
+        const { fields } = blockConfigs[target.component];
+        for (const reference of collectReferences(fields, block.data)) {
+          references.set(reference, target);
+        }
       }
     }
     if (blocks.length < BATCH_SIZE) break;
@@ -73,18 +90,38 @@ export async function checkStoredContent(): Promise<ContentProblem[]> {
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });
     for (const document of documents) {
+      const target = {
+        kind: "document" as const,
+        id: document.id,
+        collection: document.collection,
+      };
       const message = documentProblem(document.collection, document.data);
       if (message) {
-        problems.push({
-          kind: "document",
-          id: document.id,
-          collection: document.collection,
-          message,
-        });
+        problems.push({ ...target, message });
+      } else {
+        const { fields } = collectionRegistry[document.collection];
+        for (const reference of collectReferences(fields, document.data)) {
+          references.set(reference, target);
+        }
       }
     }
     if (documents.length < BATCH_SIZE) break;
     cursor = documents[documents.length - 1].id;
+  }
+
+  // One message per row, listing each missing target.
+  const missing = new Map<ProblemTarget, string[]>();
+  for (const reference of await missingReferences(prisma, [
+    ...references.keys(),
+  ])) {
+    const target = references.get(reference)!;
+    missing.set(target, [
+      ...(missing.get(target) ?? []),
+      describeMissing(reference),
+    ]);
+  }
+  for (const [target, messages] of missing) {
+    problems.push({ ...target, message: messages.join("; ") });
   }
 
   return problems;
