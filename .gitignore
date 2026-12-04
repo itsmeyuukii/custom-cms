@@ -44,9 +44,12 @@ yarn-error.log*
 # turborepo
 .turbo/
 
-# claude code local task state (but keep .claude/skills/ - shared, tracked)
+# claude code local task state (but keep the shared, tracked parts:
+# skills, hooks and settings.json - settings.local.json stays ignored)
 .claude/*
 !.claude/skills/
+!.claude/hooks/
+!.claude/settings.json
 
 # typescript
 *.tsbuildinfo
