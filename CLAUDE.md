@@ -173,6 +173,9 @@ project's history has repeated examples (`prisma/test-page.ts`,
     run on it, then merge. The `/create-pr` skill
     (`.claude/skills/create-pr/`) automates the branch+push+PR part of
     this.
-  - Once GitHub's branch protection is configured to require the CI
-    check (still open — see `docs/PROJECT_PLAN.md` §5 P3), this
-    becomes enforced, not just a convention to remember.
+  - Enforced by GitHub branch protection on `main` since 2026-12-04:
+    changes land only through a PR, and the `checks` and `e2e` CI jobs
+    must pass before it can merge, for admins too. No approval is
+    required (solo repo), force-pushes and deleting `main` are
+    blocked. The branch doesn't have to be up to date with `main` to
+    merge, so after a conflict, rebase and wait for CI again.
