@@ -139,14 +139,13 @@ model Page {
 // A reusable component definition (e.g. "Hero", "CardGrid", "Testimonial").
 // A block's fields live in code (src/components/blocks/*.config.ts,
 // docs/TYPED_CONFIG_PLAN.md); this row exists for Block.componentId and
-// is created the first time a block type is used. `schema` is no longer
-// read and is dropped in a later deploy (TYPED_CONFIG_PLAN §4).
+// is created the first time a block type is used (addBlock upserts it
+// with the name and description from code).
 model Component {
   id          String  @id @default(cuid())
   key         String  @unique
   name        String
   description String?
-  schema      Json?
 
   blocks Block[]
 

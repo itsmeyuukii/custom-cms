@@ -6,8 +6,30 @@ code-generation step. Blocks are defined with the same `fields` config
 as Collections, and that config, in code, is the only copy of a
 block's shape.
 
-**Status: phases 1 to 3 of 5 done. Phase 4 (drop the column) not
-started.**
+**Status: phases 1 to 4 of 5 done. Phase 5 (generated admin forms for
+block data) not started.**
+
+Phase 4 (2026-12-05, deploy B): migration `drop_component_schema`
+drops `Component.schema`, after deploy A (#69) and the content check
+(#70) were live in production (its #70 deploy passed the check, drafts
+included). The seed no longer creates `Component` rows, so a fresh
+database gets them the first time a block type is added. The `ajv`
+package is removed (eslint's own Ajv 6 stays, as its dependency).
+BLOCK_VALIDATION_PLAN and URL_SAFETY_PLAN say which of their parts this
+plan replaced, and SEEDING.md and INSTALLATION.md no longer list
+seeded components. CLAUDE.md's "adding a block type" steps already
+said "no seed row" (phase 2). No tests were written first: the phase
+only removes code and a column, and adds no behavior to test. The
+existing suites are the check, plus a fresh database. Deviation: the
+migration was written by hand, since `prisma migrate dev` refuses to
+run a data-dropping change non-interactively; `migrate dev` afterwards
+reported the schema in sync. Checked against real data: on a new
+`custom_cms_phase4_test` database, `migrate deploy` and `db:seed` left
+no `Component` rows and no `schema` column, the build's content check
+passed, and the full Playwright suite passed (30, 1 skipped), creating
+the `hero` row on first use with its name and description from code.
+The database was dropped afterwards. Dev and test databases have the
+migration applied.
 
 Phase 3 (2026-12-05): `checkStoredContent()` in
 `src/lib/content-check.ts` reads every `Block` and `Document` (any

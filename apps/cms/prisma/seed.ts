@@ -2,7 +2,6 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
-import { blockConfigs } from "../src/components/blocks/configs";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -47,17 +46,6 @@ async function main() {
       passwordHash,
     },
   });
-
-  // Block types come from code (docs/TYPED_CONFIG_PLAN.md §3); their
-  // fields aren't stored. addBlock also creates these rows on first use,
-  // so seeding them only makes a fresh database list the same names.
-  for (const { key, name, description } of Object.values(blockConfigs)) {
-    await prisma.component.upsert({
-      where: { key },
-      update: { name, description },
-      create: { key, name, description },
-    });
-  }
 
   // --- RBAC v2 (docs/RBAC_PLAN.md) ---
   // Seeds the fixed permission list and the three system roles, then
