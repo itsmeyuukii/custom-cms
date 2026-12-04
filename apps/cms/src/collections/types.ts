@@ -13,6 +13,11 @@ export interface CollectionConfig {
   labelPlural?: string;
   fields: readonly Field[];
   slugField?: string; // which field (if any) maps to Document.slug
+  /**
+   * The text field that names a document in pickers and messages
+   * (docs/RELATIONSHIPS_PLAN.md §1). Falls back to slugField, then the id.
+   */
+  titleField?: string;
   access?: {
     // Permission keys, same taxonomy as everything else (docs/RBAC_PLAN.md
     // §2) — checked via requirePermission/hasPermission, no separate access

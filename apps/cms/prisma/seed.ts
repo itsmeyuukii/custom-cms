@@ -61,6 +61,17 @@ async function main() {
     { key: "posts:edit", label: "Edit posts", group: "Posts" },
     { key: "posts:publish", label: "Publish posts", group: "Posts" },
     { key: "posts:delete", label: "Delete posts", group: "Posts" },
+    {
+      key: "categories:create",
+      label: "Create categories",
+      group: "Categories",
+    },
+    { key: "categories:edit", label: "Edit categories", group: "Categories" },
+    {
+      key: "categories:delete",
+      label: "Delete categories",
+      group: "Categories",
+    },
     { key: "media:upload", label: "Upload media", group: "Media" },
     { key: "media:delete", label: "Delete media", group: "Media" },
     {
@@ -130,6 +141,8 @@ async function main() {
       "pages:edit",
       "posts:create",
       "posts:edit",
+      "categories:create",
+      "categories:edit",
       "media:upload",
     ],
   );
