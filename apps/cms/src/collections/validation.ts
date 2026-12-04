@@ -8,3 +8,23 @@ import type { CollectionConfig } from "./types";
 export function collectionToZod(config: CollectionConfig) {
   return fieldsToZod(config.fields);
 }
+
+export type DocumentValidationResult =
+  { ok: true; data: Record<string, unknown> } | { ok: false; message: string };
+
+/**
+ * Checks `data` against the collection's fields. The message lists every
+ * problem as `path: message`, joined with "; ". Used by writes
+ * (src/collections/actions.ts) and the stored-content check.
+ */
+export function validateDocumentData(
+  config: CollectionConfig,
+  data: unknown,
+): DocumentValidationResult {
+  const result = collectionToZod(config).safeParse(data);
+  if (result.success) return { ok: true, data: result.data };
+  const message = result.error.issues
+    .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+    .join("; ");
+  return { ok: false, message };
+}

@@ -10,19 +10,16 @@
 import type { ContentStatus, Prisma } from "@prisma/client";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
-import { collectionToZod } from "./validation";
+import { validateDocumentData } from "./validation";
 import { getCollectionConfig } from "./registry";
 import { requireCollectionAccess } from "./access";
 import type { CollectionConfig } from "./types";
 
 function parseDocumentData(config: CollectionConfig, input: unknown) {
-  const result = collectionToZod(config).safeParse(input);
-  if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
-      .join("; ");
+  const result = validateDocumentData(config, input);
+  if (!result.ok) {
     throw new UserError(
-      `Invalid data for collection "${config.slug}": ${issues}`,
+      `Invalid data for collection "${config.slug}": ${result.message}`,
     );
   }
   return result.data as Prisma.InputJsonObject;
