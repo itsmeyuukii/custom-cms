@@ -5,7 +5,20 @@ images come from this site or Vercel Blob
 ([SECURITY_REVIEW.md](SECURITY_REVIEW.md) #8). Hero links can't be
 `javascript:` (#9). Then the CSP's `img-src` narrows to match.
 
-**Status: phase 1 of 3 done.**
+**Status: phases 1 and 2 of 3 done.**
+
+Phase 2: `block-validation.ts` registers the `image-url` and
+`link-url` formats, and reports them as a readable rule ("must be a
+path on this site (/...) or a Vercel Blob URL from the Media library")
+instead of Ajv's `must match format`. Unit tests were written first and
+failed with "unknown format". Migration `20261204060000_block_url_formats`
+adds the formats to the stored `hero` and `card-grid` schemas, and was
+checked by applying it to the dev and test databases and reading the
+schemas back. The seed creates them with the formats. Before the
+migration, the dev database had 1 block and no URL the new rules
+reject. There's an integration test against the test database, and a
+Playwright test that a Hero with `javascript:` shows the rule and
+keeps the JSON.
 
 Phase 1: `src/lib/url-safety.ts` (36 unit tests, written first,
 including the whitespace, control-character and backslash tricks) and

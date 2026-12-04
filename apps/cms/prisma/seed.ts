@@ -61,7 +61,7 @@ async function main() {
           heading: { type: "string" },
           subheading: { type: "string" },
           ctaLabel: { type: "string" },
-          ctaHref: { type: "string" },
+          ctaHref: { type: "string", format: "link-url" },
         },
         required: ["heading"],
       },
@@ -86,7 +86,7 @@ async function main() {
               properties: {
                 title: { type: "string" },
                 description: { type: "string" },
-                imageUrl: { type: "string" },
+                imageUrl: { type: "string", format: "image-url" },
               },
               required: ["title"],
             },

@@ -4,7 +4,7 @@ import { assertValidBlock } from "./block-validation";
 import { UserError } from "./form-errors";
 import { prisma } from "./prisma";
 
-// A throwaway component with the seeded Hero schema, uniquely keyed.
+// A throwaway component shaped like the seeded Hero, uniquely keyed.
 const key = `test-${randomUUID()}`;
 let id: string;
 
@@ -15,7 +15,10 @@ beforeAll(async () => {
       name: key,
       schema: {
         type: "object",
-        properties: { heading: { type: "string" } },
+        properties: {
+          heading: { type: "string" },
+          ctaHref: { type: "string", format: "link-url" },
+        },
         required: ["heading"],
       },
     },
@@ -61,5 +64,20 @@ describe("assertValidBlock", () => {
     await expect(
       assertValidBlock({ id: "missing" }, {}),
     ).rejects.toBeInstanceOf(UserError);
+  });
+
+  it("rejects an unsafe link stored in the database's schema (URL_SAFETY_PLAN)", async () => {
+    await expect(
+      assertValidBlock({ id }, { heading: "Hi", ctaHref: "/start" }),
+    ).resolves.toBeUndefined();
+
+    const result = assertValidBlock(
+      { id },
+      { heading: "Hi", ctaHref: "javascript:alert(1)" },
+    );
+    await expect(result).rejects.toBeInstanceOf(UserError);
+    await expect(result).rejects.toThrow(
+      `Invalid data for "${key}": ctaHref: must be a path on this site`,
+    );
   });
 });
