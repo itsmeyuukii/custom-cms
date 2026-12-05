@@ -5,8 +5,37 @@ Goal: one CMS (`apps/cms`) holds the content of several frontend apps
 deployed on its own domain or subdomain. The admin edits one site at a
 time, and each frontend reads only its own content from the public API.
 
-**Status: phases 1 and 2 of 5 done. Phase 3 (site-scoped public API)
-not started.**
+**Status: phases 1 to 3 of 5 done. Phase 4 (stored-content check) not
+started.**
+
+Phase 3 (2026-12-06): the public API names the site. The four handlers
+(`pagesListResponse`, `pageResponse`, `documentsListResponse`,
+`documentResponse`) moved into `src/sites/api.ts`, taking the site slug
+(and, for tests, the registries); `/api/v1/sites/[site]/pages[/[slug]]`
+and `/api/v1/sites/[site]/[collection][/[slug]]` pass it from the path,
+and the legacy unscoped routes pass `LEGACY_API_SITE`. Unknown site:
+`404 SITE_NOT_FOUND`; a collection the site lacks: `404
+COLLECTION_NOT_FOUND`, the same body as an unknown one. A registered
+site with no row answers empty lists and 404s without creating one. The
+CMS's own render moved from `/[slug]` to `/sites/[site]/[slug]` (any
+registered site), and a page's "View live" falls back to it when the
+site has no domain. `apps/my-portfolio`'s `getPage` builds
+`/api/v1/sites/<CMS_SITE>/pages/<slug>` and throws if `CMS_SITE` or
+`CMS_API_URL` is missing (`.env.example` has both). Nothing calls
+`getPage` yet (the portfolio still renders `portfolio-data.ts`), so the
+deployed frontend can't break on this; `CMS_SITE=my-portfolio` must be
+set on its Vercel project before it does, which phase 5 covers. Tests
+written first and failing: `src/sites/api.int.test.ts` (9 tests, missing
+module), the new "a published page is served under its own site only"
+in `e2e/sites.spec.ts` and the moved render path in `e2e/pages.spec.ts`
+(both against the phase 2 build). Real requests, from that e2e test on
+a production build against `custom_cms_test`: an `e2e-site` page
+published through the admin answered 200 at
+`/api/v1/sites/e2e-site/pages/<slug>` and `/sites/e2e-site/<slug>`, and
+404 at `/api/v1/sites/my-portfolio/pages/<slug>`, the legacy
+`/api/v1/pages/<slug>`, `/api/v1/sites/nope/...` and
+`/sites/my-portfolio/<slug>`. Results: unit 253, integration 85, e2e
+(chromium) 43 passed with 1 skipped (real Blob upload).
 
 Phase 2 (2026-12-06): the admin edits one site at a time. Pages moved to
 `src/app/admin/sites/[site]/pages/` and collections to

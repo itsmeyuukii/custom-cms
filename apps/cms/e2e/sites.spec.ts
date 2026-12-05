@@ -69,6 +69,49 @@ test.describe("sites in the admin", () => {
   });
 });
 
+// docs/MULTI_SITE_PLAN.md §5 (phase 3): the public API and the CMS's own
+// render name the site in the path, and never serve another site's page.
+test.describe("sites in the public API and render", () => {
+  test("a published page is served under its own site only", async ({
+    page,
+  }) => {
+    const slug = `e2e-public-${Date.now()}`;
+    await loginAndWait(page, "editor");
+    await page.goto(`${E2E}/pages/new`);
+    await page.getByLabel("Title").fill(`Public ${slug}`);
+    await page.getByLabel("Slug").fill(slug);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
+    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
+    await expect(
+      page.getByRole("button", { name: "Set PUBLISHED" }),
+    ).toBeDisabled();
+
+    const api = await page.request.get(`/api/v1/sites/e2e-site/pages/${slug}`);
+    expect(api.status()).toBe(200);
+    expect((await api.json()).data.title).toBe(`Public ${slug}`);
+    expect(
+      (
+        await page.request.get(`/api/v1/sites/my-portfolio/pages/${slug}`)
+      ).status(),
+    ).toBe(404);
+    // The legacy alias answers as my-portfolio only.
+    expect((await page.request.get(`/api/v1/pages/${slug}`)).status()).toBe(
+      404,
+    );
+    expect(
+      (await page.request.get(`/api/v1/sites/nope/pages/${slug}`)).status(),
+    ).toBe(404);
+
+    expect((await page.request.get(`/sites/e2e-site/${slug}`)).status()).toBe(
+      200,
+    );
+    expect(
+      (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
+    ).toBe(404);
+  });
+});
+
 // These write e2e-site's one domain, so they run one after the other.
 test.describe("site settings", () => {
   test.describe.configure({ mode: "serial" });

@@ -1,19 +1,20 @@
 import { notFound } from "next/navigation";
 import { BlockRenderer } from "@/components/blocks/BlockRenderer";
 import { findPublishedPage } from "@/sites/pages";
-import { LEGACY_API_SITE } from "@/sites/registry";
+import { getSiteConfig } from "@/sites/registry";
 import { findSiteId } from "@/sites/site";
 
+// The CMS's own render of a published page (docs/MULTI_SITE_PLAN.md §5),
+// a raw preview: each site's real frontend renders from the API.
 export default async function CmsPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ site: string; slug: string }>;
 }) {
-  const { slug } = await params;
+  const { site: siteSlug, slug } = await params;
 
-  // One site until this moves to /sites/[site]/[slug]
-  // (docs/MULTI_SITE_PLAN.md §4, phase 3).
-  const siteId = await findSiteId(LEGACY_API_SITE);
+  const site = getSiteConfig(siteSlug);
+  const siteId = site ? await findSiteId(site.slug) : null;
   const page = siteId ? await findPublishedPage(siteId, slug) : null;
 
   if (!page) notFound();

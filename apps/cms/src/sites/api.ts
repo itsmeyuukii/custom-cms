@@ -1,0 +1,191 @@
+// The public API's handlers, for one site (docs/MULTI_SITE_PLAN.md §5).
+// `/api/v1/sites/[site]/...` passes the site from the path; the legacy
+// unscoped routes pass LEGACY_API_SITE until phase 5 removes them.
+// Published content only, always: that's what lets these skip an auth
+// check (collections with restricted read access still check it).
+
+import { hasReadAccess } from "@/collections/access";
+import { listDocuments, populateDocuments } from "@/collections/find";
+import { parseListQuery, parsePopulate } from "@/collections/query";
+import { collectionRegistry } from "@/collections/registry";
+import type { CollectionConfig } from "@/collections/types";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { auth } from "@/lib/auth";
+import { parsePagination } from "@/lib/pagination";
+import { prisma } from "@/lib/prisma";
+import type { SiteConfig } from "./define";
+import { findPublishedPage, listPublishedPages } from "./pages";
+import { getSiteConfig, siteRegistry } from "./registry";
+import { findSiteId } from "./site";
+
+type Registries = {
+  sites?: Record<string, SiteConfig>;
+  collections?: Record<string, CollectionConfig>;
+};
+
+/** The site, its row's id (null before its first write), or a 404. */
+async function resolveSite(slug: string, sites: Record<string, SiteConfig>) {
+  const site = getSiteConfig(slug, sites);
+  if (!site) {
+    return {
+      error: apiError("SITE_NOT_FOUND", `Unknown site: "${slug}"`, 404),
+    };
+  }
+  return { site, siteId: await findSiteId(site.slug) };
+}
+
+/**
+ * The collection's config, or the 404 an unknown collection gets: a
+ * collection the site doesn't have answers the same, so the API doesn't
+ * reveal another site's setup.
+ */
+async function resolveCollection(
+  site: SiteConfig,
+  slug: string,
+  collections: Record<string, CollectionConfig>,
+) {
+  const config =
+    site.collections.includes(slug) && Object.hasOwn(collections, slug)
+      ? collections[slug]
+      : null;
+  if (!config) {
+    return {
+      error: apiError(
+        "COLLECTION_NOT_FOUND",
+        `Unknown collection: "${slug}"`,
+        404,
+      ),
+    };
+  }
+  const session = await auth();
+  const roleSlugs = session?.user?.roleSlugs;
+  if (!(await hasReadAccess(roleSlugs, config))) {
+    return {
+      error: apiError(
+        "FORBIDDEN",
+        `You don't have access to read collection "${slug}"`,
+        403,
+      ),
+    };
+  }
+  return { config, roleSlugs };
+}
+
+export async function pagesListResponse(
+  siteSlug: string,
+  request: Request,
+  { sites = siteRegistry }: Registries = {},
+) {
+  const resolved = await resolveSite(siteSlug, sites);
+  if (resolved.error) return resolved.error;
+
+  const pagination = parsePagination(new URL(request.url).searchParams);
+  if (!pagination.ok) {
+    return apiError("INVALID_PAGINATION", pagination.message, 400);
+  }
+  const { page, pageSize } = pagination;
+
+  const { pages, total } = resolved.siteId
+    ? await listPublishedPages(resolved.siteId, { page, pageSize })
+    : { pages: [], total: 0 };
+  return apiSuccess(pages, { page, pageSize, total });
+}
+
+export async function pageResponse(
+  siteSlug: string,
+  slug: string,
+  { sites = siteRegistry }: Registries = {},
+) {
+  const resolved = await resolveSite(siteSlug, sites);
+  if (resolved.error) return resolved.error;
+
+  const page = resolved.siteId
+    ? await findPublishedPage(resolved.siteId, slug)
+    : null;
+  if (!page) return apiError("PAGE_NOT_FOUND", "Page not found", 404);
+  return apiSuccess(page);
+}
+
+export async function documentsListResponse(
+  siteSlug: string,
+  collectionSlug: string,
+  request: Request,
+  { sites = siteRegistry, collections = collectionRegistry }: Registries = {},
+) {
+  const resolved = await resolveSite(siteSlug, sites);
+  if (resolved.error) return resolved.error;
+  const collection = await resolveCollection(
+    resolved.site,
+    collectionSlug,
+    collections,
+  );
+  if (collection.error) return collection.error;
+  const { config, roleSlugs } = collection;
+
+  // docs/RELATIONSHIPS_PLAN.md §5: ?where[<field>]=<id> and
+  // ?populate=<field>, top-level relationship fields (and upload fields
+  // for populate, docs/UPLOAD_REFERENCES_PLAN.md §5).
+  const parsed = parseListQuery(config, new URL(request.url).searchParams);
+  if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
+  const { page, pageSize, where, populate } = parsed.query;
+
+  const { documents, total } = resolved.siteId
+    ? await listDocuments(config, {
+        siteId: resolved.siteId,
+        page,
+        pageSize,
+        where,
+      })
+    : { documents: [], total: 0 };
+
+  return apiSuccess(
+    await populateDocuments(roleSlugs, config, documents, populate, {
+      collections,
+    }),
+    { page, pageSize, total },
+  );
+}
+
+export async function documentResponse(
+  siteSlug: string,
+  collectionSlug: string,
+  slug: string,
+  request: Request,
+  { sites = siteRegistry, collections = collectionRegistry }: Registries = {},
+) {
+  const resolved = await resolveSite(siteSlug, sites);
+  if (resolved.error) return resolved.error;
+  const collection = await resolveCollection(
+    resolved.site,
+    collectionSlug,
+    collections,
+  );
+  if (collection.error) return collection.error;
+  const { config, roleSlugs } = collection;
+
+  const parsed = parsePopulate(config, new URL(request.url).searchParams);
+  if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
+
+  const document = resolved.siteId
+    ? await prisma.document.findFirst({
+        where: {
+          siteId: resolved.siteId,
+          collection: config.slug,
+          slug,
+          status: "PUBLISHED",
+        },
+      })
+    : null;
+  if (!document) {
+    return apiError("NOT_FOUND", `${config.label} not found`, 404);
+  }
+
+  const [json] = await populateDocuments(
+    roleSlugs,
+    config,
+    [document],
+    parsed.populate,
+    { collections },
+  );
+  return apiSuccess(json);
+}

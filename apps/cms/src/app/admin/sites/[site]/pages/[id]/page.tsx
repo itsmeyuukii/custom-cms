@@ -1,6 +1,6 @@
 import { requireSite } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
-import { LEGACY_API_SITE, siteBlocks } from "@/sites/registry";
+import { siteBlocks } from "@/sites/registry";
 import { FieldInput } from "@/fields/FieldInput";
 import { mediaOptions, relationshipOptions } from "@/collections/options";
 import type { MediaOption, RelationshipOption } from "@/fields/types";
@@ -64,14 +64,11 @@ export default async function EditPage({
       ])
     : [{} as Record<string, RelationshipOption[]>, [] as MediaOption[]];
 
-  // The site's own frontend once its domain is set (MULTI_SITE_PLAN §4);
-  // until then the CMS's render, which serves only the legacy site
-  // until phase 3.
+  // The site's own frontend once its domain is set (MULTI_SITE_PLAN §4),
+  // until then the CMS's own render of it.
   const liveUrl = page.site.domain
     ? `${page.site.domain}/${page.slug}`
-    : site.slug === LEGACY_API_SITE
-      ? `/${page.slug}`
-      : null;
+    : `/sites/${site.slug}/${page.slug}`;
 
   return (
     <div className="max-w-2xl">
@@ -175,7 +172,7 @@ export default async function EditPage({
         </>
       )}
 
-      {page.status === "PUBLISHED" && liveUrl && (
+      {page.status === "PUBLISHED" && (
         <TextLink
           href={liveUrl}
           target="_blank"

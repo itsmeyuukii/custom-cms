@@ -464,7 +464,24 @@ model rather than the `WRITE_ROLES` enum this API doesn't otherwise need.
 
 ### Routes
 
-Implemented as Next.js Route Handlers, versioned from day one so a future
+**Per site, since 2026-12-06** ([MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md)
+§5): every route names the site, and only ever answers with that site's
+published content. The handlers are in `src/sites/api.ts`.
+
+```
+GET /api/v1/sites/<site>/pages                 list a site's published pages
+GET /api/v1/sites/<site>/pages/<slug>          one published page, blocks resolved
+GET /api/v1/sites/<site>/<collection>          ?page ?pageSize ?where ?populate
+GET /api/v1/sites/<site>/<collection>/<slug>   ?populate
+```
+
+An unknown site is `404 SITE_NOT_FOUND`; a collection the site doesn't
+have is `404 COLLECTION_NOT_FOUND`, the same as an unknown one. The
+unscoped routes below still answer, as `my-portfolio`
+(`LEGACY_API_SITE`), until MULTI_SITE_PLAN phase 5 removes them. The
+CMS's own render of a page is `/sites/<site>/<slug>`.
+
+The original routes, implemented as Next.js Route Handlers, versioned from day one so a future
 breaking change doesn't disturb existing consumers. This was the original
 shape; the Posts routes were later absorbed into the generic
 `/api/v1/[collection]` routes — see "Relationship to the Collections
