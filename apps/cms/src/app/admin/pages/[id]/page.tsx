@@ -1,5 +1,6 @@
 import { blockConfigs, isBlockKey } from "@/components/blocks/configs";
 import { FieldInput } from "@/fields/FieldInput";
+import { relationshipOptions } from "@/collections/options";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -50,6 +51,7 @@ export default async function EditPage({
   const addBlockToPage = addBlock.bind(null, page.id);
   const adding =
     typeof add === "string" && isBlockKey(add) ? blockConfigs[add] : null;
+  const options = adding ? await relationshipOptions(adding.fields) : {};
 
   return (
     <div className="max-w-2xl">
@@ -131,7 +133,11 @@ export default async function EditPage({
               <input type="hidden" name="_component" value={adding.key} />
               <FieldGroup className="mt-4">
                 {adding.fields.map((field) => (
-                  <FieldInput key={field.name} field={field} />
+                  <FieldInput
+                    key={field.name}
+                    field={field}
+                    options={options[field.name]}
+                  />
                 ))}
               </FieldGroup>
               <div className="mt-4 flex gap-2">

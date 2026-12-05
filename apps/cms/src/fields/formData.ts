@@ -31,27 +31,16 @@ function parseFieldValue(field: Field, formData: FormData): unknown {
       if (value === null || String(value).trim() === "") return undefined;
       return String(value);
     }
-    case "select": {
+    // Both render as selects (a relationship's options are documents,
+    // docs/RELATIONSHIPS_PLAN.md §4): `many` submits one entry per pick.
+    case "select":
+    case "relationship": {
       if (field.many) {
         const values = formData.getAll(field.name).map(String).filter(Boolean);
         return values.length === 0 ? undefined : values;
       }
       const value = formData.get(field.name);
       return value === null || value === "" ? undefined : String(value);
-    }
-    case "relationship": {
-      if (field.many) {
-        const raw = String(formData.get(field.name) ?? "");
-        const ids = raw
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean);
-        return ids.length === 0 ? undefined : ids;
-      }
-      const value = formData.get(field.name);
-      if (value === null) return undefined;
-      const trimmed = String(value).trim();
-      return trimmed === "" ? undefined : trimmed;
     }
     case "upload": {
       const value = formData.get(field.name);

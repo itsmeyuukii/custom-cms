@@ -1,57 +1,46 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { loginAndWait } from "./fixtures";
 
-// docs/RELATIONSHIPS_PLAN.md phase 1: categories is a collection like
-// posts, and a post can point at one. Until the picker (phase 4) the
-// post's Category input takes the category's id.
+// docs/RELATIONSHIPS_PLAN.md: categories is a collection like posts, and
+// a post can point at one, picked from a select (phase 4).
+
+async function createCategory(page: Page, name: string, slug: string) {
+  await page.goto("/admin/categories/new");
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Slug").fill(slug);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/admin\/categories\/(?!new$)[^/]+$/);
+  return page.url();
+}
+
 test.describe("categories (collection)", () => {
-  test("editor creates a category and sets it on a post", async ({ page }) => {
+  test("editor picks a category for a post from the list", async ({ page }) => {
     const stamp = Date.now();
+    const name = `E2E Category ${stamp}`;
 
     await loginAndWait(page, "editor");
-
-    await page.goto("/admin/categories/new");
-    await page.getByLabel("Name").fill(`E2E Category ${stamp}`);
-    await page.getByLabel("Slug").fill(`e2e-category-${stamp}`);
-    await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(/\/admin\/categories\/(?!new$)[^/]+$/);
-    const categoryId = new URL(page.url()).pathname.split("/").pop()!;
+    const categoryUrl = await createCategory(
+      page,
+      name,
+      `e2e-category-${stamp}`,
+    );
+    const categoryId = new URL(categoryUrl).pathname.split("/").pop()!;
 
     await page.goto("/admin/posts/new");
     await page.getByLabel("Title").fill(`E2E Post ${stamp}`);
     await page.getByLabel("Slug").fill(`e2e-post-category-${stamp}`);
     await page.getByLabel("Body").fill("Filed under a category.");
-    await page.getByLabel("Category").fill(categoryId);
+    // New categories are drafts, and the picker says so.
+    const category = page.getByRole("combobox", { name: "Category" });
+    await expect(category).toHaveValue("");
+    await category.selectOption({ label: `${name} (Draft)` });
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
 
     await page.reload();
-    await expect(page.getByLabel("Category")).toHaveValue(categoryId);
-  });
-
-  test("a post pointing at a category that doesn't exist is not saved", async ({
-    page,
-  }) => {
-    const slug = `e2e-post-missing-category-${Date.now()}`;
-
-    await loginAndWait(page, "editor");
-    await page.goto("/admin/posts/new");
-    await page.getByLabel("Title").fill("Missing category");
-    await page.getByLabel("Slug").fill(slug);
-    await page.getByLabel("Body").fill("Points nowhere.");
-    await page.getByLabel("Category").fill("no-such-category");
-    await page.getByRole("button", { name: "Create" }).click();
-
-    // RELATIONSHIPS_PLAN phase 2: checked against the database on write.
-    await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      'category: no Category with id "no-such-category"',
-    );
-    await expect(page.getByLabel("Category")).toHaveValue("no-such-category");
-    await expect(page).toHaveURL(/\/admin\/posts\/new$/);
-
-    await page.goto("/admin/posts");
-    await expect(page.getByRole("row").filter({ hasText: slug })).toHaveCount(
-      0,
+    await expect(category).toHaveValue(categoryId);
+    await expect(category.locator("option:checked")).toHaveText(
+      `${name} (Draft)`,
     );
   });
 
@@ -59,23 +48,20 @@ test.describe("categories (collection)", () => {
     page,
   }) => {
     const stamp = Date.now();
+    const name = `E2E Used ${stamp}`;
     const postTitle = `E2E Uses Category ${stamp}`;
 
     // Admin: the seeded Editor role can't delete categories.
     await loginAndWait(page, "admin");
-    await page.goto("/admin/categories/new");
-    await page.getByLabel("Name").fill(`E2E Used ${stamp}`);
-    await page.getByLabel("Slug").fill(`e2e-used-${stamp}`);
-    await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(/\/admin\/categories\/(?!new$)[^/]+$/);
-    const categoryUrl = page.url();
-    const categoryId = new URL(categoryUrl).pathname.split("/").pop()!;
+    const categoryUrl = await createCategory(page, name, `e2e-used-${stamp}`);
 
     await page.goto("/admin/posts/new");
     await page.getByLabel("Title").fill(postTitle);
     await page.getByLabel("Slug").fill(`e2e-uses-category-${stamp}`);
     await page.getByLabel("Body").fill("Holds on to its category.");
-    await page.getByLabel("Category").fill(categoryId);
+    await page
+      .getByRole("combobox", { name: "Category" })
+      .selectOption({ label: `${name} (Draft)` });
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
     const postUrl = page.url();
@@ -87,11 +73,13 @@ test.describe("categories (collection)", () => {
       `Can't delete: used by Post "${postTitle}". Remove those references first.`,
     );
     await page.reload();
-    await expect(page.getByLabel("Name")).toHaveValue(`E2E Used ${stamp}`);
+    await expect(page.getByLabel("Name")).toHaveValue(name);
 
     // Once the post no longer points at it, the delete goes through.
     await page.goto(postUrl);
-    await page.getByLabel("Category").fill("");
+    await page
+      .getByRole("combobox", { name: "Category" })
+      .selectOption({ label: "None" });
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&

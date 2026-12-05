@@ -86,18 +86,25 @@ describe("parseDocumentFormData", () => {
     ).toEqual({ color: "red", colors: ["red", "blue"] });
   });
 
-  it("splits many-relationship ids on new lines", () => {
+  // docs/RELATIONSHIPS_PLAN.md §4: relationships are picked from a
+  // select, so a `many` one submits one entry per selected option.
+  it("reads relationships from selects, one entry per picked id", () => {
     const fields: Field[] = [
       { name: "author", type: "relationship", to: "users" },
       { name: "tags", type: "relationship", to: "tags", many: true },
+      { name: "none", type: "relationship", to: "tags", many: true },
+      { name: "editor", type: "relationship", to: "users" },
     ];
 
     expect(
       parse(fields, [
-        ["author", " u1 "],
-        ["tags", "t1\n\n  t2  \r\nt3"],
+        ["author", "u1"],
+        ["tags", "t1"],
+        ["tags", "t2"],
+        ["tags", ""],
+        ["editor", ""],
       ]),
-    ).toEqual({ author: "u1", tags: ["t1", "t2", "t3"] });
+    ).toEqual({ author: "u1", tags: ["t1", "t2"] });
   });
 
   it("trims an upload's media id", () => {
