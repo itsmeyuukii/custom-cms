@@ -6,7 +6,37 @@ be deleted while a document uses it, and the public API can include the
 image's URL and alt text, using the machinery
 [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) built for documents.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 of 4 done. Phase 2 (delete protection) not started.**
+
+Phase 1 (2026-12-06): a reference's target is tagged
+(`ReferenceTarget = { kind: "document"; collection } | { kind:
+"media" }` in `src/fields/references.ts`). `collectReferences` and
+`referencePaths` treat an `upload` field as a single reference to
+Media, at any depth (array items, blocks), and a relationship as
+before. `missingReferences` (`src/lib/references.ts`) adds one
+`SELECT id FROM "Media" WHERE id = ANY(...)` query (`FOR SHARE` when
+locking) beside the per-collection ones, and `describeMissing` reads
+`cover: no Media with id "x"`. `findReferrers` passes a document target
+(Media referrers are phase 2). So `assertReferencesExist` (collection
+writes, `addBlock`) and the build's stored-content check cover uploads
+with no change of their own. Posts gain `{ name: "cover", type:
+"upload" }`, still the id text box.
+
+Tests written first: `src/fields/references.test.ts` (5 failed: the
+reference shape, and uploads at the top level, in an array item and in
+a block were not found), the upload cases in
+`src/lib/references.int.test.ts` (3 failed: a missing image, a
+document's id given as an image, and the `FOR UPDATE NOWAIT` that must
+fail while a write holds the image), a dangling cover in
+`content-check.int.test.ts` (failed: not reported), and posts' `cover`
+in `types.test.ts` (a type error). Checked against real data: a
+production build on the test database, a real `Media` row, and an
+editor saving posts through the admin form. Cover `no-such-image` was
+refused with `cover: no Media with id "no-such-image"` and nothing was
+saved; the real image's id was saved. The rows were deleted
+afterwards. Full chromium suite: 34 passed, 1 skipped. The new-post
+visual baseline gained the Cover field, regenerated on CI's Linux
+runner and reviewed.
 
 Follow-up named in RELATIONSHIPS_PLAN's open questions ("`upload`
 fields reference `Media` rows with the same problems").

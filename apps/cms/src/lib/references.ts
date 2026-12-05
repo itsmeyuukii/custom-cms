@@ -1,7 +1,8 @@
-// Relationship targets must exist (docs/RELATIONSHIPS_PLAN.md §2): a
-// referenced id has to be a Document in the field's `to` collection, in
-// any status. Writes check inside their transaction and lock the targets
-// FOR SHARE, so a concurrent delete (FOR UPDATE, phase 3) either waits
+// Reference targets must exist (docs/RELATIONSHIPS_PLAN.md §2,
+// docs/UPLOAD_REFERENCES_PLAN.md §1): a relationship's id has to be a
+// Document in the field's `to` collection, in any status, and an
+// upload's a Media row. Writes check inside their transaction and lock
+// the targets FOR SHARE, so a concurrent delete (FOR UPDATE) either waits
 // for this write to commit or has already removed the target, which this
 // check then reports.
 
@@ -16,41 +17,68 @@ import {
   containmentPattern,
   referencePaths,
   type Reference,
+  type ReferenceTarget,
 } from "@/fields/references";
 import type { Field } from "@/fields/types";
 import { UserError } from "./form-errors";
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
-/** The references whose target doesn't exist. One query per collection. */
+/** One key per target: a collection's slug, or Media (no slug starts with \0). */
+function targetKey(target: ReferenceTarget): string {
+  return target.kind === "media" ? "\u0000media" : target.collection;
+}
+
+/**
+ * The references whose target doesn't exist: one query per collection,
+ * and one for Media (docs/UPLOAD_REFERENCES_PLAN.md §1).
+ */
 export async function missingReferences(
   client: Client,
   references: readonly Reference[],
   { lock = false }: { lock?: boolean } = {},
 ): Promise<Reference[]> {
-  const byCollection = new Map<string, Set<string>>();
-  for (const { to, id } of references) {
-    if (!byCollection.has(to)) byCollection.set(to, new Set());
-    byCollection.get(to)!.add(id);
+  const byTarget = new Map<
+    string,
+    { target: ReferenceTarget; ids: Set<string> }
+  >();
+  for (const { target, id } of references) {
+    const key = targetKey(target);
+    if (!byTarget.has(key)) byTarget.set(key, { target, ids: new Set() });
+    byTarget.get(key)!.ids.add(id);
   }
 
+  const forShare = lock ? Prisma.sql`FOR SHARE` : Prisma.empty;
   const found = new Set<string>();
-  for (const [to, idSet] of byCollection) {
-    const rows = await client.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "Document"
-      WHERE "collection" = ${to} AND "id" = ANY(${[...idSet]})
-      ${lock ? Prisma.sql`FOR SHARE` : Prisma.empty}`;
-    for (const row of rows) found.add(`${to}\u0000${row.id}`);
+  for (const [key, { target, ids }] of byTarget) {
+    const rows =
+      target.kind === "media"
+        ? await client.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "Media" WHERE "id" = ANY(${[...ids]})
+            ${forShare}`
+        : await client.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "Document"
+            WHERE "collection" = ${target.collection} AND "id" = ANY(${[...ids]})
+            ${forShare}`;
+    for (const row of rows) found.add(`${key}\u0000${row.id}`);
   }
 
-  return references.filter(({ to, id }) => !found.has(`${to}\u0000${id}`));
+  return references.filter(
+    ({ target, id }) => !found.has(`${targetKey(target)}\u0000${id}`),
+  );
 }
 
-/** `category: no Category with id "x"`, in the target collection's label. */
-export function describeMissing({ to, id, path }: Reference): string {
-  const label = Object.hasOwn(collectionRegistry, to)
-    ? collectionRegistry[to].label
-    : to;
+/**
+ * `category: no Category with id "x"` (the target collection's label),
+ * or `cover: no Media with id "x"`.
+ */
+export function describeMissing({ target, id, path }: Reference): string {
+  const label =
+    target.kind === "media"
+      ? "Media"
+      : Object.hasOwn(collectionRegistry, target.collection)
+        ? collectionRegistry[target.collection].label
+        : target.collection;
   return `${path}: no ${label} with id "${id}"`;
 }
 
@@ -107,7 +135,7 @@ export async function findReferrers(
   for (const config of collections) {
     const patterns = referencePaths(
       config.fields,
-      target.collection,
+      { kind: "document", collection: target.collection },
       blocks,
     ).map((path) => containmentPattern(path, target.id));
     if (patterns.length === 0) continue;
@@ -131,7 +159,7 @@ export async function findReferrers(
   for (const [key, block] of Object.entries(blocks)) {
     const patterns = referencePaths(
       block.fields,
-      target.collection,
+      { kind: "document", collection: target.collection },
       blocks,
     ).map((path) => containmentPattern(path, target.id));
     if (patterns.length === 0) continue;

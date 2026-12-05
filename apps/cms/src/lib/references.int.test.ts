@@ -72,3 +72,84 @@ describe("assertReferencesExist", () => {
     );
   });
 });
+
+// docs/UPLOAD_REFERENCES_PLAN.md §1-§2: an upload field's target is a
+// Media row, checked and locked the same way.
+describe("assertReferencesExist with uploads", () => {
+  const uploadFields: Field[] = [
+    { name: "cover", type: "upload" },
+    { name: "category", type: "relationship", to: "categories" },
+  ];
+  let user = "";
+  let image = "";
+
+  beforeAll(async () => {
+    const created = await prisma.user.create({
+      data: { email: `uploads-${randomUUID()}@test.invalid` },
+    });
+    user = created.id;
+    const media = await prisma.media.create({
+      data: {
+        filename: "cover.png",
+        url: "https://example.invalid/cover.png",
+        mimeType: "image/png",
+        size: 1,
+        uploaderId: user,
+      },
+    });
+    image = media.id;
+  });
+
+  afterAll(async () => {
+    await prisma.media.deleteMany({ where: { uploaderId: user } });
+    await prisma.user.deleteMany({ where: { id: user } });
+  });
+
+  const checkUploads = (data: unknown) =>
+    prisma.$transaction((tx) => assertReferencesExist(tx, uploadFields, data));
+
+  it("accepts an image that exists", async () => {
+    await expect(
+      checkUploads({ cover: image, category: draftCategory }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects a missing image, with the relationship problems too", async () => {
+    await expect(
+      checkUploads({ cover: "no-such-image", category: "gone" }),
+    ).rejects.toThrow(
+      'cover: no Media with id "no-such-image"; category: no Category with id "gone"',
+    );
+  });
+
+  it("doesn't take a document's id as an image", async () => {
+    await expect(checkUploads({ cover: draftCategory })).rejects.toThrow(
+      `cover: no Media with id "${draftCategory}"`,
+    );
+  });
+
+  it("locks the image until the write commits", async () => {
+    let releaseWrite!: () => void;
+    const held = new Promise<void>((resolve) => (releaseWrite = resolve));
+    let checked!: () => void;
+    const locked = new Promise<void>((resolve) => (checked = resolve));
+
+    const write = prisma.$transaction(async (tx) => {
+      await assertReferencesExist(tx, uploadFields, { cover: image });
+      checked();
+      await held;
+    });
+    await locked;
+
+    // A delete's FOR UPDATE can't take the row while the write holds it.
+    await expect(
+      prisma.$transaction(
+        (tx) =>
+          tx.$queryRaw`SELECT "id" FROM "Media" WHERE "id" = ${image} FOR UPDATE NOWAIT`,
+      ),
+    ).rejects.toThrow(/could not obtain lock/);
+
+    releaseWrite();
+    await write;
+  });
+});

@@ -21,6 +21,7 @@ const ids = {
   invalidDoc: "",
   unknownDoc: "",
   danglingDoc: "",
+  danglingCover: "",
 };
 
 beforeAll(async () => {
@@ -72,6 +73,14 @@ beforeAll(async () => {
       category: `missing-${tag}`,
     })
   ).id;
+  ids.danglingCover = (
+    await doc("posts", {
+      title: "Hi",
+      slug: "hi",
+      body: "x",
+      cover: `missing-media-${tag}`,
+    })
+  ).id;
 });
 
 afterAll(async () => {
@@ -79,7 +88,13 @@ afterAll(async () => {
   await prisma.document.deleteMany({
     where: {
       id: {
-        in: [ids.validDoc, ids.invalidDoc, ids.unknownDoc, ids.danglingDoc],
+        in: [
+          ids.validDoc,
+          ids.invalidDoc,
+          ids.unknownDoc,
+          ids.danglingDoc,
+          ids.danglingCover,
+        ],
       },
     },
   });
@@ -147,6 +162,18 @@ describe("checkStoredContent references", () => {
       id: ids.danglingDoc,
       collection: "posts",
       message: `category: no Category with id "missing-${tag}"`,
+    });
+  });
+
+  // docs/UPLOAD_REFERENCES_PLAN.md §2: posts' cover is a Media id.
+  it("reports an upload whose image no longer exists", async () => {
+    const problems = await checkStoredContent();
+
+    expect(problems).toContainEqual({
+      kind: "document",
+      id: ids.danglingCover,
+      collection: "posts",
+      message: `cover: no Media with id "missing-media-${tag}"`,
     });
   });
 });
