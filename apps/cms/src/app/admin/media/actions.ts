@@ -4,6 +4,8 @@ import { put, del } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
+import { deleteMediaRow } from "@/lib/media";
+import { isBlobUrl } from "@/lib/url-safety";
 import { prisma } from "@/lib/prisma";
 
 const ALLOWED_MIME_TYPES = [
@@ -55,14 +57,34 @@ export async function uploadMedia(
   });
 }
 
-export async function deleteMedia(mediaId: string) {
+/**
+ * docs/UPLOAD_REFERENCES_PLAN.md §3: refused (shown beside the image)
+ * while anything uses it. The row goes first and the file after the
+ * commit: a file left behind costs storage, while a row whose file is
+ * gone would be an image that's broken everywhere it's used.
+ */
+export async function deleteMedia(mediaId: string): Promise<FormState> {
   await requirePermission("media:delete");
 
-  const media = await prisma.media.findUnique({ where: { id: mediaId } });
-  if (!media) throw new Error("Media not found");
+  let url = "";
+  const state = await toFormState(async () => {
+    ({ url } = await deleteMediaRow(mediaId));
+  });
+  if (state.error) return state;
 
-  await del(media.url);
-  await prisma.media.delete({ where: { id: mediaId } });
+  // Only files on Vercel Blob: a row pointing anywhere else (e2e test
+  // rows use a path on this site) must never send a delete to the store.
+  if (!isBlobUrl(url)) {
+    console.warn(`Media ${mediaId}: not a Blob URL, no file to delete`, url);
+  } else {
+    try {
+      await del(url);
+    } catch (error) {
+      // Nothing references the file any more; it's only storage.
+      console.error(`Media ${mediaId}: row deleted, file not`, url, error);
+    }
+  }
 
   revalidatePath("/admin/media");
+  return state;
 }

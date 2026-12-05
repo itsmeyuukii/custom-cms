@@ -49,7 +49,11 @@ async function category() {
     data: { collection: "categories", slug: `test-${randomUUID()}`, data: {} },
   });
   created.documents.push(document.id);
-  return { id: document.id, collection: "categories" };
+  return {
+    kind: "document" as const,
+    id: document.id,
+    collection: "categories",
+  };
 }
 
 async function book(name: string, data: object) {

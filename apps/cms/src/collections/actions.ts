@@ -126,7 +126,11 @@ export async function deleteDocument(id: string) {
   // Refused while anything still references it (docs/RELATIONSHIPS_PLAN.md
   // §3), checked under a FOR UPDATE lock in the delete's transaction.
   await prisma.$transaction(async (tx) => {
-    await assertNotReferenced(tx, existing);
+    await assertNotReferenced(tx, {
+      kind: "document",
+      id,
+      collection: existing.collection,
+    });
     await tx.document.delete({ where: { id } });
   });
 }
