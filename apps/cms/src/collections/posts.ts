@@ -25,5 +25,7 @@ export const posts = defineCollection({
     { name: "body", type: "richText", required: true },
     { name: "publishedAt", type: "date" },
     { name: "category", type: "relationship", to: "categories" },
+    // A Media id, checked like a relationship (docs/UPLOAD_REFERENCES_PLAN.md).
+    { name: "cover", type: "upload" },
   ],
 });

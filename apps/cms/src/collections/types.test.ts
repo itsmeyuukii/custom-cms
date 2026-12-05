@@ -37,6 +37,8 @@ describe("posts", () => {
       excerpt?: string;
       publishedAt?: string;
       category?: string;
+      // A Media id (docs/UPLOAD_REFERENCES_PLAN.md).
+      cover?: string;
     }>();
   });
 });
