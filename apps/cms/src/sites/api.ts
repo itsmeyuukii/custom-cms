@@ -1,6 +1,5 @@
 // The public API's handlers, for one site (docs/MULTI_SITE_PLAN.md §5).
-// `/api/v1/sites/[site]/...` passes the site from the path; the legacy
-// unscoped routes pass LEGACY_API_SITE until phase 5 removes them.
+// `/api/v1/sites/[site]/...` passes the site from the path.
 // Published content only, always: that's what lets these skip an auth
 // check (collections with restricted read access still check it).
 

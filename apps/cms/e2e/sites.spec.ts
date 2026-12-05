@@ -95,10 +95,6 @@ test.describe("sites in the public API and render", () => {
         await page.request.get(`/api/v1/sites/my-portfolio/pages/${slug}`)
       ).status(),
     ).toBe(404);
-    // The legacy alias answers as my-portfolio only.
-    expect((await page.request.get(`/api/v1/pages/${slug}`)).status()).toBe(
-      404,
-    );
     expect(
       (await page.request.get(`/api/v1/sites/nope/pages/${slug}`)).status(),
     ).toBe(404);
@@ -109,6 +105,21 @@ test.describe("sites in the public API and render", () => {
     expect(
       (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
     ).toBe(404);
+  });
+
+  // Phase 5: the unscoped aliases are gone; every read names its site.
+  test("the unscoped API no longer answers", async ({ request }) => {
+    for (const path of [
+      "/api/v1/pages",
+      "/api/v1/pages/home",
+      "/api/v1/posts",
+      "/api/v1/posts/hello",
+    ]) {
+      expect((await request.get(path)).status(), path).toBe(404);
+    }
+    expect((await request.get("/api/v1/sites/my-portfolio/posts")).ok()).toBe(
+      true,
+    );
   });
 });
 

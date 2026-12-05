@@ -5,8 +5,24 @@ Goal: one CMS (`apps/cms`) holds the content of several frontend apps
 deployed on its own domain or subdomain. The admin edits one site at a
 time, and each frontend reads only its own content from the public API.
 
-**Status: phases 1 to 4 of 5 done. Phase 5 (deploy `apps/my-portfolio`
-and drop the legacy aliases) not started.**
+**Status: done (2026-12-06). All 5 phases complete.**
+
+Phase 5 (2026-12-06): the legacy aliases are gone. The four unscoped
+route files (`src/app/api/v1/pages/...`, `src/app/api/v1/[collection]/...`)
+and `LEGACY_API_SITE` were deleted, so every read names its site.
+`e2e/rate-limit.spec.ts` and `e2e/security-headers.spec.ts` moved to
+`/api/v1/sites/my-portfolio/pages`. Test written first and failing
+against the phase 4 build: "the unscoped API no longer answers" in
+`e2e/sites.spec.ts` (`/api/v1/pages` answered 200); it passes once
+the routes are gone, and `/api/v1/sites/my-portfolio/posts` still
+answers. §7's deployment setup went into `INSTALLATION.md` §11, and
+MONOREPO_PLAN.md §4's "Adding a new site" now starts with a
+`*.site.ts`. **Deviation, agreed:** creating and configuring the
+`apps/my-portfolio` Vercel project (env vars, Ignored Build Step,
+Deployment Protection) is left to the user, since it changes an
+outward-facing account. Dropping the aliases before that is safe because the
+portfolio app doesn't call the CMS yet (it still renders
+`portfolio-data.ts`), so nothing live depended on them.
 
 Phase 4 (2026-12-06): `checkStoredContent` (`src/lib/content-check.ts`,
 run by `npm run check:content` in every build) takes the site registry
@@ -367,10 +383,8 @@ GET /api/v1/sites/[site]/[collection]/[slug]
   `404 COLLECTION_NOT_FOUND`, the same as an unknown one, so the API
   doesn't reveal another site's setup.
 - **Legacy aliases:** `/api/v1/pages/...` and `/api/v1/[collection]/...`
-  keep answering for one phase, as `my-portfolio`
-  (`LEGACY_API_SITE` in `src/sites/registry.ts`). The deployed frontend
-  keeps working until it is redeployed on the new paths. Phase 5
-  removes them.
+  kept answering as `my-portfolio` (`LEGACY_API_SITE`) from phase 3
+  until phase 5 removed them.
 - **`apps/my-portfolio`** reads `CMS_SITE` (e.g. `my-portfolio`)
   alongside `CMS_API_URL` and builds paths from both. It throws at
   startup if either is missing, like `CMS_API_URL` does today.

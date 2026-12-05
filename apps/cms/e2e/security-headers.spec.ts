@@ -4,7 +4,7 @@ import { loginAndWait } from "./fixtures";
 // SECURITY_REVIEW #7: every response carries the security headers, and
 // the CSP doesn't break the app it protects.
 test.describe("security headers", () => {
-  for (const path of ["/", "/login", "/api/v1/pages"]) {
+  for (const path of ["/", "/login", "/api/v1/sites/my-portfolio/pages"]) {
     test(`are sent on ${path}`, async ({ request }) => {
       const response = await request.get(path);
       const headers = response.headers();

@@ -135,12 +135,18 @@ just from a new path."
 
 Once the migration above is done and verified:
 
+0. **Register the site in the CMS** ([MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md) §1):
+   add `apps/cms/src/sites/<site-name>.site.ts` (`defineSite` with its
+   slug, name, collections and optional blocks) and add it to
+   `siteRegistry` in `registry.ts`. It then appears in the admin's
+   site switcher, and its content is served under
+   `/api/v1/sites/<site-name>/...`.
 1. `apps/<site-name>/` — a fresh, minimal Next.js app (own
    `create-next-app` scaffold, same conventions as `apps/cms` where
    they apply: TypeScript, Tailwind if wanted, its own `package.json`
    with `"dev": "next dev -p 4002"`).
 2. Fetch content from the CMS via **Server Components**, not
-   client-side `fetch` — e.g. `fetch("http://localhost:4001/api/v1/pages/<slug>")`
+   client-side `fetch` — e.g. `fetch("http://localhost:4001/api/v1/sites/<site-name>/pages/<slug>")`
    inside a Server Component, same pattern already used throughout
    `apps/cms` itself. This matters for a real reason, not just
    consistency: a server-to-server request has no CORS concerns at all
@@ -153,11 +159,13 @@ Once the migration above is done and verified:
    the CMS's real deployed domain is. Each site needs an env var (e.g.
    `CMS_API_URL`) rather than a hardcoded `localhost` URL, set
    differently per environment (local: `http://localhost:4001`,
-   production: the real CMS domain).
+   production: the real CMS domain), plus `CMS_SITE`, the slug from
+   step 0.
 4. **New, separate Vercel project** for the site, root directory
    `apps/<site-name>`, its own domain/subdomain. Not part of the CMS's
    existing Vercel project — a genuinely separate deployable app, same
    relationship the CMS has to any external consumer of its API.
+   The full project settings are in [INSTALLATION.md](INSTALLATION.md) §11.
 
 ## 5. What's explicitly NOT changing
 

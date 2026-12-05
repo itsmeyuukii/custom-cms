@@ -13,12 +13,6 @@ export const siteRegistry: Record<string, SiteConfig> = {
   ...(process.env.CMS_E2E_SITE === "1" && { [e2eSite.slug]: e2eSite }),
 };
 
-/**
- * The site the unscoped admin and API routes act on until they move
- * under a site (MULTI_SITE_PLAN.md §4-§5). Phase 5 removes it.
- */
-export const LEGACY_API_SITE = myPortfolio.slug;
-
 export function getSiteConfig(
   slug: string,
   sites: Record<string, SiteConfig> = siteRegistry,

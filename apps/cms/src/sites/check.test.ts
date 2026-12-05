@@ -7,7 +7,7 @@ import { blockConfigs, type BlockKey } from "@/components/blocks/configs";
 import { siteProblems } from "./check";
 import { defineSite } from "./define";
 import { e2eSite } from "./e2e.site";
-import { LEGACY_API_SITE, siteRegistry } from "./registry";
+import { siteRegistry } from "./registry";
 
 const collections = ["posts", "categories"];
 const blocks = ["hero", "card-grid"];
@@ -62,9 +62,5 @@ describe("siteProblems", () => {
         Object.keys(blockConfigs),
       ),
     ).toEqual([]);
-  });
-
-  it("serves the legacy API as a registered site", () => {
-    expect(Object.hasOwn(siteRegistry, LEGACY_API_SITE)).toBe(true);
   });
 });
