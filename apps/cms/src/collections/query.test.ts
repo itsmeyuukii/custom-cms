@@ -12,6 +12,7 @@ const books = defineCollection({
     { name: "title", type: "text" },
     { name: "shelf", type: "relationship", to: "shelves" },
     { name: "tags", type: "relationship", to: "tags", many: true },
+    { name: "cover", type: "upload" },
     {
       name: "rows",
       type: "array",
@@ -44,6 +45,8 @@ describe("parseListQuery", () => {
   });
 
   it.each([
+    // Filtering by an upload isn't offered (UPLOAD_REFERENCES_PLAN §5).
+    ["where[cover]=x", 'Can\'t filter by "cover": not a relationship field'],
     ["where[title]=x", 'Can\'t filter by "title": not a relationship field'],
     ["where[nope]=x", 'Can\'t filter by "nope": not a relationship field'],
     [
@@ -79,14 +82,27 @@ describe("parseListQuery", () => {
 
 describe("parsePopulate", () => {
   it.each([
-    ["populate=title", 'Can\'t populate "title": not a relationship field'],
-    ["populate=shelf,rows", 'Can\'t populate "rows": not a relationship field'],
+    [
+      "populate=title",
+      'Can\'t populate "title": not a relationship or upload field',
+    ],
+    [
+      "populate=shelf,rows",
+      'Can\'t populate "rows": not a relationship or upload field',
+    ],
   ])("refuses %s", (query, message) => {
     expect(parsePopulate(books, new URLSearchParams(query))).toEqual({
       ok: false,
       code: "INVALID_POPULATE",
       message,
     });
+  });
+
+  // docs/UPLOAD_REFERENCES_PLAN.md §5: upload fields can be populated too.
+  it("takes upload fields, mixed with relationships", () => {
+    expect(
+      parsePopulate(books, new URLSearchParams("populate=cover,shelf")),
+    ).toEqual({ ok: true, populate: ["cover", "shelf"] });
   });
 
   it("ignores empty entries", () => {

@@ -36,7 +36,8 @@ export async function GET(
   }
 
   // docs/RELATIONSHIPS_PLAN.md §5: ?where[<field>]=<id> and
-  // ?populate=<field>, top-level relationship fields only.
+  // ?populate=<field>, top-level relationship fields (and upload fields
+  // for populate, docs/UPLOAD_REFERENCES_PLAN.md §5).
   const parsed = parseListQuery(config, new URL(request.url).searchParams);
   if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
   const { page, pageSize, where, populate } = parsed.query;

@@ -5,7 +5,12 @@
 import { Prisma, type Document } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasReadAccess } from "./access";
-import { relationshipField, wherePattern, type ListQuery } from "./query";
+import {
+  populatableField,
+  relationshipField,
+  wherePattern,
+  type ListQuery,
+} from "./query";
 import { collectionRegistry } from "./registry";
 import { documentToJson } from "./serialize";
 import type { CollectionConfig } from "./types";
@@ -69,6 +74,18 @@ export async function populateDocuments(
   const fields = populate.flatMap(
     (name) => relationshipField(config, name) ?? [],
   );
+  const uploads = populate.flatMap((name) => {
+    const field = populatableField(config, name);
+    return field?.type === "upload" ? [field] : [];
+  });
+  const images = await loadImages(
+    uploads.flatMap((field) =>
+      documents.flatMap((document) => {
+        const id = (document.data as Record<string, unknown>)[field.name];
+        return typeof id === "string" ? [id] : [];
+      }),
+    ),
+  );
 
   const wanted = new Map<string, Set<string>>();
   for (const field of fields) {
@@ -112,6 +129,47 @@ export async function populateDocuments(
           typeof value === "string" ? (found.get(value) ?? null) : null;
       }
     }
+    for (const field of uploads) {
+      const value = json[field.name];
+      if (value !== undefined) {
+        json[field.name] =
+          typeof value === "string" ? (images.get(value) ?? null) : null;
+      }
+    }
     return json;
   });
+}
+
+/**
+ * The public fields of the images `ids` name, in one query
+ * (docs/UPLOAD_REFERENCES_PLAN.md §5). No status check: Media has none,
+ * and the file's URL is public from the moment it's uploaded. Who
+ * uploaded it (`uploaderId`) stays out: that isn't public.
+ */
+async function loadImages(ids: string[]) {
+  const images = new Map<
+    string,
+    {
+      id: string;
+      url: string;
+      alt: string | null;
+      filename: string;
+      mimeType: string;
+      size: number;
+    }
+  >();
+  if (ids.length === 0) return images;
+  const rows = await prisma.media.findMany({
+    where: { id: { in: [...new Set(ids)] } },
+    select: {
+      id: true,
+      url: true,
+      alt: true,
+      filename: true,
+      mimeType: true,
+      size: true,
+    },
+  });
+  for (const row of rows) images.set(row.id, row);
+  return images;
 }

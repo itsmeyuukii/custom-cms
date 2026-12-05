@@ -215,7 +215,7 @@ default sequence, not a locked contract.
     refuses deleting a document that's still referenced, replaces the
     id text box with a picker, and adds `?where[field]=` and
     `?populate=` to the public API (published targets only).
-15. **Upload references** — design in
+15. ~~Upload references~~ — done, 2026-12-06 (#80-#85). Design in
     [UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md). Depends on
     item 14: generalizes its reference machinery from collections to
     `Media` targets. Posts get an optional `cover` image, a write naming
@@ -526,6 +526,11 @@ fields only ([RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) §5):
   caller can't read is `null` (dropped from a `many` list), so
   populate never shows what the target's own endpoint wouldn't. Any
   other field is `400 INVALID_POPULATE`.
+- `?populate=` also takes top-level `upload` fields
+  ([UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md) §5): the id
+  becomes `{ id, url, alt, filename, mimeType, size }`, or `null` when
+  the image no longer exists. Example: `/api/v1/posts?populate=cover`.
+  Upload fields can't be used in `where`.
 
 ### Auth
 

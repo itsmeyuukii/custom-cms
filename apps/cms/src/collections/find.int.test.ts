@@ -4,7 +4,7 @@
 // wouldn't (unpublished, or a collection the caller can't read).
 
 import { randomUUID } from "node:crypto";
-import type { Document } from "@prisma/client";
+import type { Document, Prisma } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { listDocuments, populateDocuments } from "./find";
@@ -40,6 +40,7 @@ const books = defineCollection({
     { name: "shelf", type: "relationship", to: shelves.slug },
     { name: "tags", type: "relationship", to: shelves.slug, many: true },
     { name: "secret", type: "relationship", to: secrets.slug },
+    { name: "cover", type: "upload" },
   ],
 });
 const collections = {
@@ -196,5 +197,84 @@ describe("populateDocuments", () => {
       title: "One",
       shelf: doc.shelf.id,
     });
+  });
+});
+
+// docs/UPLOAD_REFERENCES_PLAN.md §5: an upload populates as the image's
+// public fields, with no status check (the file is public already).
+describe("populateDocuments with uploads", () => {
+  let user = "";
+  let image: Awaited<ReturnType<typeof prisma.media.create>>;
+
+  beforeAll(async () => {
+    user = (
+      await prisma.user.create({ data: { email: `find-${tag}@test.invalid` } })
+    ).id;
+    image = await prisma.media.create({
+      data: {
+        filename: "cover.png",
+        url: `https://example.invalid/${tag}.png`,
+        mimeType: "image/png",
+        size: 123,
+        alt: "A cover",
+        uploaderId: user,
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await prisma.media.deleteMany({ where: { uploaderId: user } });
+    await prisma.user.deleteMany({ where: { id: user } });
+  });
+
+  // Populating reads the documents it's given, so these needn't be stored.
+  const withCover = (document: Document, cover: string): Document => ({
+    ...document,
+    data: { ...(document.data as Prisma.JsonObject), cover },
+  });
+
+  it("returns the image's public fields, and null for a missing one", async () => {
+    const [b1, b2] = await populateDocuments(
+      undefined,
+      books,
+      [withCover(doc.b1, image.id), withCover(doc.b2, "gone")],
+      ["cover"],
+      { collections },
+    );
+
+    expect(b1.cover).toEqual({
+      id: image.id,
+      url: image.url,
+      alt: "A cover",
+      filename: "cover.png",
+      mimeType: "image/png",
+      size: 123,
+    });
+    expect(b2.cover).toBeNull();
+  });
+
+  it("populates uploads and relationships together", async () => {
+    const [b1] = await populateDocuments(
+      undefined,
+      books,
+      [withCover(doc.b1, image.id)],
+      ["cover", "shelf"],
+      { collections },
+    );
+
+    expect(b1.cover).toMatchObject({ id: image.id });
+    expect(b1.shelf).toEqual(documentToJson(shelves, doc.shelf));
+  });
+
+  it("leaves an upload it wasn't asked to populate as its id", async () => {
+    const [b1] = await populateDocuments(
+      undefined,
+      books,
+      [withCover(doc.b1, image.id)],
+      ["shelf"],
+      { collections },
+    );
+
+    expect(b1.cover).toBe(image.id);
   });
 });
