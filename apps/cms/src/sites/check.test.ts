@@ -6,6 +6,7 @@ import { collectionRegistry } from "@/collections/registry";
 import { blockConfigs, type BlockKey } from "@/components/blocks/configs";
 import { siteProblems } from "./check";
 import { defineSite } from "./define";
+import { e2eSite } from "./e2e.site";
 import { LEGACY_API_SITE, siteRegistry } from "./registry";
 
 const collections = ["posts", "categories"];
@@ -53,10 +54,10 @@ describe("siteProblems", () => {
     ]);
   });
 
-  it("finds nothing wrong with the real registry", () => {
+  it("finds nothing wrong with the real registry, e2e site included", () => {
     expect(
       siteProblems(
-        Object.values(siteRegistry),
+        [...Object.values(siteRegistry), e2eSite],
         Object.keys(collectionRegistry),
         Object.keys(blockConfigs),
       ),

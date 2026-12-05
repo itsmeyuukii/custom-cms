@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { defineCollection } from "@/collections/types";
 import { defineSite } from "./define";
-import { getSiteConfig, siteCollection } from "./registry";
+import { getSiteConfig, siteBlocks, siteCollection } from "./registry";
 
 const posts = defineCollection({ slug: "posts", label: "Post", fields: [] });
 const products = defineCollection({
@@ -51,5 +51,17 @@ describe("siteCollection", () => {
     expect(() => siteCollection("blog", "nope", registries)).toThrow(
       'Unknown collection: "nope"',
     );
+  });
+});
+
+describe("siteBlocks", () => {
+  it("is every block by default, else the site's list", () => {
+    const keys = (site: Parameters<typeof siteBlocks>[0]) =>
+      siteBlocks(site).map((block) => block.key);
+
+    expect(keys(blog).sort()).toEqual(["card-grid", "hero"]);
+    expect(
+      keys(defineSite({ ...blog, slug: "landing", blocks: ["hero"] })),
+    ).toEqual(["hero"]);
   });
 });

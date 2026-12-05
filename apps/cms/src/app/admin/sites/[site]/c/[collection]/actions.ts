@@ -6,12 +6,18 @@ import type { ContentStatus } from "@prisma/client";
 import { collectionRegistry } from "@/collections/registry";
 import { parseDocumentFormData } from "@/collections/formData";
 import { type FormState, toFormState } from "@/lib/form-errors";
+import { siteHref } from "@/sites/nav";
 import {
   createDocument,
   updateDocument,
   deleteDocument,
   setDocumentStatus,
 } from "@/collections/actions";
+
+// Each action is bound by its admin page to the site in the URL
+// (docs/MULTI_SITE_PLAN.md §4). Create writes to that site; the others
+// act on the document by id, within its own site, and use the slug only
+// for the paths they revalidate and redirect to.
 
 function requireConfig(collectionSlug: string) {
   const config = collectionRegistry[collectionSlug];
@@ -31,12 +37,13 @@ export async function createDocumentAction(
     const input = parseDocumentFormData(config, formData);
     const document = await createDocument(siteSlug, collectionSlug, input);
 
-    revalidatePath(`/admin/${collectionSlug}`);
-    redirect(`/admin/${collectionSlug}/${document.id}`);
+    revalidatePath(siteHref(siteSlug, "c", collectionSlug));
+    redirect(siteHref(siteSlug, "c", collectionSlug, document.id));
   });
 }
 
 export async function updateDocumentAction(
+  siteSlug: string,
   collectionSlug: string,
   id: string,
   _prevState: FormState,
@@ -48,32 +55,35 @@ export async function updateDocumentAction(
     const input = parseDocumentFormData(config, formData);
     await updateDocument(id, input);
 
-    revalidatePath(`/admin/${collectionSlug}`);
-    revalidatePath(`/admin/${collectionSlug}/${id}`);
+    revalidatePath(siteHref(siteSlug, "c", collectionSlug));
+    revalidatePath(siteHref(siteSlug, "c", collectionSlug, id));
   });
 }
 
 export async function setDocumentStatusAction(
+  siteSlug: string,
   collectionSlug: string,
   id: string,
   status: ContentStatus,
 ) {
   await setDocumentStatus(id, status);
 
-  revalidatePath(`/admin/${collectionSlug}`);
-  revalidatePath(`/admin/${collectionSlug}/${id}`);
+  revalidatePath(siteHref(siteSlug, "c", collectionSlug));
+  revalidatePath(siteHref(siteSlug, "c", collectionSlug, id));
 }
 
 export async function deleteDocumentAction(
+  siteSlug: string,
   collectionSlug: string,
   id: string,
 ): Promise<FormState> {
-  // Bound to (collectionSlug, id), used as an ActionForm action; the form
-  // has no fields. A refusal (still referenced, RELATIONSHIPS_PLAN §3) is shown on the
-  // form; anything else still reaches the error screen.
+  // Bound to (siteSlug, collectionSlug, id), used as an ActionForm action;
+  // the form has no fields. A refusal (still referenced,
+  // RELATIONSHIPS_PLAN §3) is shown on the form; anything else still
+  // reaches the error screen.
   const state = await toFormState(() => deleteDocument(id));
   if (state.error) return state;
 
-  revalidatePath(`/admin/${collectionSlug}`);
-  redirect(`/admin/${collectionSlug}`);
+  revalidatePath(siteHref(siteSlug, "c", collectionSlug));
+  redirect(siteHref(siteSlug, "c", collectionSlug));
 }

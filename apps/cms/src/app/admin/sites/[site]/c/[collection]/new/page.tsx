@@ -1,25 +1,23 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { collectionRegistry } from "@/collections/registry";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
 import { mediaOptions, relationshipOptions } from "@/collections/options";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/fieldset";
-import { LEGACY_API_SITE } from "@/sites/registry";
+import { requireSiteCollection } from "@/sites/admin";
+import { siteHref } from "@/sites/nav";
 import { findSiteId } from "@/sites/site";
 import { createDocumentAction } from "../actions";
 
 export default async function NewDocument({
   params,
 }: {
-  params: Promise<{ collection: string }>;
+  params: Promise<{ site: string; collection: string }>;
 }) {
-  const { collection: slug } = await params;
-
-  const config = collectionRegistry[slug];
-  if (!config) notFound();
+  const { site: siteSlug, collection: slug } = await params;
+  const { site, config } = requireSiteCollection(siteSlug, slug);
 
   const session = await auth();
   const canCreate = await hasCollectionAccess(
@@ -27,20 +25,16 @@ export default async function NewDocument({
     config,
     "create",
   );
-  if (!canCreate) redirect(`/admin/${slug}`);
+  if (!canCreate) redirect(siteHref(site.slug, "c", slug));
 
-  // The admin acts on one site until it moves under /admin/sites/[site]
-  // (docs/MULTI_SITE_PLAN.md §4, phase 2).
-  const siteId = await findSiteId(LEGACY_API_SITE);
+  // Targets on this site only; none before its first write.
+  const siteId = await findSiteId(site.slug);
   const [options, media] = await Promise.all([
     relationshipOptions(config.fields, siteId),
     mediaOptions(config.fields),
   ]);
-  const createThisDocument = createDocumentAction.bind(
-    null,
-    LEGACY_API_SITE,
-    slug,
-  );
+  // The site is bound here, never read from the form (MULTI_SITE_PLAN §3).
+  const createThisDocument = createDocumentAction.bind(null, site.slug, slug);
 
   return (
     <div className="max-w-2xl">

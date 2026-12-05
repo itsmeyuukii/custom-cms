@@ -9,7 +9,8 @@ import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { assertReferencesExist } from "@/lib/references";
-import { getSiteConfig } from "@/sites/registry";
+import { siteHref } from "@/sites/nav";
+import { getSiteConfig, siteBlocks } from "@/sites/registry";
 import { ensureSite } from "@/sites/site";
 
 /**
@@ -40,8 +41,8 @@ export async function createPage(
       },
     });
 
-    revalidatePath("/admin/pages");
-    redirect(`/admin/pages/${page.id}`);
+    revalidatePath(siteHref(siteSlug, "pages"));
+    redirect(siteHref(siteSlug, "pages", page.id));
   });
 }
 
@@ -66,6 +67,16 @@ export async function addBlock(
     const key = assertValidBlock(componentKey, data);
     const { name, description } = blockConfigs[key];
 
+    // Only a block the page's site allows (docs/MULTI_SITE_PLAN.md §1).
+    const page = await prisma.page.findUniqueOrThrow({
+      where: { id: pageId },
+      select: { siteId: true, site: { select: { slug: true } } },
+    });
+    const site = getSiteConfig(page.site.slug);
+    if (!site || !siteBlocks(site).some((block) => block.key === key)) {
+      throw new UserError(`"${name}" blocks aren't used on this site`);
+    }
+
     // The Component row exists for Block.componentId; it's created the
     // first time a block type is used, and its name follows the code.
     const component = await prisma.component.upsert({
@@ -77,11 +88,12 @@ export async function addBlock(
     // Relationship targets checked and locked with the write
     // (docs/RELATIONSHIPS_PLAN.md §2), on the page's own site.
     await prisma.$transaction(async (tx) => {
-      const { siteId } = await tx.page.findUniqueOrThrow({
-        where: { id: pageId },
-        select: { siteId: true },
-      });
-      await assertReferencesExist(tx, blockConfigs[key].fields, data, siteId);
+      await assertReferencesExist(
+        tx,
+        blockConfigs[key].fields,
+        data,
+        page.siteId,
+      );
 
       const lastBlock = await tx.block.findFirst({
         where: { pageId },
@@ -98,7 +110,7 @@ export async function addBlock(
       });
     });
 
-    revalidatePath(`/admin/pages/${pageId}`);
+    revalidatePath(siteHref(page.site.slug, "pages", pageId));
   });
 }
 
@@ -113,11 +125,12 @@ export async function setPageStatus(
   // be a silent capability regression, not a mechanical migration.
   await requirePermission("pages:edit");
 
-  await prisma.page.update({
+  const page = await prisma.page.update({
     where: { id: pageId },
     data: { status },
+    select: { site: { select: { slug: true } } },
   });
 
-  revalidatePath(`/admin/pages/${pageId}`);
-  revalidatePath("/admin/pages");
+  revalidatePath(siteHref(page.site.slug, "pages", pageId));
+  revalidatePath(siteHref(page.site.slug, "pages"));
 }

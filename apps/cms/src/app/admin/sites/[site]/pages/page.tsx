@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
-import { LEGACY_API_SITE } from "@/sites/registry";
+import { requireSite } from "@/sites/admin";
+import { siteHref } from "@/sites/nav";
 import { ButtonLink } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text";
 import { Badge } from "@/components/ui/badge";
@@ -20,12 +21,15 @@ const statusColors = {
   ARCHIVED: "zinc",
 } as const;
 
-export default async function AdminPagesList() {
+export default async function AdminPagesList({
+  params,
+}: {
+  params: Promise<{ site: string }>;
+}) {
+  const site = requireSite((await params).site);
   const [pages, session] = await Promise.all([
-    // One site until the admin moves under /admin/sites/[site]
-    // (docs/MULTI_SITE_PLAN.md §4, phase 2).
     prisma.page.findMany({
-      where: { site: { slug: LEGACY_API_SITE } },
+      where: { site: { slug: site.slug } },
       orderBy: { updatedAt: "desc" },
     }),
     auth(),
@@ -39,7 +43,11 @@ export default async function AdminPagesList() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-zinc-900">Pages</h1>
-        {canWrite && <ButtonLink href="/admin/pages/new">New Page</ButtonLink>}
+        {canWrite && (
+          <ButtonLink href={siteHref(site.slug, "pages", "new")}>
+            New Page
+          </ButtonLink>
+        )}
       </div>
 
       <Table className="mt-6">
@@ -55,7 +63,7 @@ export default async function AdminPagesList() {
           {pages.map((page) => (
             <TableRow key={page.id}>
               <TableCell>
-                <TextLink href={`/admin/pages/${page.id}`}>
+                <TextLink href={siteHref(site.slug, "pages", page.id)}>
                   {page.title}
                 </TextLink>
               </TableCell>

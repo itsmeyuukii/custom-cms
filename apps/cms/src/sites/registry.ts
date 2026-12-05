@@ -3,11 +3,14 @@
 
 import { collectionRegistry } from "@/collections/registry";
 import type { CollectionConfig } from "@/collections/types";
+import { blockConfigs, type BlockConfig } from "@/components/blocks/configs";
 import type { SiteConfig } from "./define";
+import { e2eSite } from "./e2e.site";
 import { myPortfolio } from "./my-portfolio.site";
 
 export const siteRegistry: Record<string, SiteConfig> = {
   [myPortfolio.slug]: myPortfolio,
+  ...(process.env.CMS_E2E_SITE === "1" && { [e2eSite.slug]: e2eSite }),
 };
 
 /**
@@ -49,4 +52,11 @@ export function siteCollection(
     );
   }
   return { site, config: collections[collectionSlug] };
+}
+
+/** The blocks a site's pages can use: its `blocks`, or every block. */
+export function siteBlocks(site: SiteConfig): BlockConfig[] {
+  return Object.values(blockConfigs).filter(
+    (block) => !site.blocks || site.blocks.includes(block.key),
+  );
 }

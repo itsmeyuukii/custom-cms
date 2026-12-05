@@ -59,7 +59,7 @@ inside `apps/cms/` directly to work on just that app.
   actually need interactivity/hooks (see `src/components/providers.tsx`,
   `src/app/login/page.tsx` for the only two current examples).
 - **Server Actions for admin mutations** (`"use server"` at the top of
-  an `actions.ts` file, e.g. `src/app/admin/pages/actions.ts`), not API
+  an `actions.ts` file, e.g. `src/app/admin/sites/[site]/pages/actions.ts`), not API
   routes — API routes (`src/app/api/`) are for the external-facing REST
   API only.
 - **Authorization: every mutating action starts with a role check,

@@ -75,18 +75,20 @@ test.describe("admin form errors", () => {
     await loginAndWait(first, "admin");
 
     const slug = `e2e-gone-${Date.now()}`;
-    await first.goto("/admin/posts/new");
+    await first.goto("/admin/sites/my-portfolio/c/posts/new");
     await first.getByLabel("Title").fill(`E2E ${slug}`);
     await first.getByLabel("Slug").fill(slug);
     await first.getByLabel("Body").fill("Deleted twice.");
     await first.getByRole("button", { name: "Create" }).click();
-    await expect(first).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
+    await expect(first).toHaveURL(
+      /\/admin\/sites\/my-portfolio\/c\/posts\/(?!new$)[^/]+$/,
+    );
 
     // A second tab on the same post, then delete it from the first one.
     const second = await context.newPage();
     await second.goto(first.url());
     await first.getByRole("button", { name: "Delete" }).click();
-    await expect(first).toHaveURL(/\/admin\/posts$/);
+    await expect(first).toHaveURL(/\/admin\/sites\/my-portfolio\/c\/posts$/);
 
     // Deleting it again is not an input problem the form could explain.
     await second.getByRole("button", { name: "Delete" }).click();

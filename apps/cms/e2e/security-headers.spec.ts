@@ -31,16 +31,22 @@ test.describe("security headers", () => {
     // Login (client component, hydration), then pages that use
     // ActionForm and the sidebar.
     await loginAndWait(page, "admin");
-    for (const path of ["/admin/pages/new", "/admin/roles", "/admin/media"]) {
+    for (const path of [
+      "/admin/sites/my-portfolio/pages/new",
+      "/admin/roles",
+      "/admin/media",
+    ]) {
       await page.goto(path);
       await expect(page.getByRole("main")).toBeVisible();
     }
     // A client-side submit still works under the policy.
-    await page.goto("/admin/pages/new");
+    await page.goto("/admin/sites/my-portfolio/pages/new");
     await page.getByLabel("Title").fill("CSP check");
     await page.getByLabel("Slug").fill(`e2e-csp-${Date.now()}`);
     await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+    await expect(page).toHaveURL(
+      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+    );
 
     expect(violations).toEqual([]);
   });
