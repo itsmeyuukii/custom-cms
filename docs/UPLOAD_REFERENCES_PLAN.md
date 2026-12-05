@@ -6,7 +6,29 @@ be deleted while a document uses it, and the public API can include the
 image's URL and alt text, using the machinery
 [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) built for documents.
 
-**Status: phases 1 to 3 of 4 done. Phase 4 (API populate) not started.**
+**Status: done (2026-12-06). All 4 phases complete.**
+
+Phase 4 (2026-12-06): `?populate=` takes upload fields.
+`populatableField` (`src/collections/query.ts`) accepts a top-level
+relationship or upload field, so `parsePopulate` takes
+`?populate=cover` mixed freely with relationships, and anything else is
+`400 INVALID_POPULATE` "not a relationship or upload field".
+`?where[cover]` stays refused (`relationshipField` is unchanged).
+`populateDocuments` (`src/collections/find.ts`) loads every image the
+page names in one `media.findMany` that selects only `id`, `url`,
+`alt`, `filename`, `mimeType` and `size`, so `uploaderId` can't leak,
+and replaces each id with that object or `null`. Tests written first:
+in `query.test.ts` the two refusal messages and "takes upload fields,
+mixed with relationships" failed (3 of 16) against the old code; in
+`find.int.test.ts` "returns the image's public fields, and null for a
+missing one" and "populates uploads and relationships together" failed
+(2 of 11), while the test that an unpopulated upload stays an id
+already passed. Real check on a production build against
+`custom_cms_test`: a published post with a cover returned the image
+object from `/api/v1/posts/<slug>?populate=cover` and from the list
+endpoint, the plain id without `populate`, `null` once its cover named
+a missing id, `400 INVALID_FILTER` for `?where[cover]=x` and
+`400 INVALID_POPULATE` for `?populate=title`.
 
 Phase 3 (2026-12-06): upload fields are picked from thumbnails.
 `mediaOptions(fields, data)` (`src/collections/options.ts`) returns

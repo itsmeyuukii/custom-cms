@@ -1,10 +1,11 @@
 // Query parameters of the public collection API
 // (docs/RELATIONSHIPS_PLAN.md §5): `where[<field>]=<id>` filters a list
 // and `populate=<field>[,<field>]` includes the related documents. Both
-// take only the collection's top-level relationship fields. Pure: the
+// take only the collection's top-level relationship fields, and populate
+// also its upload fields (docs/UPLOAD_REFERENCES_PLAN.md §5). Pure: the
 // database side is in ./find.ts.
 
-import type { RelationshipField } from "@/fields/types";
+import type { RelationshipField, UploadField } from "@/fields/types";
 import { parsePagination } from "@/lib/pagination";
 import type { CollectionConfig } from "./types";
 
@@ -30,6 +31,17 @@ export function relationshipField(
   return field?.type === "relationship" ? field : undefined;
 }
 
+/** A top-level field `populate` can expand: a relationship or an upload. */
+export function populatableField(
+  config: CollectionConfig,
+  name: string,
+): RelationshipField | UploadField | undefined {
+  const field = config.fields.find((field) => field.name === name);
+  return field?.type === "relationship" || field?.type === "upload"
+    ? field
+    : undefined;
+}
+
 function filterError(message: string): QueryError {
   return { ok: false, code: "INVALID_FILTER", message };
 }
@@ -44,11 +56,11 @@ export function parsePopulate(
     .map((name) => name.trim())
     .filter(Boolean);
   for (const name of names) {
-    if (!relationshipField(config, name)) {
+    if (!populatableField(config, name)) {
       return {
         ok: false,
         code: "INVALID_POPULATE",
-        message: `Can't populate "${name}": not a relationship field`,
+        message: `Can't populate "${name}": not a relationship or upload field`,
       };
     }
   }
