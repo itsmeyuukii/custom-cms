@@ -502,7 +502,8 @@ id is reported like any other problem (`category: no Category with id
 - **`upload` fields** reference `Media` rows with the same problems
   (no existence check, an id text box, deletes that dangle). The same
   `referencePaths` approach would cover them, with `Media` as the
-  target table. Worth its own small follow-up once this lands.
+  target table. Planned in
+  [UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md).
 - **Reverse lookups in the API** ("the category, with its posts"):
   `where` on the posts endpoint already answers it in one extra call.
   Add only if a client needs it.

@@ -50,7 +50,10 @@ collection data and block prop types from their configs, with blocks
 moving to the Collections field config, defined only in code),
 [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) (design for checked
 relationship fields: existence on write, delete protection, an admin
-picker, and API filtering and populate)
+picker, and API filtering and populate),
+[UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md) (design for
+upload fields as checked Media references: existence, delete
+protection, a thumbnail picker and API populate)
 
 ---
 
@@ -209,6 +212,13 @@ default sequence, not a locked contract.
     refuses deleting a document that's still referenced, replaces the
     id text box with a picker, and adds `?where[field]=` and
     `?populate=` to the public API (published targets only).
+15. **Upload references** — design in
+    [UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md). Depends on
+    item 14: generalizes its reference machinery from collections to
+    `Media` targets. Posts get an optional `cover` image, a write naming
+    a missing image is refused, media in use can't be deleted (and the
+    file is deleted only after the row), the id text box becomes a
+    thumbnail picker, and `?populate=` includes the image's URL and alt.
 
 Reasoning for that order, and everything after it, follows.
 
