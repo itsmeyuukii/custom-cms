@@ -222,7 +222,7 @@ default sequence, not a locked contract.
     a missing image is refused, media in use can't be deleted (and the
     file is deleted only after the row), the id text box becomes a
     thumbnail picker, and `?populate=` includes the image's URL and alt.
-16. **Multi-site** — design in [MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md).
+16. ~~Multi-site~~ — done, 2026-12-06 (#83, #86-#90). Design in [MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md).
     Depends on item 15 (both change `src/lib/references.ts`, so phase 1
     starts once upload references lands). Gives `Page` and `Document` a
     site, moves the admin under `/admin/sites/[site]` with a site
@@ -477,11 +477,11 @@ GET /api/v1/sites/<site>/<collection>/<slug>   ?populate
 
 An unknown site is `404 SITE_NOT_FOUND`; a collection the site doesn't
 have is `404 COLLECTION_NOT_FOUND`, the same as an unknown one. The
-unscoped routes below still answer, as `my-portfolio`
-(`LEGACY_API_SITE`), until MULTI_SITE_PLAN phase 5 removes them. The
-CMS's own render of a page is `/sites/<site>/<slug>`.
+unscoped routes below (`/api/v1/pages/...`, `/api/v1/<collection>/...`)
+were removed in MULTI_SITE_PLAN phase 5 and now 404. The CMS's own
+render of a page is `/sites/<site>/<slug>`.
 
-The original routes, implemented as Next.js Route Handlers, versioned from day one so a future
+The original (now removed) routes, implemented as Next.js Route Handlers, versioned from day one so a future
 breaking change doesn't disturb existing consumers. This was the original
 shape; the Posts routes were later absorbed into the generic
 `/api/v1/[collection]` routes — see "Relationship to the Collections

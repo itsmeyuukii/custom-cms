@@ -55,7 +55,9 @@ test.describe("rate limit: public API", () => {
   }) => {
     let ip = randomTestIp();
     const get = (fromIp: string) =>
-      request.get("/api/v1/pages", { headers: { "x-forwarded-for": fromIp } });
+      request.get("/api/v1/sites/my-portfolio/pages", {
+        headers: { "x-forwarded-for": fromIp },
+      });
 
     // Fixed 60s windows: if this one is about to end, start in the next one
     // so a reset can't land mid-test.

@@ -177,6 +177,36 @@ DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/custom_cms_test" npm run
 The tests create their own uniquely named rows and delete them
 afterwards, so they don't disturb data the e2e suite relies on.
 
+## 11. Deploy a site's frontend
+
+The CMS holds several sites' content ([MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md)).
+Each site is a `*.site.ts` in `apps/cms/src/sites/` (registered in
+`registry.ts`) and, usually, its own frontend app under `apps/`,
+deployed as its own Vercel project:
+
+| App                 | Local   | Vercel project                    | Domain now → later                             |
+| ------------------- | ------- | --------------------------------- | ---------------------------------------------- |
+| `apps/cms`          | `:4001` | existing                          | `custom-cms-lyart.vercel.app` → `cms.<domain>` |
+| `apps/my-portfolio` | `:4002` | new, root dir `apps/my-portfolio` | `<name>.vercel.app` → `<domain>`               |
+
+For each frontend project:
+
+- **Root Directory:** `apps/<site-name>`.
+- **Ignored Build Step:** `npx turbo-ignore`, so a push rebuilds only
+  the apps it changed (or whose dependencies it changed).
+- **Environment variables:** `CMS_API_URL`, the CMS's canonical domain
+  (copy it from the CMS deployment's Domains section, never guess a
+  `vercel.app` name, see PROJECT_PLAN.md §7), and `CMS_SITE`, the
+  site's slug (e.g. `my-portfolio`). The app reads only
+  `${CMS_API_URL}/api/v1/sites/${CMS_SITE}/...` and throws if either is
+  missing. Locally, copy `.env.example` to `.env.local`.
+- **Deployment Protection:** off for Production, or every visitor gets
+  a redirect to Vercel's login (the same gotcha the CMS hit).
+- **Custom domain:** add it under the project's Domains settings, then
+  set the same address as the site's domain in the CMS admin
+  (`/admin/sites/<site>/settings`, admins only), so "View live" links
+  point at it.
+
 ---
 
 ## Full dependency list this produced

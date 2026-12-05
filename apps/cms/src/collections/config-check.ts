@@ -25,8 +25,10 @@ function relationshipProblems(
 }
 
 /**
- * Static folders beside `api/v1/[collection]` (docs/MULTI_SITE_PLAN.md
- * §1): a collection with one of these slugs would never be answered.
+ * `pages` is a static folder beside `api/v1/sites/[site]/[collection]`
+ * (docs/MULTI_SITE_PLAN.md §1), so a collection with that slug would
+ * never be answered. `sites` stays reserved so a collection can't be
+ * mistaken for the site prefix in a path.
  */
 const RESERVED_SLUGS = ["pages", "sites"];
 
