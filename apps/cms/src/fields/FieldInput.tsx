@@ -3,8 +3,10 @@
 // forms and, since docs/TYPED_CONFIG_PLAN.md phase 5, the page editor's
 // block forms use it. `array`/`blocks` render as JSON textareas rather
 // than a dynamic add/remove UI, until a real editor exists for either.
+// Relationships are selects of the target documents, whose options the
+// page loads (src/collections/options.ts, docs/RELATIONSHIPS_PLAN.md §4).
 
-import type { Field } from "./types";
+import type { Field, RelationshipOption } from "./types";
 import { fieldLabel } from "./label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,14 +20,27 @@ function toDateInputValue(value: unknown): string {
 
 const monoClass = "font-mono text-xs";
 
+const statusSuffix = {
+  DRAFT: " (Draft)",
+  PUBLISHED: "",
+  ARCHIVED: " (Archived)",
+} as const;
+
+function optionLabel(option: RelationshipOption): string {
+  return option.title + statusSuffix[option.status];
+}
+
 export function FieldInput({
   field,
   defaultValue,
   disabled = false,
+  options = [],
 }: {
   field: Field;
   defaultValue?: unknown;
   disabled?: boolean;
+  /** A relationship field's choices (src/collections/options.ts). */
+  options?: readonly RelationshipOption[];
 }) {
   const label = fieldLabel(field);
 
@@ -58,6 +73,7 @@ export function FieldInput({
         field={field}
         defaultValue={defaultValue}
         disabled={disabled}
+        options={options}
       />
     </FormField>
   );
@@ -67,10 +83,12 @@ function FieldControl({
   field,
   defaultValue,
   disabled,
+  options,
 }: {
   field: Exclude<Field, { type: "boolean" }>;
   defaultValue: unknown;
   disabled: boolean;
+  options: readonly RelationshipOption[];
 }) {
   switch (field.type) {
     case "text":
@@ -158,36 +176,60 @@ function FieldControl({
           ))}
         </Select>
       );
-    case "relationship":
+    case "relationship": {
+      // docs/RELATIONSHIPS_PLAN.md §4. A stored id with no document
+      // stays selected as "Missing", so saving the form unchanged
+      // reports it instead of quietly dropping it.
+      const stored = (
+        Array.isArray(defaultValue) ? defaultValue : [defaultValue]
+      ).filter((id): id is string => typeof id === "string");
+      const known = new Set(options.map((option) => option.id));
+      const choices = [
+        ...options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {optionLabel(option)}
+          </option>
+        )),
+        ...stored
+          .filter((id) => !known.has(id))
+          .map((id) => (
+            <option key={id} value={id}>
+              Missing (&quot;{id}&quot;)
+            </option>
+          )),
+      ];
       if (field.many) {
         return (
-          <Textarea
+          <Select
             id={field.name}
             name={field.name}
-            defaultValue={
-              Array.isArray(defaultValue)
-                ? (defaultValue as string[]).join("\n")
-                : ""
-            }
-            placeholder={`One "${field.to}" document id per line`}
+            multiple
+            defaultValue={stored}
             disabled={disabled}
-            rows={3}
-            className={monoClass}
-          />
+          >
+            {choices}
+          </Select>
         );
       }
       return (
-        <Input
+        <Select
           id={field.name}
-          type="text"
           name={field.name}
-          defaultValue={typeof defaultValue === "string" ? defaultValue : ""}
-          placeholder={`A "${field.to}" document id`}
+          defaultValue={stored[0] ?? ""}
           required={field.required}
           disabled={disabled}
-          className={monoClass}
-        />
+        >
+          {field.required ? (
+            <option value="" disabled>
+              Select…
+            </option>
+          ) : (
+            <option value="">None</option>
+          )}
+          {choices}
+        </Select>
       );
+    }
     case "upload":
       return (
         <Input

@@ -6,7 +6,49 @@ can't be deleted out from under the documents that use it, and the
 public API can filter by a relationship and include the related
 document, without ever showing unpublished content.
 
-**Status: phases 1 to 3 of 5 done. Phase 4 (picker) not started.**
+**Status: phases 1 to 4 of 5 done. Phase 5 (API filter and populate)
+not started.**
+
+Phase 4 (2026-12-05): relationship fields are picked from a select.
+`relationshipOptions(fields, data)` (`src/collections/options.ts`)
+returns each top-level relationship field's choices, keyed by field
+name: one query per target collection (fields that share a target share
+its list), any status, named by `documentTitle` and ordered by that
+name in SQL (`COALESCE(data->>titleField, slug, id)`), `LIMIT 500`.
+`FieldInput` takes them as `options`: a single relationship is a
+`Select` with "None" first, a `many` one a `Select multiple`, and each
+option reads `Title`, `Title (Draft)` or `Title (Archived)`. A stored
+id with no document stays selected as `Missing ("<id>")`, so saving
+the form unchanged reports it. `parseFormData` reads relationships
+like `select` fields (`getAll` for `many`). The collection new/edit
+pages and the page editor's block form load the options server-side,
+with no client JavaScript.
+
+Three refinements of §4, made while building it: a required relationship gets a
+disabled "Select…" first option (as `select` fields do) rather than no
+empty option, so a new form doesn't silently pre-pick the first
+document; `relationshipOptions` also loads the targets `data` already
+holds, so a stored target past the 500 limit shows by name instead of
+as missing; archived targets are marked like drafts. The e2e test that
+typed `no-such-category` into the old text box is gone: the select
+can't submit an id it doesn't offer, and `references.int.test.ts`
+still covers a missing id on write.
+
+Tests written first: `FieldInput.test.tsx` (5 failed: no "Category"
+combobox), the `many` case in `src/collections/formData.test.ts`
+(failed: only the first picked id was read) and
+`src/collections/options.int.test.ts` (module missing). The
+Playwright spec `e2e/categories.spec.ts`, rewritten to pick from the
+list, was run against a production build of the old code first: both
+picker tests failed (no combobox). Checked against real data: with the
+new build, an editor creates a category, sees it offered as
+`<name> (Draft)` on a new post, picks it, and after a reload the post's
+Category still shows that category, by id and by label. The spec
+passed 15 of 15 runs (`--repeat-each=5`). The full chromium suite
+passed except `auth.spec.ts` "logging out ends the session", the known
+flake (phases 2 and 3), which passed on a rerun with the form specs.
+The new-post visual baseline changed (the Category input), regenerated
+on CI's Linux runner and reviewed before committing.
 
 Phase 3 (2026-12-05): `referencePaths(fields, to)` and
 `containmentPattern(path, id)` in `src/fields/references.ts` turn the

@@ -2,6 +2,7 @@
 // and, from docs/TYPED_CONFIG_PLAN.md phase 2, blocks. Arrays are
 // readonly so `const` inference (defineCollection) keeps literal configs.
 
+import type { ContentStatus } from "@prisma/client";
 import type { UrlFormat } from "@/lib/url-safety";
 
 export type FieldType =
@@ -82,3 +83,10 @@ export type Field =
   | UploadField
   | ArrayField
   | BlocksField;
+
+/** One choice in a relationship picker (docs/RELATIONSHIPS_PLAN.md §4). */
+export interface RelationshipOption {
+  id: string;
+  title: string;
+  status: ContentStatus;
+}

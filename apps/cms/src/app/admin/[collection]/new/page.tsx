@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
+import { relationshipOptions } from "@/collections/options";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/fieldset";
@@ -26,6 +27,7 @@ export default async function NewDocument({
   );
   if (!canCreate) redirect(`/admin/${slug}`);
 
+  const options = await relationshipOptions(config.fields);
   const createThisDocument = createDocumentAction.bind(null, slug);
 
   return (
@@ -36,7 +38,11 @@ export default async function NewDocument({
       <ActionForm action={createThisDocument} className="mt-6">
         <FieldGroup>
           {config.fields.map((field) => (
-            <FieldInput key={field.name} field={field} />
+            <FieldInput
+              key={field.name}
+              field={field}
+              options={options[field.name]}
+            />
           ))}
         </FieldGroup>
         <Button type="submit" className="mt-6">
