@@ -53,7 +53,10 @@ relationship fields: existence on write, delete protection, an admin
 picker, and API filtering and populate),
 [UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md) (design for
 upload fields as checked Media references: existence, delete
-protection, a thumbnail picker and API populate)
+protection, a thumbnail picker and API populate),
+[MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md) (design for one CMS holding
+several frontend sites' content: a `Site` per app, defined in code,
+site-scoped admin and public API, one Vercel project and domain per app)
 
 ---
 
@@ -219,6 +222,14 @@ default sequence, not a locked contract.
     a missing image is refused, media in use can't be deleted (and the
     file is deleted only after the row), the id text box becomes a
     thumbnail picker, and `?populate=` includes the image's URL and alt.
+16. **Multi-site** — design in [MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md).
+    Depends on item 15 (both change `src/lib/references.ts`, so phase 1
+    starts once upload references lands). Gives `Page` and `Document` a
+    site, moves the admin under `/admin/sites/[site]` with a site
+    switcher, adds `/api/v1/sites/[site]/...`, and deploys
+    `apps/my-portfolio` as its own Vercel project. Comes before the
+    portfolio's own content types and new design, which get their own
+    plan, scoped to `my-portfolio` from the start.
 
 Reasoning for that order, and everything after it, follows.
 

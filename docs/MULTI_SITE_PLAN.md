@@ -1,0 +1,344 @@
+# Multi-Site — Design Plan
+
+Goal: one CMS (`apps/cms`) holds the content of several frontend apps
+(`apps/my-portfolio` first, later `apps/my-website`, ...), each
+deployed on its own domain or subdomain. The admin edits one site at a
+time, and each frontend reads only its own content from the public API.
+
+**Status: design only, nothing implemented yet.**
+
+## The problem
+
+[MONOREPO_PLAN.md](MONOREPO_PLAN.md) already decided the frontend half:
+separate apps, each its own Vercel project and domain, all reading one
+CMS. It left the content half open, because with one site there was
+nothing to separate. The database still assumes a single site:
+
+- `Page.slug` is globally unique, so two sites can't both have `about`.
+- `Document` is unique on `(collection, slug)`, so a `posts/hello` on
+  one site blocks it on every other.
+- `/api/v1/pages/home` and `/api/v1/posts` have no notion of whose
+  home or whose posts. A second frontend would read the first one's
+  content.
+- The admin lists every page and every document in one pile.
+
+## Decisions
+
+Agreed with the user before writing this:
+
+1. **The concept is called a Site.** Not "app": `apps/` also holds the
+   CMS, which is not a site. One site matches one `apps/<name>` folder
+   and one Vercel project, but nothing enforces that mapping.
+2. **Sites are defined in code**, like blocks and collections
+   ([TYPED_CONFIG_PLAN.md](TYPED_CONFIG_PLAN.md)). Adding a site
+   already means a new `apps/` folder and a new Vercel project, so it
+   is a code change anyway. A `Site` database row exists for foreign
+   keys and for the one per-environment setting, its domain. As with
+   `Component`, that row is created the first time it's needed.
+3. **The admin URL carries the site:** `/admin/sites/my-portfolio/pages`.
+   Two tabs can hold different sites, links are bookmarkable, and no
+   cookie can steer a save into the wrong site.
+4. **The public API names the site in the path:**
+   `/api/v1/sites/my-portfolio/pages/home`. It never works the site out
+   from `Origin` or `Host`: frontends fetch server-to-server, so there
+   is no `Origin`, and both headers are client-controlled anyway. The
+   domain is for links, the slug is for data.
+5. **Each app gets its own domain or subdomain**, e.g. `cms.example.dev`
+   and `example.dev`. Until a domain is bought, each project uses its
+   `*.vercel.app` name. The Vercel Hobby plan accepts custom domains,
+   so moving later means editing a setting, not changing the design.
+6. **Shared, not per-site, for now:** the Media library, users, roles
+   and permissions. "Deferred" at the end says when to revisit each.
+
+## How this relates to what already exists
+
+- **Unchanged:** blocks, the field layer, validation, URL safety, RBAC
+  permission keys (`posts:edit` stays global: a user who can edit posts
+  can edit them on every site), Media, rate limiting (the proxy covers
+  everything under `/api/v1`, and the new routes live there).
+- **Gains a site:** `Page` and `Document` (and `Block` through its
+  page). Every query and write that reads them gets scoped.
+- **Moves:** admin content routes go under `/admin/sites/[site]/`. The
+  public API gains `/api/v1/sites/[site]/...`, and the old unscoped
+  routes stay for one phase as aliases (§5). The CMS's own public page
+  render, `/[slug]`, moves to `/sites/[site]/[slug]`.
+- **Relationships** ([RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md))
+  gain one rule: a relationship target must be in the same site.
+- **Depends on:** upload references
+  ([UPLOAD_REFERENCES_PLAN.md](UPLOAD_REFERENCES_PLAN.md)), which is in
+  progress and also edits `src/lib/references.ts`. Phase 1 here starts
+  after it lands, so the two don't conflict.
+- **Comes before:** the portfolio's own content types (projects,
+  experience, skills, site settings) and its new design. Those get
+  their own plan and are scoped to `my-portfolio` from day one.
+
+## 1. Site config in code
+
+```ts
+// src/sites/define.ts
+import type { collectionRegistry } from "@/collections/registry";
+import type { blockConfigs } from "@/components/blocks/configs";
+
+export type SiteConfig = {
+  slug: string; // URL and API segment: lowercase, digits, hyphens
+  name: string; // shown in the switcher
+  collections: readonly (keyof typeof collectionRegistry)[];
+  blocks?: readonly (keyof typeof blockConfigs)[]; // default: all
+};
+
+export function defineSite<const C extends SiteConfig>(config: C): C {
+  return config;
+}
+```
+
+```ts
+// src/sites/my-portfolio.site.ts
+export const myPortfolio = defineSite({
+  slug: "my-portfolio",
+  name: "My Portfolio",
+  collections: ["posts", "categories"],
+});
+
+// src/sites/registry.ts
+export const siteRegistry = { "my-portfolio": myPortfolio } as const;
+export function getSiteConfig(slug: string): SiteConfig | null;
+```
+
+`config-check.ts` gains checks that fail the unit tests:
+
+- Site slugs match `^[a-z0-9]+(-[a-z0-9]+)*$`.
+- Each name in `collections` and `blocks` exists in its registry (the
+  types already do this; the test guards against casts).
+- No collection is slugged `pages` or `sites`. Static API folders of
+  those names would shadow it, so the collection's API would silently
+  never answer.
+
+## 2. Data model
+
+```prisma
+model Site {
+  id     String  @id @default(cuid())
+  slug   String  @unique // matches SiteConfig.slug
+  domain String? // e.g. "https://example.dev"; set per environment in the admin
+
+  pages     Page[]
+  documents Document[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Page {
+  // ...
+  slug   String
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id])
+
+  @@unique([siteId, slug])
+}
+
+model Document {
+  // ...
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id])
+
+  @@unique([siteId, collection, slug])
+  @@index([siteId, collection, status])
+}
+```
+
+- **No `onDelete: Cascade` from `Site`.** Removing a site from code
+  must not delete its content. The stored-content check (§6) reports
+  the orphaned row instead.
+- **`name` stays in code**, not in the row, so the switcher can't show
+  a stale name.
+- **Row creation:** `ensureSite(slug)` upserts the row. It is called by
+  every create action and by the domain form. A site with no row yet
+  simply lists no content, so read paths never write.
+
+**Migration** (one Prisma migration, SQL written by hand where
+`migrate dev` can't infer it):
+
+1. Create `Site` and insert `my-portfolio`. All existing content was
+   made for the one frontend that reads it, `apps/my-portfolio`
+   (`getPage("home")`).
+2. Add `siteId` to `Page` and `Document` as nullable, backfill it with
+   that row's id, then make it `NOT NULL`.
+3. Replace `Page_slug_key` with `(siteId, slug)` and
+   `Document_collection_slug_key` with `(siteId, collection, slug)`.
+   Replace the `(collection, status)` index.
+
+`prisma migrate deploy` applies it in the Vercel build as usual. Old
+code keeps working against the new schema during the build, because
+the new columns aren't read yet and every existing row is filled in.
+
+## 3. Scoped data layer
+
+Every content read and write takes the site, so the routes and actions
+built on it can't forget to:
+
+- **Pages:** `createPage(site, input)`, `findPublishedPage(siteId, slug)`.
+  `addBlock`, `setPageStatus`, etc. take a page id and act within that
+  page's site, so they need no site argument.
+- **Collections:** `createDocument(site, collectionSlug, input)` refuses
+  a collection that isn't in the site's `collections`.
+  `listDocuments(config, { siteId, ... })` and the `[slug]` lookup
+  filter on it. `updateDocument(id, ...)` and the other by-id actions
+  use the document's own `siteId`.
+- **Where the site argument comes from:** create actions get it bound
+  from the admin route (`createPage.bind(null, site)`), never from a
+  form field. They resolve it through `getSiteConfig` and throw on an
+  unknown slug, after the permission check as usual.
+- **Relationships:** `assertReferencesExist` also requires the target's
+  `siteId` to equal the writing document's. The error says "not on
+  this site" rather than "missing". `populateDocuments` filters on
+  `siteId` too, as a backstop. `findReferrers`, which powers delete
+  protection, stays unscoped: a referrer anywhere blocks the delete.
+- **Upload references** need no rule, because Media is shared.
+
+## 4. Admin
+
+**Routes.** Content moves under the site, and shared things stay where
+they are:
+
+```
+/admin                                  dashboard: one card per site
+/admin/sites/[site]                     redirects to its pages
+/admin/sites/[site]/pages[/new|/[id]]
+/admin/sites/[site]/c/[collection][/new|/[id]]
+/admin/sites/[site]/settings            domain (sites:manage)
+/admin/media, /admin/roles, /admin/users   unchanged
+```
+
+`c/` keeps a collection named `settings` or `pages` from colliding with
+static siblings. An unknown site, or a collection not on that site,
+gets a 404. `[id]` pages also 404 when the record belongs to another
+site, so a URL can't show one site's record under another's switcher.
+
+**Switcher.** The sidebar header becomes a dropdown (the admin theme's
+`dropdown.tsx`) listing every site in `siteRegistry`, each a plain link
+to the same section on the other site. The section's links below it
+(Pages, then that site's collections only) are built from the current
+site's config.
+
+**Domain setting.** A new `sites:manage` permission, seeded for the
+admin role only, gates the settings form. The value is checked with
+`new URL()`, `https:` only (plus `http://localhost` in development),
+and stored without a trailing slash. The admin uses it for "View live"
+links on pages and documents. Nothing else trusts it.
+
+## 5. Public API
+
+```
+GET /api/v1/sites/[site]/pages              list, published only
+GET /api/v1/sites/[site]/pages/[slug]
+GET /api/v1/sites/[site]/[collection]       ?page ?pageSize ?where ?populate
+GET /api/v1/sites/[site]/[collection]/[slug]
+```
+
+- The same handlers as today, with `siteId` passed down. Unknown site:
+  `404 SITE_NOT_FOUND`. A collection that isn't on that site:
+  `404 COLLECTION_NOT_FOUND`, the same as an unknown one, so the API
+  doesn't reveal another site's setup.
+- **Legacy aliases:** `/api/v1/pages/...` and `/api/v1/[collection]/...`
+  keep answering for one phase, as `my-portfolio`
+  (`LEGACY_API_SITE` in `src/sites/registry.ts`). The deployed frontend
+  keeps working until it is redeployed on the new paths. Phase 5
+  removes them.
+- **`apps/my-portfolio`** reads `CMS_SITE` (e.g. `my-portfolio`)
+  alongside `CMS_API_URL` and builds paths from both. It throws at
+  startup if either is missing, like `CMS_API_URL` does today.
+
+## 6. Stored-content check
+
+`checkStoredContent` (`npm run check:content`, which runs in every
+build) gains these failures:
+
+- A `Site` row whose slug isn't in `siteRegistry`: content has been
+  orphaned by removing a site from code.
+- A `Document` whose collection isn't in its site's `collections`.
+
+It also validates each document against its collection config, as
+today. Collection configs are shared, so that part has no site
+dimension.
+
+## 7. Deployment
+
+No code. This section writes down the setup so it isn't relearned (it
+also goes into `docs/INSTALLATION.md` when phase 5 lands):
+
+| App                 | Local   | Vercel project                    | Domain now → later                             |
+| ------------------- | ------- | --------------------------------- | ---------------------------------------------- |
+| `apps/cms`          | `:4001` | existing                          | `custom-cms-lyart.vercel.app` → `cms.<domain>` |
+| `apps/my-portfolio` | `:4002` | new, root dir `apps/my-portfolio` | `<name>.vercel.app` → `<domain>`               |
+| `apps/my-website`   | `:4003` | later                             | later                                          |
+
+- Each project sets **Ignored Build Step** to `npx turbo-ignore`. A
+  push then rebuilds only the apps it changed (or whose dependencies
+  it changed).
+- Frontend env vars: `CMS_API_URL` (the CMS's canonical domain, never
+  a guessed `vercel.app` name; see PROJECT_PLAN.md §7) and `CMS_SITE`.
+- Turn Deployment Protection off for Production on each public
+  frontend (same gotcha as the CMS).
+- A custom domain is added under the project's Domains settings. The
+  matching `Site.domain` is then updated in the CMS admin.
+
+## 8. Phased build order
+
+Each phase is one PR, test-first per CLAUDE.md, and leaves `main`
+working.
+
+1. **Site model and scoped data layer.** §1, §2 and §3. The admin and
+   API still use the old URLs and pass `LEGACY_API_SITE` everywhere, so
+   there is no visible change, but every query is scoped. Tests:
+   - unit: the site config checks
+   - int: the same page slug on two sites; a cross-site relationship is
+     refused; listing never returns another site's documents
+   - run the migration against a copy of real dev data, then
+     `check:content`
+2. **Admin under `/admin/sites/[site]`.** §4: the route move, the
+   switcher, bound create actions, the 404s and the domain form with
+   `sites:manage`. Playwright specs move to the new URLs. One new spec
+   creates the same page slug on two sites (with a second site that
+   exists only in a test config, `e2e-site`) and checks each admin list
+   shows only its own.
+3. **Site-scoped public API.** §5's new routes. `apps/my-portfolio`
+   switches to them, and the CMS's `/[slug]` render moves to
+   `/sites/[site]/[slug]`. Verified with real requests: a published
+   page on one site 404s under another site's path.
+4. **Stored-content check.** §6.
+5. **Deploy `apps/my-portfolio` and drop the legacy aliases.** §7: the
+   new Vercel project on its `vercel.app` name, reading the new API.
+   Once it's live, remove the aliases and update `INSTALLATION.md` and
+   MONOREPO_PLAN.md's "Adding a new site" steps (one step is now "add a
+   `*.site.ts`").
+
+## Deferred, decided with the user
+
+Each of these was considered and deliberately left out of this plan
+(2026-12-06). None blocks a phase above.
+
+- **Per-site permissions: not now.** Every role applies to every site
+  while one person edits everything. Limiting a user to some sites
+  (a site scope on `UserRole`) gets its own plan when a second editor
+  needs it.
+- **Media stays shared.** One library, any site can use any image.
+  Per-site media would come with per-site permissions, not before.
+- **Publishing stays on the 60-second cache.** Frontends keep
+  `revalidate: 60`. Instant updates (the CMS calling a site's
+  revalidate endpoint with a per-site secret on publish) are a small
+  follow-up plan.
+- **Draft preview later.** Previewing unpublished content on the real
+  frontend needs an authenticated API (MONOREPO_PLAN.md's `ApiKey`
+  question) and preview mode in each frontend. The site path makes a
+  per-site key a natural fit when it happens.
+- **The CMS's own `/sites/[site]/[slug]` render stays** as a raw
+  preview and for the e2e tests. Revisit once my-portfolio is deployed.
+- **Shared API client when the second site starts.** Extract
+  `packages/cms-client` from `apps/my-portfolio/src/lib/cms.ts` when
+  `apps/my-website` is scaffolded, not before (answers
+  MONOREPO_PLAN.md's open question).
+
+## Open questions
+
+None at the moment.
