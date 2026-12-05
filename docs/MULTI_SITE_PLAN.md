@@ -5,8 +5,25 @@ Goal: one CMS (`apps/cms`) holds the content of several frontend apps
 deployed on its own domain or subdomain. The admin edits one site at a
 time, and each frontend reads only its own content from the public API.
 
-**Status: phases 1 to 3 of 5 done. Phase 4 (stored-content check) not
-started.**
+**Status: phases 1 to 4 of 5 done. Phase 5 (deploy `apps/my-portfolio`
+and drop the legacy aliases) not started.**
+
+Phase 4 (2026-12-06): `checkStoredContent` (`src/lib/content-check.ts`,
+run by `npm run check:content` in every build) takes the site registry
+(injectable for tests) and adds two failures: a `Site` row whose slug
+isn't registered (a new `kind: "site"` problem, "its pages and
+documents are orphaned"), and a document in a collection its site
+doesn't have (`Collection "categories" is not on site "<slug>"`). A
+document on an orphaned site isn't checked against it, since the site
+is already reported. `prisma/check-content.ts` prints the new kind.
+Tests written first, failing (2 of 8) against the old code: "reports a
+site that's no longer in code" and "reports a document in a collection
+its site doesn't have" in `content-check.int.test.ts`. Real runs of
+`npm run check:content`: the dev database passed; `custom_cms_test`
+reported its `e2e-site` row as orphaned, and passed with
+`CMS_E2E_SITE=1` (PROJECT_PLAN §7 gotcha). CI's build runs the check
+after the integration tests (which delete their sites) and before e2e,
+so it never sees `e2e-site`.
 
 Phase 3 (2026-12-06): the public API names the site. The four handlers
 (`pagesListResponse`, `pageResponse`, `documentsListResponse`,

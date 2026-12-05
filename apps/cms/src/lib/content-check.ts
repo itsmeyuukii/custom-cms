@@ -13,6 +13,8 @@ import { validateBlockData } from "@/fields/validation";
 import { collectReferences, type Reference } from "@/fields/references";
 import { prisma } from "./prisma";
 import { describeMissing, missingReferences } from "./references";
+import type { SiteConfig } from "@/sites/define";
+import { getSiteConfig, siteRegistry } from "@/sites/registry";
 
 export type ContentProblem =
   | {
@@ -22,7 +24,8 @@ export type ContentProblem =
       component: string;
       message: string;
     }
-  | { kind: "document"; id: string; collection: string; message: string };
+  | { kind: "document"; id: string; collection: string; message: string }
+  | { kind: "site"; id: string; slug: string; message: string };
 
 const BATCH_SIZE = 500;
 
@@ -32,9 +35,18 @@ function blockProblem(key: string, data: unknown): string | undefined {
   return result.ok ? undefined : result.message;
 }
 
-function documentProblem(collection: string, data: unknown) {
+function documentProblem(
+  collection: string,
+  data: unknown,
+  site: SiteConfig | null,
+) {
   if (!Object.hasOwn(collectionRegistry, collection)) {
     return `Unknown collection "${collection}"`;
+  }
+  // docs/MULTI_SITE_PLAN.md §6. A document on a site that's gone from
+  // code isn't checked against it: the site itself is reported.
+  if (site && !site.collections.includes(collection)) {
+    return `Collection "${collection}" is not on site "${site.slug}"`;
   }
   const result = validateDocumentData(collectionRegistry[collection], data);
   return result.ok ? undefined : result.message;
@@ -47,10 +59,31 @@ type ProblemTarget =
 /**
  * Every stored Block and Document (any status) that fails its config, or
  * references a document that doesn't exist (docs/RELATIONSHIPS_PLAN.md
- * §6). References are only checked on rows that pass validation.
+ * §6). References are only checked on rows that pass validation. Also
+ * every Site row whose site is no longer in code, and every document in a
+ * collection its site doesn't have (docs/MULTI_SITE_PLAN.md §6).
  */
-export async function checkStoredContent(): Promise<ContentProblem[]> {
+export async function checkStoredContent({
+  sites = siteRegistry,
+}: { sites?: Record<string, SiteConfig> } = {}): Promise<ContentProblem[]> {
   const problems: ContentProblem[] = [];
+
+  // Site row id → its config, or null when the site is gone from code.
+  const siteConfigs = new Map<string, SiteConfig | null>();
+  for (const row of await prisma.site.findMany({
+    select: { id: true, slug: true },
+    orderBy: { slug: "asc" },
+  })) {
+    const site = getSiteConfig(row.slug, sites);
+    siteConfigs.set(row.id, site);
+    if (!site) {
+      problems.push({
+        kind: "site",
+        ...row,
+        message: `Site "${row.slug}" is not in the site registry: its pages and documents are orphaned`,
+      });
+    }
+  }
   // Every reference, with the row it came from; checked in one pass.
   const references = new Map<Reference, ProblemTarget>();
 
@@ -84,7 +117,7 @@ export async function checkStoredContent(): Promise<ContentProblem[]> {
 
   for (let cursor: string | undefined; ;) {
     const documents = await prisma.document.findMany({
-      select: { id: true, collection: true, data: true },
+      select: { id: true, siteId: true, collection: true, data: true },
       orderBy: { id: "asc" },
       take: BATCH_SIZE,
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
@@ -95,7 +128,11 @@ export async function checkStoredContent(): Promise<ContentProblem[]> {
         id: document.id,
         collection: document.collection,
       };
-      const message = documentProblem(document.collection, document.data);
+      const message = documentProblem(
+        document.collection,
+        document.data,
+        siteConfigs.get(document.siteId) ?? null,
+      );
       if (message) {
         problems.push({ ...target, message });
       } else {
