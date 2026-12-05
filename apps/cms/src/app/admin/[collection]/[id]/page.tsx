@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
-import { relationshipOptions } from "@/collections/options";
+import { mediaOptions, relationshipOptions } from "@/collections/options";
 import { documentData } from "@/collections/serialize";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,10 @@ export default async function EditDocument({
   ]);
 
   const data: Record<string, unknown> = documentData(config, document);
-  const options = await relationshipOptions(config.fields, data);
+  const [options, media] = await Promise.all([
+    relationshipOptions(config.fields, data),
+    mediaOptions(config.fields, data),
+  ]);
   const updateThisDocument = updateDocumentAction.bind(null, slug, id);
   const deleteThisDocument = deleteDocumentAction.bind(null, slug, id);
 
@@ -102,6 +105,7 @@ export default async function EditDocument({
               field={field}
               defaultValue={data[field.name]}
               options={options[field.name]}
+              media={media}
               disabled={!canUpdate}
             />
           ))}

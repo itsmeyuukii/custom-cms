@@ -6,7 +6,45 @@ be deleted while a document uses it, and the public API can include the
 image's URL and alt text, using the machinery
 [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) built for documents.
 
-**Status: phases 1 and 2 of 4 done. Phase 3 (picker) not started.**
+**Status: phases 1 to 3 of 4 done. Phase 4 (API populate) not started.**
+
+Phase 3 (2026-12-06): upload fields are picked from thumbnails.
+`mediaOptions(fields, data)` (`src/collections/options.ts`) returns
+the newest 48 images (`createdAt` then id, descending) plus any image a
+top-level upload field in `data` already holds, in one or two queries,
+and none at all when the form has no top-level upload field.
+`FieldInput` takes them as `media` and renders an upload as a
+`<fieldset>` whose `<legend>` is the field label: "None" first (unless
+required), then one tile per image, each a radio named by its filename
+with the thumbnail as decoration (`alt=""`), and a checked
+`Missing ("<id>")` tile for a stored id with no image. Below the grid,
+a link to the Media page says unsaved changes are lost. The collection
+new/edit pages and the page editor's block form load the images
+server-side; there's still no client JavaScript, and `parseFormData`
+didn't change (a radio group submits one value).
+
+One detail beyond §4: each radio is transparent and stretched over its
+whole tile, rather than visually hidden. A visually hidden radio sits
+under its label, which takes the click (Playwright's `check()` timed out
+on "label intercepts pointer events"); stretched over the tile, the
+radio itself is what's clicked, and keyboard focus shows as a ring on
+the tile. A screenshot of the grid confirmed the checked and focused
+states and arrow-key selection. The e2e Media rows' cleanup moved from
+`try`/`finally` into an `afterEach` hook (`trackCleanUp` in
+`e2e/media-fixtures.ts`): a test that timed out left its row behind,
+because the page is torn down before `finally` completes.
+
+Tests written first: `src/collections/media-options.int.test.ts`
+(function missing: newest first up to the limit, a stored image past
+the limit, nothing without an upload field), five upload cases in
+`FieldInput.test.tsx` (None, the stored image checked, required,
+Missing, disabled), and Playwright: a new "editor picks a post's cover
+from the library" test, with the phase 2 test now picking instead of
+typing. Both failed on a build of the old code (no Cover group). The
+media spec passed 25 of 25 runs (`--repeat-each=5`), and the full
+chromium suite passed twice (36, 1 skipped). The new-post visual
+baseline changed (Cover is now "None" and the Media page link),
+regenerated on CI's Linux runner and reviewed.
 
 Phase 2 (2026-12-06): an image in use can't be deleted.
 `findReferrers` and `assertNotReferenced` (`src/lib/references.ts`)

@@ -90,3 +90,11 @@ export interface RelationshipOption {
   title: string;
   status: ContentStatus;
 }
+
+/** One image in an upload picker (docs/UPLOAD_REFERENCES_PLAN.md §4). */
+export interface MediaOption {
+  id: string;
+  url: string;
+  filename: string;
+  alt: string | null;
+}
