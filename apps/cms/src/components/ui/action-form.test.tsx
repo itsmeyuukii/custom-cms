@@ -83,4 +83,28 @@ describe("ActionForm", () => {
     await vi.waitFor(() => expect(action).toHaveBeenCalled());
     expect(screen.getByLabelText("Title")).toHaveValue("Hello");
   });
+
+  // docs/MULTI_SITE_PLAN.md §4: the site settings form says it saved.
+  it("shows the success message only after a successful submit", async () => {
+    const action = vi
+      .fn<(state: FormState, formData: FormData) => Promise<FormState>>()
+      .mockResolvedValueOnce({ error: "Bad domain" })
+      .mockResolvedValueOnce({ error: null });
+    render(
+      <ActionForm action={action} successMessage="Saved.">
+        <label htmlFor="title">Title</label>
+        <input id="title" name="title" defaultValue="" />
+        <button type="submit">Save</button>
+      </ActionForm>,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await submit("a");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await submit("b");
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

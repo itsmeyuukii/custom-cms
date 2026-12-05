@@ -19,3 +19,12 @@ export async function findSiteId(slug: string): Promise<string | null> {
   });
   return site?.id ?? null;
 }
+
+/** Sets (or, with null, clears) the site's domain; a settings write. */
+export function setSiteDomain(slug: string, domain: string | null) {
+  return prisma.site.upsert({
+    where: { slug },
+    update: { domain },
+    create: { slug, domain },
+  });
+}

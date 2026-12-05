@@ -46,6 +46,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     // Auth.js only auto-trusts the host on Vercel; a plain `next start`
     // on localhost otherwise 500s every /api/auth/* request (UntrustedHost).
-    env: { AUTH_TRUST_HOST: "true" },
+    // CMS_E2E_SITE registers a second site, `e2e-site`, for e2e/sites.spec.ts
+    // (src/sites/registry.ts, docs/MULTI_SITE_PLAN.md phase 2).
+    env: { AUTH_TRUST_HOST: "true", CMS_E2E_SITE: "1" },
   },
 });

@@ -5,7 +5,11 @@ test.describe("auth", () => {
   test("logged-out visitors are redirected from /admin/* to /login", async ({
     page,
   }) => {
-    for (const path of ["/admin", "/admin/pages", "/admin/media"]) {
+    for (const path of [
+      "/admin",
+      "/admin/sites/my-portfolio/pages",
+      "/admin/media",
+    ]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login$/);
     }
@@ -31,7 +35,7 @@ test.describe("auth", () => {
     await loginAndWait(page, "editor");
     await logout(page);
 
-    await page.goto("/admin/pages");
+    await page.goto("/admin/sites/my-portfolio/pages");
     await expect(page).toHaveURL(/\/login$/);
   });
 
@@ -53,7 +57,7 @@ test.describe("auth", () => {
     await logout(page);
     await context.addCookies(before);
 
-    await page.goto("/admin/pages");
+    await page.goto("/admin/sites/my-portfolio/pages");
     await expect(page).toHaveURL(/\/login$/);
   });
 });

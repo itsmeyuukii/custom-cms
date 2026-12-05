@@ -6,9 +6,11 @@ import type { ReactNode } from "react";
 export function Dropdown({
   button,
   children,
+  anchor = "bottom end",
 }: {
   button: ReactNode;
   children: ReactNode;
+  anchor?: "bottom end" | "bottom start";
 }) {
   return (
     <Menu as="div" className="relative">
@@ -16,7 +18,7 @@ export function Dropdown({
         {button}
       </MenuButton>
       <MenuItems
-        anchor="bottom end"
+        anchor={anchor}
         className="z-10 mt-2 w-48 origin-top-right rounded-lg bg-white py-1 shadow-lg ring-1 ring-zinc-950/5 focus:outline-none"
       >
         {children}

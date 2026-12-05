@@ -20,12 +20,15 @@ const initialState: FormState = { error: null };
 export function ActionForm({
   action,
   resetOnSuccess = false,
+  successMessage,
   className,
   children,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   /** For "add" forms; edit forms keep their (now saved) values. */
   resetOnSuccess?: boolean;
+  /** Shown after a submit succeeds, for forms that stay on the page. */
+  successMessage?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -61,6 +64,11 @@ export function ActionForm({
         <ErrorMessage role="alert" className="mt-4">
           {state.error}
         </ErrorMessage>
+      )}
+      {successMessage && state !== initialState && state.error === null && (
+        <p role="status" className="mt-4 text-sm text-green-700">
+          {successMessage}
+        </p>
       )}
     </form>
   );

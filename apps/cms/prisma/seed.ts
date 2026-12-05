@@ -84,6 +84,7 @@ async function main() {
       label: "Assign roles to users",
       group: "Administration",
     },
+    { key: "sites:manage", label: "Manage site settings", group: "Sites" },
   ];
 
   const permissions = new Map<string, { id: string }>();

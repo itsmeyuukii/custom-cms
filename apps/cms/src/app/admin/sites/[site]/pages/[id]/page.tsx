@@ -1,4 +1,6 @@
-import { blockConfigs, isBlockKey } from "@/components/blocks/configs";
+import { requireSite } from "@/sites/admin";
+import { siteHref } from "@/sites/nav";
+import { LEGACY_API_SITE, siteBlocks } from "@/sites/registry";
 import { FieldInput } from "@/fields/FieldInput";
 import { mediaOptions, relationshipOptions } from "@/collections/options";
 import type { MediaOption, RelationshipOption } from "@/fields/types";
@@ -23,16 +25,19 @@ export default async function EditPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ site: string; id: string }>;
   searchParams: Promise<{ add?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const { site: siteSlug, id } = await params;
+  const site = requireSite(siteSlug);
   const { add } = await searchParams;
 
   const [page, session] = await Promise.all([
-    prisma.page.findUnique({
-      where: { id },
+    prisma.page.findFirst({
+      // A page opened under another site's URL isn't found here.
+      where: { id, site: { slug: site.slug } },
       include: {
+        site: { select: { domain: true } },
         blocks: { orderBy: { order: "asc" }, include: { component: true } },
       },
     }),
@@ -43,21 +48,30 @@ export default async function EditPage({
 
   // Blocks come from code (docs/TYPED_CONFIG_PLAN.md §3), by name.
   // `?add=<key>` opens the form generated from that block's fields.
-  const blockTypes = Object.values(blockConfigs).sort((a, b) =>
+  // Only the blocks the site allows (docs/MULTI_SITE_PLAN.md §1).
+  const blockTypes = siteBlocks(site).sort((a, b) =>
     a.name.localeCompare(b.name),
   );
 
   const canWrite = await hasPermission(session?.user?.roleSlugs, "pages:edit");
 
   const addBlockToPage = addBlock.bind(null, page.id);
-  const adding =
-    typeof add === "string" && isBlockKey(add) ? blockConfigs[add] : null;
+  const adding = blockTypes.find((type) => type.key === add) ?? null;
   const [options, media] = adding
     ? await Promise.all([
         relationshipOptions(adding.fields, page.siteId),
         mediaOptions(adding.fields),
       ])
     : [{} as Record<string, RelationshipOption[]>, [] as MediaOption[]];
+
+  // The site's own frontend once its domain is set (MULTI_SITE_PLAN §4);
+  // until then the CMS's render, which serves only the legacy site
+  // until phase 3.
+  const liveUrl = page.site.domain
+    ? `${page.site.domain}/${page.slug}`
+    : site.slug === LEGACY_API_SITE
+      ? `/${page.slug}`
+      : null;
 
   return (
     <div className="max-w-2xl">
@@ -119,7 +133,7 @@ export default async function EditPage({
             {blockTypes.map((type) => (
               <ButtonLink
                 key={type.key}
-                href={`/admin/pages/${page.id}?add=${type.key}`}
+                href={`${siteHref(site.slug, "pages", page.id)}?add=${type.key}`}
                 variant={adding?.key === type.key ? "primary" : "secondary"}
                 aria-current={adding?.key === type.key ? "true" : undefined}
               >
@@ -150,7 +164,7 @@ export default async function EditPage({
               <div className="mt-4 flex gap-2">
                 <Button type="submit">Add Block</Button>
                 <ButtonLink
-                  href={`/admin/pages/${page.id}`}
+                  href={siteHref(site.slug, "pages", page.id)}
                   variant="secondary"
                 >
                   Cancel
@@ -161,9 +175,9 @@ export default async function EditPage({
         </>
       )}
 
-      {page.status === "PUBLISHED" && (
+      {page.status === "PUBLISHED" && liveUrl && (
         <TextLink
-          href={`/${page.slug}`}
+          href={liveUrl}
           target="_blank"
           className="mt-6 inline-block text-sm"
         >

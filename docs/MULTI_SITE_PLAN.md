@@ -5,8 +5,48 @@ Goal: one CMS (`apps/cms`) holds the content of several frontend apps
 deployed on its own domain or subdomain. The admin edits one site at a
 time, and each frontend reads only its own content from the public API.
 
-**Status: phase 1 of 5 done. Phase 2 (admin under `/admin/sites/[site]`)
+**Status: phases 1 and 2 of 5 done. Phase 3 (site-scoped public API)
 not started.**
+
+Phase 2 (2026-12-06): the admin edits one site at a time. Pages moved to
+`src/app/admin/sites/[site]/pages/` and collections to
+`src/app/admin/sites/[site]/c/[collection]/`; `/admin/sites/[site]`
+redirects to its pages. `requireSite` and `requireSiteCollection`
+(`src/sites/admin.ts`) 404 an unknown site or a collection the site
+doesn't have, and the `[id]` pages look the record up within the URL's
+site, so another site's record is a 404 too. Create actions are bound
+to the URL's site; the other actions act on the record and use the site
+only for the paths they revalidate. `addBlock` also refuses a block the
+page's site doesn't allow (`siteBlocks`, `src/sites/registry.ts`), and
+the editor only offers those. Paths come from `siteHref` and the
+switcher's from `switchSiteHref` (`src/sites/nav.ts`: same section on
+the other site, else its pages). The sidebar's `SiteNav`
+(`src/app/admin/site-nav.tsx`, a client component reading the site from
+the URL) shows the switcher (`Dropdown`, which gained an `anchor`
+prop) and the current site's Pages, collections and Settings; outside a
+site (dashboard, media, roles, users) it lists the sites instead, and
+the dashboard has one card per site. Settings
+(`/admin/sites/[site]/settings`) sets the domain through
+`parseSiteDomain` (`src/sites/domain.ts`) and `setSiteDomain`, gated on
+the new `sites:manage` permission (migration
+`20261205185648_sites_manage_permission`, admin only, and in the seed);
+`ActionForm` gained `successMessage` for it. Deviation, agreed by the
+plan's "use my recommendation" instruction: "View live" is on pages
+only, since the CMS doesn't know each frontend's URL for a document; it
+links to `<domain>/<slug>` once the domain is set, else to the CMS's
+own render for the legacy site, else nowhere (phase 3 moves that
+render). `e2e-site` (`src/sites/e2e.site.ts`, posts only) is registered
+when the server runs with `CMS_E2E_SITE=1`, which `playwright.config.ts`
+sets. Tests written first and failing: `domain.test.ts` and
+`nav.test.ts` (missing modules), the `successMessage` case in
+`action-form.test.tsx`, and all five tests of the new
+`e2e/sites.spec.ts` against the phase 1 build (no such routes). Added
+while building: `siteBlocks` unit tests, and an e2e test that replays
+the settings action's real fields with an editor's session (500,
+domain unchanged; the admin's same request saves). Every e2e spec moved
+to the new URLs; the visual baselines for the admin change with the
+sidebar and come from CI. Results: unit 253, integration 76, e2e
+(chromium) 42 passed with 1 skipped (real Blob upload).
 
 Phase 1 (2026-12-06): the Site model and a scoped data layer, with no
 visible change. Sites are defined in `src/sites/` (`define.ts`,

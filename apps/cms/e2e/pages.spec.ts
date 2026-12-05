@@ -12,11 +12,13 @@ test.describe("pages", () => {
     await loginAndWait(page, "editor");
 
     // Create
-    await page.goto("/admin/pages/new");
+    await page.goto("/admin/sites/my-portfolio/pages/new");
     await page.getByLabel("Title").fill(title);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+    await expect(page).toHaveURL(
+      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+    );
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByText("DRAFT", { exact: true })).toBeVisible();
 
@@ -48,7 +50,7 @@ test.describe("pages", () => {
     expect(await live.text()).toContain(heading);
 
     // Listed in the admin index with its status
-    await page.goto("/admin/pages");
+    await page.goto("/admin/sites/my-portfolio/pages");
     const row = page.getByRole("row").filter({ hasText: `/${slug}` });
     await expect(row).toContainText("PUBLISHED");
 
@@ -67,11 +69,13 @@ test.describe("pages", () => {
     const slug = `e2e-invalid-block-${Date.now()}`;
 
     await loginAndWait(page, "editor");
-    await page.goto("/admin/pages/new");
+    await page.goto("/admin/sites/my-portfolio/pages/new");
     await page.getByLabel("Title").fill(`E2E ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+    await expect(page).toHaveURL(
+      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+    );
     const pageUrl = page.url();
 
     // A card needs a `title`, and `onClick` isn't one of its fields.
@@ -96,11 +100,13 @@ test.describe("pages", () => {
     const slug = `e2e-unsafe-link-${Date.now()}`;
 
     await loginAndWait(page, "editor");
-    await page.goto("/admin/pages/new");
+    await page.goto("/admin/sites/my-portfolio/pages/new");
     await page.getByLabel("Title").fill(`E2E ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+    await expect(page).toHaveURL(
+      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+    );
     const pageUrl = page.url();
 
     await page.getByRole("link", { name: "Add Hero" }).click();
@@ -127,19 +133,21 @@ test.describe("pages", () => {
 
     await loginAndWait(page, "editor");
     for (const attempt of [1, 2]) {
-      await page.goto("/admin/pages/new");
+      await page.goto("/admin/sites/my-portfolio/pages/new");
       await page.getByLabel("Title").fill(`E2E ${slug} ${attempt}`);
       await page.getByLabel("Slug").fill(slug);
       await page.getByRole("button", { name: "Create" }).click();
       if (attempt === 1) {
-        await expect(page).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+        await expect(page).toHaveURL(
+          /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+        );
       }
     }
 
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "That slug is already in use",
     );
-    await expect(page).toHaveURL(/\/admin\/pages\/new$/);
+    await expect(page).toHaveURL(/\/admin\/sites\/my-portfolio\/pages\/new$/);
     await expect(page.getByLabel("Title")).toHaveValue(`E2E ${slug} 2`);
   });
 
@@ -151,11 +159,13 @@ test.describe("pages", () => {
     const editor = await editorContext.newPage();
     await loginAndWait(editor, "editor");
     const slug = `e2e-viewer-${Date.now()}`;
-    await editor.goto("/admin/pages/new");
+    await editor.goto("/admin/sites/my-portfolio/pages/new");
     await editor.getByLabel("Title").fill(`E2E ${slug}`);
     await editor.getByLabel("Slug").fill(slug);
     await editor.getByRole("button", { name: "Create" }).click();
-    await expect(editor).toHaveURL(/\/admin\/pages\/(?!new$)[^/]+$/);
+    await expect(editor).toHaveURL(
+      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+    );
     const detailUrl = editor.url();
     await editorContext.close();
 

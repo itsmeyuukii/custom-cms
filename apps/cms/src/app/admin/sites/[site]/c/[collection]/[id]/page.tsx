@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { collectionRegistry } from "@/collections/registry";
+import { requireSiteCollection } from "@/sites/admin";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
 import { mediaOptions, relationshipOptions } from "@/collections/options";
@@ -26,15 +26,16 @@ const statusColors = {
 export default async function EditDocument({
   params,
 }: {
-  params: Promise<{ collection: string; id: string }>;
+  params: Promise<{ site: string; collection: string; id: string }>;
 }) {
-  const { collection: slug, id } = await params;
-
-  const config = collectionRegistry[slug];
-  if (!config) notFound();
+  const { site: siteSlug, collection: slug, id } = await params;
+  const { site, config } = requireSiteCollection(siteSlug, slug);
 
   const [document, session] = await Promise.all([
-    prisma.document.findFirst({ where: { id, collection: slug } }),
+    // A document opened under another site's URL isn't found here.
+    prisma.document.findFirst({
+      where: { id, collection: slug, site: { slug: site.slug } },
+    }),
     auth(),
   ]);
   if (!document) notFound();
@@ -49,8 +50,18 @@ export default async function EditDocument({
     relationshipOptions(config.fields, document.siteId, data),
     mediaOptions(config.fields, data),
   ]);
-  const updateThisDocument = updateDocumentAction.bind(null, slug, id);
-  const deleteThisDocument = deleteDocumentAction.bind(null, slug, id);
+  const updateThisDocument = updateDocumentAction.bind(
+    null,
+    site.slug,
+    slug,
+    id,
+  );
+  const deleteThisDocument = deleteDocumentAction.bind(
+    null,
+    site.slug,
+    slug,
+    id,
+  );
 
   return (
     <div className="max-w-2xl">
@@ -83,7 +94,13 @@ export default async function EditDocument({
           {(["DRAFT", "PUBLISHED", "ARCHIVED"] as const).map((status) => (
             <form
               key={status}
-              action={setDocumentStatusAction.bind(null, slug, id, status)}
+              action={setDocumentStatusAction.bind(
+                null,
+                site.slug,
+                slug,
+                id,
+                status,
+              )}
             >
               <Button
                 type="submit"

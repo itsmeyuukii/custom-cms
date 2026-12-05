@@ -5,6 +5,19 @@ import { Navbar } from "@/components/ui/navbar";
 import { Sidebar, SidebarItem, SidebarSection } from "@/components/ui/sidebar";
 import { SidebarLayout } from "@/components/ui/sidebar-layout";
 import { collectionRegistry } from "@/collections/registry";
+import { siteRegistry } from "@/sites/registry";
+import { SiteNav, type SiteNavSite } from "./site-nav";
+
+// Each site's name and collections, for the switcher (a client
+// component, so plain data only).
+const sites: SiteNavSite[] = Object.values(siteRegistry).map((site) => ({
+  slug: site.slug,
+  name: site.name,
+  collections: site.collections.map((slug) => {
+    const config = collectionRegistry[slug];
+    return { slug, label: config.labelPlural ?? `${config.label}s` };
+  }),
+}));
 
 export default async function AdminLayout({
   children,
@@ -12,13 +25,10 @@ export default async function AdminLayout({
   children: ReactNode;
 }) {
   const session = await auth();
-  const canManageRoles = await hasPermission(
-    session?.user?.roleSlugs,
-    "roles:manage",
-  );
-  const canManageUsers = await hasPermission(
-    session?.user?.roleSlugs,
-    "users:manage",
+  const [canManageRoles, canManageUsers, canManageSites] = await Promise.all(
+    (["roles:manage", "users:manage", "sites:manage"] as const).map((key) =>
+      hasPermission(session?.user?.roleSlugs, key),
+    ),
   );
 
   return (
@@ -29,13 +39,10 @@ export default async function AdminLayout({
           <div className="px-3 text-lg font-semibold text-zinc-900">Admin</div>
           <SidebarSection>
             <SidebarItem href="/admin">Dashboard</SidebarItem>
-            <SidebarItem href="/admin/pages">Pages</SidebarItem>
+          </SidebarSection>
+          <SiteNav sites={sites} canManageSites={canManageSites} />
+          <SidebarSection>
             <SidebarItem href="/admin/media">Media</SidebarItem>
-            {Object.values(collectionRegistry).map((config) => (
-              <SidebarItem key={config.slug} href={`/admin/${config.slug}`}>
-                {config.labelPlural ?? `${config.label}s`}
-              </SidebarItem>
-            ))}
             {canManageRoles && (
               <SidebarItem href="/admin/roles">Roles</SidebarItem>
             )}

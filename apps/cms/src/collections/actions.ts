@@ -2,7 +2,7 @@
 
 // Generic Document server actions (docs/COLLECTIONS_PLAN.md §4 phase 4).
 // One create/update/delete per collection instead of hand-writing them
-// per content type, the same way src/app/admin/pages/actions.ts writes
+// per content type, the same way src/app/admin/sites/[site]/pages/actions.ts writes
 // Page/Block directly — the collection's config is what makes this
 // generic (validation shape, slug field, access keys), not the Prisma
 // call underneath.
@@ -125,7 +125,7 @@ export async function updateDocument(id: string, input: unknown) {
 
 /**
  * Gated on access.update rather than a separate publish permission,
- * matching setPageStatus's precedent (src/app/admin/pages/actions.ts) —
+ * matching setPageStatus's precedent (src/app/admin/sites/[site]/pages/actions.ts) —
  * no collection has a real distinction between "edit" and "publish" yet.
  */
 export async function setDocumentStatus(id: string, status: ContentStatus) {

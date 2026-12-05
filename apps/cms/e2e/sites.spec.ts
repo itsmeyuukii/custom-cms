@@ -1,0 +1,160 @@
+import { expect, test, type Page } from "@playwright/test";
+import { loginAndWait } from "./fixtures";
+
+// docs/MULTI_SITE_PLAN.md §4: the admin edits one site at a time, under
+// /admin/sites/[site]. `e2e-site` is registered only when the server
+// runs with CMS_E2E_SITE=1 (playwright.config.ts); it has posts but no
+// categories.
+const PORTFOLIO = "/admin/sites/my-portfolio";
+const E2E = "/admin/sites/e2e-site";
+
+test.describe("sites in the admin", () => {
+  test("the same page slug on two sites, each listed on its own", async ({
+    page,
+  }) => {
+    test.slow(); // two creates and four lists under the full suite
+    const slug = `e2e-both-${Date.now()}`;
+    await loginAndWait(page, "editor");
+
+    const ids: string[] = [];
+    for (const [base, title] of [
+      [PORTFOLIO, `Portfolio ${slug}`],
+      [E2E, `E2E site ${slug}`],
+    ]) {
+      await page.goto(`${base}/pages/new`);
+      await page.getByLabel("Title").fill(title);
+      await page.getByLabel("Slug").fill(slug);
+      await page.getByRole("button", { name: "Create" }).click();
+      await expect(page).toHaveURL(new RegExp(`${base}/pages/(?!new$)[^/]+$`));
+      ids.push(page.url().split("/").pop()!);
+    }
+
+    await page.goto(`${PORTFOLIO}/pages`);
+    const rows = page.getByRole("row").filter({ hasText: `/${slug}` });
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(`Portfolio ${slug}`);
+
+    await page.goto(`${E2E}/pages`);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(`E2E site ${slug}`);
+
+    // A record opened under another site's URL doesn't exist there.
+    const crossed = await page.goto(`${E2E}/pages/${ids[0]}`);
+    expect(crossed?.status()).toBe(404);
+  });
+
+  test("an unknown site, or a collection the site lacks, is a 404", async ({
+    page,
+  }) => {
+    await loginAndWait(page, "editor");
+    expect((await page.goto("/admin/sites/nope/pages"))?.status()).toBe(404);
+    expect((await page.goto(`${E2E}/c/categories`))?.status()).toBe(404);
+    expect((await page.goto(`${E2E}/c/categories/new`))?.status()).toBe(404);
+    expect((await page.goto(`${E2E}/c/posts`))?.status()).toBe(200);
+  });
+
+  test("the switcher keeps the section, and the sidebar follows the site", async ({
+    page,
+  }) => {
+    await loginAndWait(page, "editor");
+    await page.goto(`${PORTFOLIO}/c/posts`);
+    const nav = page.getByRole("navigation");
+    await expect(nav.getByRole("link", { name: "Categories" })).toBeVisible();
+
+    await nav.getByRole("button", { name: /My Portfolio/ }).click();
+    await page.getByRole("menuitem", { name: "E2E Site" }).click();
+    await expect(page).toHaveURL(`${E2E}/c/posts`);
+    await expect(nav.getByRole("link", { name: "Posts" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Categories" })).toHaveCount(0);
+  });
+});
+
+// These write e2e-site's one domain, so they run one after the other.
+test.describe("site settings", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("an admin sets the site's domain, and pages link to it", async ({
+    page,
+  }) => {
+    await loginAndWait(page, "admin");
+    await page.goto(`${E2E}/settings`);
+    const domain = page.getByLabel("Domain");
+
+    await domain.fill("http://e2e.example.dev");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      "Domain must be an https:// address",
+    );
+
+    await domain.fill("https://e2e.example.dev/");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.reload();
+    await expect(domain).toHaveValue("https://e2e.example.dev");
+
+    const slug = `e2e-live-${Date.now()}`;
+    await page.goto(`${E2E}/pages/new`);
+    await page.getByLabel("Title").fill(`Live ${slug}`);
+    await page.getByLabel("Slug").fill(slug);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
+    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
+    await expect(page.getByRole("link", { name: /View live/ })).toHaveAttribute(
+      "href",
+      `https://e2e.example.dev/${slug}`,
+    );
+  });
+
+  test("an editor can't open the site settings", async ({ page }) => {
+    await loginAndWait(page, "editor");
+    await page.goto(`${E2E}/pages`);
+    await expect(
+      page.getByRole("navigation").getByRole("link", { name: "Settings" }),
+    ).toHaveCount(0);
+    await page.goto(`${E2E}/settings`);
+    await expect(page).toHaveURL(`${E2E}/pages`);
+  });
+
+  // The UI hiding the form isn't the protection: the action checks too.
+  test("the domain action refuses an editor even when called directly", async ({
+    browser,
+  }) => {
+    const post = (page: Page, fields: Record<string, string>, domain: string) =>
+      page.request.post(`${E2E}/settings`, {
+        multipart: { ...fields, domain },
+        maxRedirects: 0,
+      });
+    const domainShownTo = async (page: Page) => {
+      await page.goto(`${E2E}/settings`);
+      return page.getByLabel("Domain").inputValue();
+    };
+
+    const adminContext = await browser.newContext();
+    const admin = await adminContext.newPage();
+    await loginAndWait(admin, "admin");
+    await admin.goto(`${E2E}/settings`);
+    const fields = await admin
+      .locator('form:has(input[name="domain"]) input[type="hidden"]')
+      .evaluateAll((inputs) =>
+        Object.fromEntries(
+          (inputs as HTMLInputElement[]).map((i) => [i.name, i.value]),
+        ),
+      );
+    const stamp = Date.now();
+    expect(
+      (await post(admin, fields, `https://a${stamp}.example.dev`)).ok(),
+    ).toBe(true);
+    expect(await domainShownTo(admin)).toBe(`https://a${stamp}.example.dev`);
+
+    const editorContext = await browser.newContext();
+    const editor = await editorContext.newPage();
+    await loginAndWait(editor, "editor");
+    expect(
+      (await post(editor, fields, `https://e${stamp}.example.dev`)).status(),
+    ).toBe(500);
+    expect(await domainShownTo(admin)).toBe(`https://a${stamp}.example.dev`);
+
+    await adminContext.close();
+    await editorContext.close();
+  });
+});
