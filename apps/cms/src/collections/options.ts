@@ -18,13 +18,16 @@ type Row = {
 
 /**
  * Options for each top-level relationship field in `fields`, keyed by
- * field name. Relationships inside array or blocks fields are edited as
+ * field name, from the documents on `siteId` only (a target must be on
+ * the same site, docs/MULTI_SITE_PLAN.md §3; none while the site has
+ * no row). Relationships inside array or blocks fields are edited as
  * JSON and get none. Each target collection is queried once, up to
  * `limit` documents, plus whichever targets `data` already holds, so a
  * stored target past the limit still shows by name.
  */
 export async function relationshipOptions(
   fields: readonly Field[],
+  siteId: string | null,
   data: Record<string, unknown> = {},
   {
     collections = collectionRegistry,
@@ -52,15 +55,19 @@ export async function relationshipOptions(
       const config = collections[to];
       // Ordered by the name the picker shows: titleField, else slug, else id.
       const titleField = config?.titleField ?? null;
-      const rows = await prisma.$queryRaw<Row[]>(Prisma.sql`
+      // No Site row yet: nothing has been written to the site.
+      const rows =
+        siteId === null
+          ? []
+          : await prisma.$queryRaw<Row[]>(Prisma.sql`
         SELECT id, slug, status, data FROM (
           (SELECT id, slug, status, data FROM "Document"
-            WHERE collection = ${to}
+            WHERE "siteId" = ${siteId} AND collection = ${to}
             ORDER BY COALESCE(NULLIF(data->>${titleField}::text, ''), slug, id), id
             LIMIT ${limit})
           UNION
           SELECT id, slug, status, data FROM "Document"
-            WHERE collection = ${to} AND id = ANY(${[...ids]}::text[])
+            WHERE "siteId" = ${siteId} AND collection = ${to} AND id = ANY(${[...ids]}::text[])
         ) found
         ORDER BY COALESCE(NULLIF(data->>${titleField}::text, ''), slug, id), id
       `);

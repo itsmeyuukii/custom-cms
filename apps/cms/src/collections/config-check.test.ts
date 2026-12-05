@@ -76,6 +76,15 @@ describe("configProblems", () => {
     ]);
   });
 
+  // docs/MULTI_SITE_PLAN.md §1: the API's static `pages` and `sites`
+  // folders would shadow a collection of that name.
+  it.each(["pages", "sites"])("reports a collection slugged %s", (slug) => {
+    const config = defineCollection({ slug, label: "X", fields: [] });
+    expect(configProblems([config], [])).toEqual([
+      `Collection "${slug}": "${slug}" is reserved by the API's routes`,
+    ]);
+  });
+
   it("finds nothing wrong with the real collections and blocks", () => {
     expect(
       configProblems(

@@ -10,6 +10,8 @@ import { collectionRegistry } from "@/collections/registry";
 import { hasReadAccess } from "@/collections/access";
 import { listDocuments, populateDocuments } from "@/collections/find";
 import { parseListQuery } from "@/collections/query";
+import { getSiteConfig, LEGACY_API_SITE } from "@/sites/registry";
+import { findSiteId } from "@/sites/site";
 
 export async function GET(
   request: Request,
@@ -17,7 +19,11 @@ export async function GET(
 ) {
   const { collection: slug } = await params;
 
-  const config = collectionRegistry[slug];
+  // The unscoped API answers as one site (docs/MULTI_SITE_PLAN.md §5): a
+  // collection that isn't on it is unknown here.
+  const config = getSiteConfig(LEGACY_API_SITE)!.collections.includes(slug)
+    ? collectionRegistry[slug]
+    : undefined;
   if (!config) {
     return apiError(
       "COLLECTION_NOT_FOUND",
@@ -42,11 +48,11 @@ export async function GET(
   if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
   const { page, pageSize, where, populate } = parsed.query;
 
-  const { documents, total } = await listDocuments(config, {
-    page,
-    pageSize,
-    where,
-  });
+  // No Site row: nothing has been written to the site yet.
+  const siteId = await findSiteId(LEGACY_API_SITE);
+  const { documents, total } = siteId
+    ? await listDocuments(config, { siteId, page, pageSize, where })
+    : { documents: [], total: 0 };
 
   return apiSuccess(
     await populateDocuments(

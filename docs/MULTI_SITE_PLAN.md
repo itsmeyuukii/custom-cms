@@ -5,7 +5,47 @@ Goal: one CMS (`apps/cms`) holds the content of several frontend apps
 deployed on its own domain or subdomain. The admin edits one site at a
 time, and each frontend reads only its own content from the public API.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 of 5 done. Phase 2 (admin under `/admin/sites/[site]`)
+not started.**
+
+Phase 1 (2026-12-06): the Site model and a scoped data layer, with no
+visible change. Sites are defined in `src/sites/` (`define.ts`,
+`my-portfolio.site.ts`, `registry.ts` with `siteRegistry`,
+`getSiteConfig`, `siteCollection` and `LEGACY_API_SITE`), and
+`siteProblems` (`src/sites/check.ts`) checks them in a unit test over
+the real registry. `configProblems` now also refuses a collection
+slugged `pages` or `sites`. A `site.collections` entry is a plain
+string (`collectionRegistry` is typed `Record<string, ...>`, so its
+keys don't narrow); the unit check is what catches a typo there.
+Migration `20261205184251_multi_site` creates `Site`, inserts
+`my-portfolio`, backfills `siteId` on every `Page` and `Document`, makes
+it required, and moves the unique keys and the list index to
+`(siteId, ...)`; it was written by hand (`migrate diff` for the DDL)
+and run first on a copy of the dev database, where `check:content`
+passed. `ensureSite` (upsert, on writes) and `findSiteId` (read-only,
+`null` before the first write) are in `src/sites/site.ts`, and
+`findPublishedPage` / `listPublishedPages` in `src/sites/pages.ts`.
+`createPage` and `createDocumentAction` take the site slug bound by the
+admin page (`LEGACY_API_SITE` for now); `createDocument` refuses a
+collection the site doesn't have. `assertReferencesExist` takes the
+writer's `siteId` and reports a target on another site as
+`category: Category "<id>" is not on this site` (`missingReferences`
+now returns `{ reference, otherSite }`). `listDocuments`,
+`relationshipOptions` (`null` site: no options) and unique-field checks
+are scoped; `populateDocuments` drops a target on another site.
+`findReferrers` stays unscoped, as planned. The admin lists, the
+unscoped API and `/[slug]` all use `LEGACY_API_SITE`. Integration tests
+make their own sites (`src/test/site-fixtures.ts`). Tests written
+first and failing against the old code: the two reserved-slug cases in
+`config-check.test.ts`, "lists only the given site's documents" and
+"returns null for a target on another site" in `find.int.test.ts` (the
+two existing list tests failed too, seeing the other site's document),
+and "rejects a target on another site" in `references.int.test.ts`; the
+new `src/sites/` tests failed on their missing modules. Real check on a
+production build against the migrated dev copy, with a second site
+holding a published `home` page and a post with the same slug as one on
+`my-portfolio`: `/api/v1/pages/home`, `/api/v1/pages`, `/api/v1/posts`,
+`/api/v1/posts/<slug>` and `/home` all returned only `my-portfolio`'s.
 
 ## The problem
 

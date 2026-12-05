@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import { LEGACY_API_SITE } from "@/sites/registry";
 import { ButtonLink } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,12 @@ const statusColors = {
 
 export default async function AdminPagesList() {
   const [pages, session] = await Promise.all([
-    prisma.page.findMany({ orderBy: { updatedAt: "desc" } }),
+    // One site until the admin moves under /admin/sites/[site]
+    // (docs/MULTI_SITE_PLAN.md §4, phase 2).
+    prisma.page.findMany({
+      where: { site: { slug: LEGACY_API_SITE } },
+      orderBy: { updatedAt: "desc" },
+    }),
     auth(),
   ]);
   const canWrite = await hasPermission(

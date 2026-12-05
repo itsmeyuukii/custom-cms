@@ -1,6 +1,8 @@
-import { prisma } from "@/lib/prisma";
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { parsePagination } from "@/lib/pagination";
+import { listPublishedPages } from "@/sites/pages";
+import { LEGACY_API_SITE } from "@/sites/registry";
+import { findSiteId } from "@/sites/site";
 
 export async function GET(request: Request) {
   const pagination = parsePagination(new URL(request.url).searchParams);
@@ -9,16 +11,11 @@ export async function GET(request: Request) {
   }
   const { page, pageSize } = pagination;
 
-  const [pages, total] = await Promise.all([
-    prisma.page.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
-    prisma.page.count({
-      where: { status: "PUBLISHED" },
-    }),
-  ]);
+  // The unscoped API answers as one site until it's removed
+  // (docs/MULTI_SITE_PLAN.md §5). No Site row: nothing written yet.
+  const siteId = await findSiteId(LEGACY_API_SITE);
+  const { pages, total } = siteId
+    ? await listPublishedPages(siteId, { page, pageSize })
+    : { pages: [], total: 0 };
   return apiSuccess(pages, { page, pageSize, total });
 }

@@ -6,10 +6,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkStoredContent } from "./content-check";
+import { createSite, deleteSites } from "@/test/site-fixtures";
 import { prisma } from "./prisma";
 
 const tag = randomUUID();
 const ids = {
+  site: "",
   user: "",
   page: "",
   heroCreated: false,
@@ -29,8 +31,14 @@ beforeAll(async () => {
     data: { email: `content-check-${tag}@test.invalid` },
   });
   ids.user = user.id;
+  ids.site = (await createSite()).id;
   const page = await prisma.page.create({
-    data: { title: "Content check", slug: `test-${tag}`, authorId: user.id },
+    data: {
+      siteId: ids.site,
+      title: "Content check",
+      slug: `test-${tag}`,
+      authorId: user.id,
+    },
   });
   ids.page = page.id;
 
@@ -58,7 +66,12 @@ beforeAll(async () => {
 
   const doc = (collection: string, data: object) =>
     prisma.document.create({
-      data: { collection, slug: `test-${randomUUID()}`, data },
+      data: {
+        siteId: ids.site,
+        collection,
+        slug: `test-${randomUUID()}`,
+        data,
+      },
     });
   ids.validDoc = (
     await doc("posts", { title: "Hi", slug: "hi", body: "x" })
@@ -84,20 +97,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.page.deleteMany({ where: { id: ids.page } });
-  await prisma.document.deleteMany({
-    where: {
-      id: {
-        in: [
-          ids.validDoc,
-          ids.invalidDoc,
-          ids.unknownDoc,
-          ids.danglingDoc,
-          ids.danglingCover,
-        ],
-      },
-    },
-  });
+  await deleteSites([ids.site]);
   await prisma.user.deleteMany({ where: { id: ids.user } });
   const keys = [ids.unknownComponent, ...(ids.heroCreated ? ["hero"] : [])];
   await prisma.component.deleteMany({ where: { key: { in: keys } } });

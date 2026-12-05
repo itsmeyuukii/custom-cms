@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { createSite, deleteSites } from "@/test/site-fixtures";
 import { relationshipOptions } from "./options";
 import { defineCollection } from "./types";
 
@@ -21,30 +22,40 @@ const shelves = defineCollection({
 });
 const collections = { [shelves.slug]: shelves };
 
-const created: string[] = [];
+let site = "";
+let otherSite = "";
 const ids: Record<string, string> = {};
 
-async function shelf(key: string, name: string | null, status = "DRAFT") {
+async function shelf(
+  key: string,
+  name: string | null,
+  status = "DRAFT",
+  siteId = site,
+) {
   const document = await prisma.document.create({
     data: {
+      siteId,
       collection: shelves.slug,
       slug: `${key}-${tag}`,
       status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED",
       data: name === null ? {} : { name },
     },
   });
-  created.push(document.id);
   ids[key] = document.id;
 }
 
 beforeAll(async () => {
+  site = (await createSite()).id;
+  otherSite = (await createSite()).id;
   await shelf("c", "Cookery", "PUBLISHED");
   await shelf("a", "Art");
   await shelf("b", null, "ARCHIVED"); // no name: named by its slug
+  // docs/MULTI_SITE_PLAN.md §3: never offered on `site`.
+  await shelf("elsewhere", "Biology", "PUBLISHED", otherSite);
 });
 
 afterAll(async () => {
-  await prisma.document.deleteMany({ where: { id: { in: created } } });
+  await deleteSites([site, otherSite]);
 });
 
 describe("relationshipOptions", () => {
@@ -60,6 +71,7 @@ describe("relationshipOptions", () => {
           many: true,
         },
       ],
+      site,
       {},
       { collections },
     );
@@ -85,6 +97,7 @@ describe("relationshipOptions", () => {
           many: true,
         },
       ],
+      site,
       { shelf: ids.c, more: [ids.b, "gone"] },
       { collections, limit: 1 },
     );
@@ -97,6 +110,18 @@ describe("relationshipOptions", () => {
     expect(options.more.map((option) => option.title)).toEqual(titles);
   });
 
+  // docs/MULTI_SITE_PLAN.md §3: a site with no row has written nothing.
+  it("offers nothing on a site with no row yet", async () => {
+    const options = await relationshipOptions(
+      [{ name: "shelf", type: "relationship", to: shelves.slug }],
+      null,
+      {},
+      { collections },
+    );
+
+    expect(options).toEqual({ shelf: [] });
+  });
+
   it("skips relationships nested in array fields", async () => {
     const options = await relationshipOptions(
       [
@@ -106,6 +131,7 @@ describe("relationshipOptions", () => {
           fields: [{ name: "shelf", type: "relationship", to: shelves.slug }],
         },
       ],
+      site,
       {},
       { collections },
     );

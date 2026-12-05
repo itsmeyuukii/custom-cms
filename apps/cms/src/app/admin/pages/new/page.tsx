@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, Label } from "@/components/ui/fieldset";
+import { LEGACY_API_SITE } from "@/sites/registry";
 import { createPage } from "../actions";
 
 export default async function NewPage() {
@@ -15,7 +16,12 @@ export default async function NewPage() {
   return (
     <div className="max-w-md">
       <h1 className="text-2xl font-semibold text-zinc-900">New Page</h1>
-      <ActionForm action={createPage} className="mt-6">
+      {/* One site until the admin moves under /admin/sites/[site]
+          (docs/MULTI_SITE_PLAN.md §4, phase 2). */}
+      <ActionForm
+        action={createPage.bind(null, LEGACY_API_SITE)}
+        className="mt-6"
+      >
         <FieldGroup>
           <Field>
             <Label htmlFor="title">Title</Label>

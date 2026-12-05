@@ -11,6 +11,8 @@ import type { ContentStatus, Prisma } from "@prisma/client";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
 import { assertNotReferenced, assertReferencesExist } from "@/lib/references";
+import { siteCollection } from "@/sites/registry";
+import { ensureSite } from "@/sites/site";
 import { validateDocumentData } from "./validation";
 import { getCollectionConfig } from "./registry";
 import { requireCollectionAccess } from "./access";
@@ -35,9 +37,13 @@ function slugFromData(
   return typeof value === "string" ? value : null;
 }
 
-/** Rejects a write that would collide with an existing Document on a `unique` field. */
+/**
+ * Rejects a write that would collide with an existing Document on a
+ * `unique` field, within the site (docs/MULTI_SITE_PLAN.md §3).
+ */
 async function assertUniqueFields(
   config: CollectionConfig,
+  siteId: string,
   data: Prisma.InputJsonObject,
   excludeId?: string,
 ) {
@@ -48,6 +54,7 @@ async function assertUniqueFields(
 
     const existing = await prisma.document.findFirst({
       where: {
+        siteId,
         collection: config.slug,
         id: excludeId ? { not: excludeId } : undefined,
         data: { path: [field.name], equals: value },
@@ -63,19 +70,30 @@ async function assertUniqueFields(
   }
 }
 
-export async function createDocument(collectionSlug: string, input: unknown) {
+/**
+ * `siteSlug` is bound by the admin route, never read from the form
+ * (docs/MULTI_SITE_PLAN.md §3), and the collection must be on that site.
+ */
+export async function createDocument(
+  siteSlug: string,
+  collectionSlug: string,
+  input: unknown,
+) {
   const config = getCollectionConfig(collectionSlug);
   const session = await requireCollectionAccess(config, "create");
+  siteCollection(siteSlug, collectionSlug);
 
   const data = parseDocumentData(config, input);
-  await assertUniqueFields(config, data);
+  const site = await ensureSite(siteSlug);
+  await assertUniqueFields(config, site.id, data);
 
   // Targets checked and locked in the same transaction as the write
-  // (docs/RELATIONSHIPS_PLAN.md §2).
+  // (docs/RELATIONSHIPS_PLAN.md §2), and on the same site.
   return prisma.$transaction(async (tx) => {
-    await assertReferencesExist(tx, config.fields, data);
+    await assertReferencesExist(tx, config.fields, data, site.id);
     return tx.document.create({
       data: {
+        siteId: site.id,
         collection: config.slug,
         slug: slugFromData(config, data),
         data,
@@ -91,10 +109,10 @@ export async function updateDocument(id: string, input: unknown) {
   await requireCollectionAccess(config, "update");
 
   const data = parseDocumentData(config, input);
-  await assertUniqueFields(config, data, id);
+  await assertUniqueFields(config, existing.siteId, data, id);
 
   return prisma.$transaction(async (tx) => {
-    await assertReferencesExist(tx, config.fields, data);
+    await assertReferencesExist(tx, config.fields, data, existing.siteId);
     return tx.document.update({
       where: { id },
       data: {

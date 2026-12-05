@@ -54,7 +54,7 @@ export default async function EditPage({
     typeof add === "string" && isBlockKey(add) ? blockConfigs[add] : null;
   const [options, media] = adding
     ? await Promise.all([
-        relationshipOptions(adding.fields),
+        relationshipOptions(adding.fields, page.siteId),
         mediaOptions(adding.fields),
       ])
     : [{} as Record<string, RelationshipOption[]>, [] as MediaOption[]];
