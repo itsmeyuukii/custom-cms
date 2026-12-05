@@ -103,6 +103,18 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+// Sessions are JWTs (the Credentials provider can't use database
+// sessions), so signing out records the token's `sid` here and the jwt
+// callback refuses it: a session cookie that comes back after logout
+// doesn't log anyone in (src/lib/session-revocation.ts). Rows are only
+// needed until the token would have expired anyway.
+model RevokedSession {
+  sid       String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
 model VerificationToken {
   identifier String
   token      String   @unique

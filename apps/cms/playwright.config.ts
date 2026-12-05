@@ -11,6 +11,12 @@ export default defineConfig({
   // Baselines come from the CI e2e job's "visual-baselines" artifact (see
   // docs/E2E_TESTING_PLAN.md §4), never from a Windows machine.
   updateSnapshots: process.env.CI ? "none" : "missing",
+  // Every worker drives the one `next start` server at once. Measured
+  // 2026-12-05 on a 22-core machine (11 workers): a sign-in took 3-4.7s
+  // and a create-then-redirect 5-6s, against expect's 5s default, so
+  // waits after a form submission failed at random. The CI retry runs
+  // traced, which is slower still.
+  expect: { timeout: 10_000 },
   use: {
     baseURL: "http://localhost:4001",
     trace: "on-first-retry",
