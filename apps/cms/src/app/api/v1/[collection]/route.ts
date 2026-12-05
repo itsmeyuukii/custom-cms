@@ -4,12 +4,12 @@
 // is registered (see src/collections/registry.ts), since this route only
 // wins over one when no static folder of the same name exists.
 
-import { prisma } from "@/lib/prisma";
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasReadAccess } from "@/collections/access";
-import { documentToJson } from "@/collections/serialize";
+import { listDocuments, populateDocuments } from "@/collections/find";
+import { parseListQuery } from "@/collections/query";
 
 export async function GET(
   request: Request,
@@ -35,29 +35,25 @@ export async function GET(
     );
   }
 
-  const { searchParams } = new URL(request.url);
-  const page = Number(searchParams.get("page") ?? "1");
-  const pageSize = Number(searchParams.get("pageSize") ?? "10");
-  const cappedPageSize = Math.min(pageSize, 100); // Limit the maximum page size to 100
+  // docs/RELATIONSHIPS_PLAN.md §5: ?where[<field>]=<id> and
+  // ?populate=<field>, top-level relationship fields only.
+  const parsed = parseListQuery(config, new URL(request.url).searchParams);
+  if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
+  const { page, pageSize, where, populate } = parsed.query;
 
-  const where = { collection: slug, status: "PUBLISHED" as const };
-
-  const [documents, total] = await Promise.all([
-    prisma.document.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * cappedPageSize,
-      take: cappedPageSize,
-    }),
-    prisma.document.count({ where }),
-  ]);
+  const { documents, total } = await listDocuments(config, {
+    page,
+    pageSize,
+    where,
+  });
 
   return apiSuccess(
-    documents.map((document) => documentToJson(config, document)),
-    {
-      page,
-      pageSize: cappedPageSize,
-      total,
-    },
+    await populateDocuments(
+      session?.user?.roleSlugs,
+      config,
+      documents,
+      populate,
+    ),
+    { page, pageSize, total },
   );
 }

@@ -3,7 +3,8 @@ import { apiError, apiSuccess } from "@/lib/api-response";
 import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasReadAccess } from "@/collections/access";
-import { documentToJson } from "@/collections/serialize";
+import { populateDocuments } from "@/collections/find";
+import { parsePopulate } from "@/collections/query";
 
 export async function GET(
   request: Request,
@@ -29,6 +30,9 @@ export async function GET(
     );
   }
 
+  const parsed = parsePopulate(config, new URL(request.url).searchParams);
+  if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
+
   const document = await prisma.document.findFirst({
     where: { collection: collectionSlug, slug, status: "PUBLISHED" },
   });
@@ -37,5 +41,11 @@ export async function GET(
     return apiError("NOT_FOUND", `${config.label} not found`, 404);
   }
 
-  return apiSuccess(documentToJson(config, document));
+  const [json] = await populateDocuments(
+    session?.user?.roleSlugs,
+    config,
+    [document],
+    parsed.populate,
+  );
+  return apiSuccess(json);
 }

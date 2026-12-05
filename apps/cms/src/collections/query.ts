@@ -1,0 +1,121 @@
+// Query parameters of the public collection API
+// (docs/RELATIONSHIPS_PLAN.md §5): `where[<field>]=<id>` filters a list
+// and `populate=<field>[,<field>]` includes the related documents. Both
+// take only the collection's top-level relationship fields. Pure: the
+// database side is in ./find.ts.
+
+import type { RelationshipField } from "@/fields/types";
+import { parsePagination } from "@/lib/pagination";
+import type { CollectionConfig } from "./types";
+
+export type ListQuery = {
+  page: number;
+  pageSize: number;
+  /** Field name → the ids it must hold (one for a single field). */
+  where: Record<string, string[]>;
+  populate: string[];
+};
+
+export type QueryError = {
+  ok: false;
+  code: "INVALID_PAGINATION" | "INVALID_FILTER" | "INVALID_POPULATE";
+  message: string;
+};
+
+export function relationshipField(
+  config: CollectionConfig,
+  name: string,
+): RelationshipField | undefined {
+  const field = config.fields.find((field) => field.name === name);
+  return field?.type === "relationship" ? field : undefined;
+}
+
+function filterError(message: string): QueryError {
+  return { ok: false, code: "INVALID_FILTER", message };
+}
+
+export function parsePopulate(
+  config: CollectionConfig,
+  params: URLSearchParams,
+): { ok: true; populate: string[] } | QueryError {
+  const names = params
+    .getAll("populate")
+    .flatMap((value) => value.split(","))
+    .map((name) => name.trim())
+    .filter(Boolean);
+  for (const name of names) {
+    if (!relationshipField(config, name)) {
+      return {
+        ok: false,
+        code: "INVALID_POPULATE",
+        message: `Can't populate "${name}": not a relationship field`,
+      };
+    }
+  }
+  return { ok: true, populate: [...new Set(names)] };
+}
+
+export function parseListQuery(
+  config: CollectionConfig,
+  params: URLSearchParams,
+): { ok: true; query: ListQuery } | QueryError {
+  const pagination = parsePagination(params);
+  if (!pagination.ok) {
+    return {
+      ok: false,
+      code: "INVALID_PAGINATION",
+      message: pagination.message,
+    };
+  }
+
+  const where: Record<string, string[]> = {};
+  for (const key of new Set(params.keys())) {
+    if (key === "where") {
+      return filterError('"where" needs a field: where[<field>]=<id>');
+    }
+    const match = /^where\[(.*)\]$/.exec(key);
+    if (!match) continue;
+    const name = match[1];
+    const field = relationshipField(config, name);
+    if (!field) {
+      return filterError(`Can't filter by "${name}": not a relationship field`);
+    }
+    const values = params.getAll(key);
+    if (values.some((value) => value === "")) {
+      return filterError(`"${key}" needs an id`);
+    }
+    if (!field.many && values.length > 1) {
+      return filterError(`"${key}" takes one id`);
+    }
+    where[name] = values;
+  }
+
+  const populate = parsePopulate(config, params);
+  if (!populate.ok) return populate;
+
+  return {
+    ok: true,
+    query: {
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      where,
+      populate: populate.populate,
+    },
+  };
+}
+
+/**
+ * One JSONB containment pattern for every filter: `data @> pattern`
+ * holds exactly when each field holds its id (or, for a `many` field,
+ * all of its ids), so the filters AND together.
+ */
+export function wherePattern(
+  config: CollectionConfig,
+  where: Record<string, string[]>,
+): Record<string, string | string[]> {
+  const pattern: Record<string, string | string[]> = {};
+  for (const [name, ids] of Object.entries(where)) {
+    pattern[name] = relationshipField(config, name)?.many ? ids : ids[0];
+  }
+  return pattern;
+}

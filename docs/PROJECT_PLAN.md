@@ -211,7 +211,8 @@ default sequence, not a locked contract.
     configs (no generate step); blocks move to the Collections field
     config, defined only in code, and `Component.schema` is dropped
     over two deploys, with a stored-content check in the build.
-    . **Relationships** — design in [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md).
+14. ~~Relationships~~ — done, 2026-12-05 (#73-#78). Design in
+    [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md).
     Builds on item 13 (the shared field layer and the stored-content
     check). Adds a `categories` collection as the first real
     relationship (posts → category), checks targets exist on write,
@@ -494,6 +495,26 @@ of each one hand-rolling `NextResponse.json(...)`.
 Pagination: simple `?page=1&pageSize=20` query params (offset-based) to
 start — easy to reason about for a CMS-content use case, easy to `LIMIT`/
 `OFFSET` in the underlying Prisma call. Cap `pageSize` server-side (e.g. 100) so a client can't request an unbounded result set.
+Both are validated (`src/lib/pagination.ts`, since RELATIONSHIPS_PLAN
+phase 5): anything but a whole number of 1 or more is a
+`400 INVALID_PAGINATION`, and `pageSize` is capped at 100.
+
+### Relationship query parameters
+
+The collection endpoints take two more, for top-level `relationship`
+fields only ([RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) §5):
+
+- `GET /api/v1/<collection>?where[<field>]=<id>` lists the published
+  documents whose field holds that id. Several `where` params AND
+  together; a `many` field can be given several ids (it must hold all
+  of them), a single one takes one. Any other field is
+  `400 INVALID_FILTER`. Example: `/api/v1/posts?where[category]=<id>`.
+- `?populate=<field>[,<field>]` (list and `/<collection>/<slug>`)
+  replaces the ids with the related documents, one level deep. A
+  target that isn't published, doesn't exist, or is in a collection the
+  caller can't read is `null` (dropped from a `many` list), so
+  populate never shows what the target's own endpoint wouldn't. Any
+  other field is `400 INVALID_POPULATE`.
 
 ### Auth
 

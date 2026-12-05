@@ -6,8 +6,49 @@ can't be deleted out from under the documents that use it, and the
 public API can filter by a relationship and include the related
 document, without ever showing unpublished content.
 
-**Status: phases 1 to 4 of 5 done. Phase 5 (API filter and populate)
-not started.**
+**Status: done (2026-12-05). All 5 phases complete.**
+
+Phase 5 (2026-12-05): the public collection API filters by and
+populates relationships. `src/collections/query.ts` (pure) parses
+`?where[<field>]=<id>` and `?populate=<field>[,<field>]` against the
+collection's top-level relationship fields: any other field is
+`400 INVALID_FILTER` / `400 INVALID_POPULATE`, an empty id or a second
+id for a single field is `INVALID_FILTER`, and `wherePattern` merges
+every filter into one containment pattern (so they AND).
+`src/collections/find.ts` has `listDocuments` (the page's ids and the
+total by raw SQL, `data @> pattern::jsonb` only when there's a filter,
+then the rows by `findMany`) and `populateDocuments` (one query per
+target collection for the whole page, published targets only, and
+none at all when `hasReadAccess` refuses that collection; a single
+field becomes the target's JSON or `null`, a `many` field keeps its
+found targets in stored order). The list and `[slug]` routes use them;
+`where` is list-only, since a slug already names one document. The
+open question on pagination is closed too: `src/lib/pagination.ts`
+refuses anything but a whole number of 1 or more for `page` and
+`pageSize` (`400 INVALID_PAGINATION`) on the collection and pages
+lists, and still caps `pageSize` at 100. PROJECT_PLAN §6 documents the
+parameters.
+
+Tests written first: `src/lib/pagination.test.ts` and
+`src/collections/query.test.ts` (modules missing), and
+`src/collections/find.int.test.ts` (module missing: published-only
+list and total, a single and a `many` filter ANDed together, populate
+returning a published target and `null` for a draft, a missing id and
+a collection the caller can't read, a populated document keeping its
+own ids). Checked against real data: a production build on the test
+database, with a published and a draft category and three posts.
+`/api/v1/posts?where[category]=<published>` returned only the
+published post using it (total 1, not the draft post);
+`&populate=category` returned that category's document;
+`/api/v1/posts/<slug>?populate=category` on the post whose category is
+a draft returned `category: null`. `where[title]`, `populate=body`,
+`page=abc` and the pages list's `pageSize=-5` each returned 400 with
+their code, and `pageSize=500` came back as 100. `EXPLAIN` shows the
+filter as a plain `data @> '{"category": ...}'`; at the test
+database's size the planner prefers the existing `(collection,
+status)` index and filters on it, and with that index dropped (in a
+rolled-back transaction) it uses `Document_data_idx`. Full chromium
+suite: 33 passed, 1 skipped.
 
 Phase 4 (2026-12-05): relationship fields are picked from a select.
 `relationshipOptions(fields, data)` (`src/collections/options.ts`)
@@ -467,7 +508,5 @@ id is reported like any other problem (`category: no Category with id
   Add only if a client needs it.
 - **Ordering by a related field** (posts sorted by category name) isn't
   supported by containment lookups. Not planned.
-- **The list endpoints don't validate `page`/`pageSize`** (`?page=abc`
-  becomes `NaN`, a negative `pageSize` isn't rejected). Unrelated to
-  relationships, noticed while reading the routes; worth a small fix
-  alongside phase 5, since it touches the same handlers.
+- ~~**The list endpoints don't validate `page`/`pageSize`**~~: fixed in
+  phase 5 (`src/lib/pagination.ts`, `400 INVALID_PAGINATION`).
