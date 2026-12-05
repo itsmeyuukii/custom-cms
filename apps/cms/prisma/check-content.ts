@@ -24,7 +24,9 @@ async function main() {
     const where =
       problem.kind === "block"
         ? `Block ${problem.id} (page ${problem.pageId}, ${problem.component})`
-        : `Document ${problem.id} (${problem.collection})`;
+        : problem.kind === "site"
+          ? `Site ${problem.id} (${problem.slug})`
+          : `Document ${problem.id} (${problem.collection})`;
     console.error(`- ${where}: ${problem.message}`);
   }
   console.error(

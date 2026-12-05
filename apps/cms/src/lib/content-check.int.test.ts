@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkStoredContent } from "./content-check";
+import { defineSite } from "@/sites/define";
 import { createSite, deleteSites } from "@/test/site-fixtures";
 import { prisma } from "./prisma";
 
@@ -175,5 +176,73 @@ describe("checkStoredContent references", () => {
       collection: "posts",
       message: `cover: no Media with id "missing-media-${tag}"`,
     });
+  });
+});
+
+// docs/MULTI_SITE_PLAN.md §6: content left behind by a site removed from
+// code, and documents in a collection their site doesn't have.
+describe("checkStoredContent sites", () => {
+  const made = {
+    known: "",
+    knownSlug: "",
+    orphan: "",
+    orphanSlug: "",
+    doc: "",
+  };
+
+  beforeAll(async () => {
+    const known = await createSite();
+    const orphan = await createSite();
+    Object.assign(made, {
+      known: known.id,
+      knownSlug: known.slug,
+      orphan: orphan.id,
+      orphanSlug: orphan.slug,
+    });
+    made.doc = (
+      await prisma.document.create({
+        data: {
+          siteId: known.id,
+          collection: "categories",
+          slug: `test-${randomUUID()}`,
+          data: { name: "Misplaced", slug: "misplaced" },
+        },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await deleteSites([made.known, made.orphan]);
+  });
+
+  const check = () =>
+    checkStoredContent({
+      sites: {
+        [made.knownSlug]: defineSite({
+          slug: made.knownSlug,
+          name: "Known",
+          collections: ["posts"],
+        }),
+      },
+    });
+
+  it("reports a site that's no longer in code", async () => {
+    expect(await check()).toContainEqual({
+      kind: "site",
+      id: made.orphan,
+      slug: made.orphanSlug,
+      message: `Site "${made.orphanSlug}" is not in the site registry: its pages and documents are orphaned`,
+    });
+  });
+
+  it("reports a document in a collection its site doesn't have", async () => {
+    const problems = await check();
+    expect(problems).toContainEqual({
+      kind: "document",
+      id: made.doc,
+      collection: "categories",
+      message: `Collection "categories" is not on site "${made.knownSlug}"`,
+    });
+    expect(problems.map((p) => p.id)).not.toContain(made.known);
   });
 });
