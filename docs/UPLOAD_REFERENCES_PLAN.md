@@ -6,7 +6,46 @@ be deleted while a document uses it, and the public API can include the
 image's URL and alt text, using the machinery
 [RELATIONSHIPS_PLAN.md](RELATIONSHIPS_PLAN.md) built for documents.
 
-**Status: phase 1 of 4 done. Phase 2 (delete protection) not started.**
+**Status: phases 1 and 2 of 4 done. Phase 3 (picker) not started.**
+
+Phase 2 (2026-12-06): an image in use can't be deleted.
+`findReferrers` and `assertNotReferenced` (`src/lib/references.ts`)
+take a tagged `DeleteTarget` (`{ kind: "document"; id; collection }` or
+`{ kind: "media"; id }`); for Media they lock the `Media` row `FOR
+UPDATE` and search every collection's and block type's upload paths,
+at any depth. `deleteMediaRow(id)` (`src/lib/media.ts`) runs the check,
+then deletes the row and returns its URL, in one transaction, and an
+already-deleted image is a plain error (the error screen), not a form
+error. `deleteMedia` now deletes the row first and the file after the
+commit, logging (not showing) a failed file delete. The Media page's
+Delete is an `ActionForm` per image, so `Can't delete: used by Post
+"Hello". Remove those references first.` shows beside it.
+`deleteDocument` passes a document target.
+
+One addition to §3: the file is deleted only when its URL is on Vercel
+Blob (`isBlobUrl`, new in `src/lib/url-safety.ts`, with
+`isAllowedImageUrl` now built on it). The §6 test rows point at
+`/next.svg`, and locally `next start` loads `.env`'s real Blob token, so
+without the guard every e2e run sent a real delete request for
+`next.svg` to the store. Those requests could match nothing (uploads
+get a random suffix, and a missing path is ignored), but test rows must
+not reach the store at all. See PROJECT_PLAN §7.
+
+Tests written first: `src/lib/media.int.test.ts` (module missing:
+referrers at the top level, in an array item, in a collection's blocks
+and in a page block; the refusal naming the album; an unused image
+deleted with its URL returned; a missing image not a form error; and a
+concurrent write and delete in both orders, each shown to wait for the
+other's lock), `isBlobUrl` cases in `url-safety.test.ts` (function
+missing), and a Playwright test in `e2e/media.spec.ts` using the §6
+helper (`e2e/media-fixtures.ts`), run against a production build of
+the old code first: no refusal was shown. Checked against real data:
+with the new build, an admin gives a post a real image as its cover,
+the image's Delete shows the refusal naming the post and the image
+survives a reload, and once the post's cover is cleared the delete
+goes through; the server log shows the guard skipping the Blob call.
+The media spec passed 20 of 20 runs (`--repeat-each=5`), and the full
+chromium suite passed twice (35, 1 skipped).
 
 Phase 1 (2026-12-06): a reference's target is tagged
 (`ReferenceTarget = { kind: "document"; collection } | { kind:

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loginAndWait } from "./fixtures";
+import { cleanUp, createMediaRow } from "./media-fixtures";
 
 // 1x1 transparent PNG.
 const PNG = Buffer.from(
@@ -93,5 +94,60 @@ test.describe("media upload and delete", () => {
       .poll(async () => (await admin.request.get(url)).status())
       .toBe(404);
     await adminContext.close();
+  });
+});
+
+// docs/UPLOAD_REFERENCES_PLAN.md §3: an image in use can't be deleted.
+// The image is inserted directly (media-fixtures.ts), so CI runs this.
+test.describe("media in use", () => {
+  test("an image a post uses can't be deleted until the post lets go", async ({
+    page,
+  }) => {
+    test.slow(); // several submissions under the full parallel suite
+    const stamp = Date.now();
+    const filename = `e2e-cover-${stamp}.svg`;
+    const postTitle = `E2E Uses Image ${stamp}`;
+    const postSlug = `e2e-uses-image-${stamp}`;
+    const media = await createMediaRow(filename);
+
+    try {
+      await loginAndWait(page, "admin");
+      await page.goto("/admin/posts/new");
+      await page.getByLabel("Title").fill(postTitle);
+      await page.getByLabel("Slug").fill(postSlug);
+      await page.getByLabel("Body").fill("Has a cover.");
+      await page.getByLabel("Cover").fill(media.id);
+      await page.getByRole("button", { name: "Create" }).click();
+      await expect(page).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
+      const postUrl = page.url();
+
+      await page.goto("/admin/media");
+      const item = page.getByRole("listitem").filter({ hasText: filename });
+      await item.getByRole("button", { name: "Delete" }).click();
+      await expect(item.getByRole("alert")).toHaveText(
+        `Can't delete: used by Post "${postTitle}". Remove those references first.`,
+      );
+      await page.reload();
+      await expect(item).toBeVisible();
+
+      // Once the post no longer uses it, the delete goes through.
+      await page.goto(postUrl);
+      await page.getByLabel("Cover").fill("");
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().endsWith(new URL(postUrl).pathname),
+      );
+      await page.getByRole("button", { name: "Save" }).click();
+      expect((await saved).ok()).toBe(true);
+
+      await page.goto("/admin/media");
+      await item.getByRole("button", { name: "Delete" }).click();
+      await expect(item).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByText(filename)).toHaveCount(0);
+    } finally {
+      await cleanUp({ mediaIds: [media.id], documentSlugs: [postSlug] });
+    }
   });
 });

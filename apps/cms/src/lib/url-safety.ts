@@ -30,11 +30,9 @@ function parse(url: string): URL | null {
   }
 }
 
-/** A path on this site, or an https URL on Vercel Blob. */
-export function isAllowedImageUrl(url: string): boolean {
+/** An https URL on Vercel Blob: a file this app uploaded, or could have. */
+export function isBlobUrl(url: string): boolean {
   if (!hasNoTricks(url)) return false;
-  if (isSitePath(url)) return true;
-
   const parsed = parse(url);
   return (
     parsed !== null &&
@@ -43,6 +41,12 @@ export function isAllowedImageUrl(url: string): boolean {
     parsed.password === "" &&
     parsed.hostname.endsWith(BLOB_HOST_SUFFIX)
   );
+}
+
+/** A path on this site, or an https URL on Vercel Blob. */
+export function isAllowedImageUrl(url: string): boolean {
+  if (!hasNoTricks(url)) return false;
+  return isSitePath(url) || isBlobUrl(url);
 }
 
 /** A path on this site, a #anchor, or an http(s)/mailto URL. */

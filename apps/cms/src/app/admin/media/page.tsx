@@ -64,14 +64,19 @@ export default async function AdminMediaLibrary() {
             </div>
             <Input readOnly defaultValue={item.url} className="mt-1 text-xs" />
             {canDelete && (
-              <form action={deleteMedia.bind(null, item.id)} className="mt-1">
+              // An ActionForm, so "Can't delete: used by ..." shows here
+              // (docs/UPLOAD_REFERENCES_PLAN.md §3).
+              <ActionForm
+                action={deleteMedia.bind(null, item.id)}
+                className="mt-1 text-xs"
+              >
                 <button
                   type="submit"
                   className="text-xs text-red-600 hover:underline"
                 >
                   Delete
                 </button>
-              </form>
+              </ActionForm>
             )}
           </li>
         ))}

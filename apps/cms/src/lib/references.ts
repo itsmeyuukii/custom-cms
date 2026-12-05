@@ -100,13 +100,25 @@ export async function assertReferencesExist(
   }
 }
 
-// --- Delete protection (docs/RELATIONSHIPS_PLAN.md §3) ---
+// --- Delete protection (docs/RELATIONSHIPS_PLAN.md §3,
+// docs/UPLOAD_REFERENCES_PLAN.md §3) ---
+
+/** What is being deleted: a collection's document, or a Media row. */
+export type DeleteTarget =
+  | { kind: "document"; id: string; collection: string }
+  | { kind: "media"; id: string };
+
+function referenceTarget(target: DeleteTarget): ReferenceTarget {
+  return target.kind === "media"
+    ? { kind: "media" }
+    : { kind: "document", collection: target.collection };
+}
 
 export type Referrer =
   | { kind: "document"; id: string; collection: string; title: string }
   | { kind: "block"; id: string; pageId: string; pageTitle: string };
 
-type Configs = {
+export type Configs = {
   collections: readonly CollectionConfig[];
   blocks: Readonly<Record<string, BlockConfig>>;
 };
@@ -124,20 +136,19 @@ function containsAny(column: Prisma.Sql, patterns: unknown[]): Prisma.Sql {
   );
 }
 
-/** Documents and page blocks whose data references document `target`. */
+/** Documents and page blocks whose data references `target`. */
 export async function findReferrers(
   tx: Prisma.TransactionClient,
-  target: { id: string; collection: string },
+  target: DeleteTarget,
   { collections, blocks }: Configs = defaultConfigs(),
 ): Promise<Referrer[]> {
   const referrers: Referrer[] = [];
+  const to = referenceTarget(target);
 
   for (const config of collections) {
-    const patterns = referencePaths(
-      config.fields,
-      { kind: "document", collection: target.collection },
-      blocks,
-    ).map((path) => containmentPattern(path, target.id));
+    const patterns = referencePaths(config.fields, to, blocks).map((path) =>
+      containmentPattern(path, target.id),
+    );
     if (patterns.length === 0) continue;
     const rows = await tx.$queryRaw<
       { id: string; slug: string | null; data: unknown }[]
@@ -157,11 +168,9 @@ export async function findReferrers(
   }
 
   for (const [key, block] of Object.entries(blocks)) {
-    const patterns = referencePaths(
-      block.fields,
-      { kind: "document", collection: target.collection },
-      blocks,
-    ).map((path) => containmentPattern(path, target.id));
+    const patterns = referencePaths(block.fields, to, blocks).map((path) =>
+      containmentPattern(path, target.id),
+    );
     if (patterns.length === 0) continue;
     const rows = await tx.$queryRaw<
       { id: string; pageId: string; pageTitle: string }[]
@@ -197,11 +206,16 @@ function describeReferrer(referrer: Referrer, configs: Configs): string {
  */
 export async function assertNotReferenced(
   tx: Prisma.TransactionClient,
-  target: { id: string; collection: string },
+  target: DeleteTarget,
   configs: Configs = defaultConfigs(),
 ): Promise<void> {
-  await tx.$queryRaw`
-    SELECT "id" FROM "Document" WHERE "id" = ${target.id} FOR UPDATE`;
+  if (target.kind === "media") {
+    await tx.$queryRaw`
+      SELECT "id" FROM "Media" WHERE "id" = ${target.id} FOR UPDATE`;
+  } else {
+    await tx.$queryRaw`
+      SELECT "id" FROM "Document" WHERE "id" = ${target.id} FOR UPDATE`;
+  }
 
   const referrers = await findReferrers(tx, target, configs);
   if (referrers.length === 0) return;

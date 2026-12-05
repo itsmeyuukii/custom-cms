@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedImageUrl, isSafeLinkUrl } from "./url-safety";
+import { isAllowedImageUrl, isBlobUrl, isSafeLinkUrl } from "./url-safety";
 
 const BLOB = "https://abc123.public.blob.vercel-storage.com/photo.png";
 
@@ -62,5 +62,26 @@ describe("isSafeLinkUrl", () => {
     ["empty", ""],
   ])("rejects %s", (_name, url) => {
     expect(isSafeLinkUrl(url)).toBe(false);
+  });
+});
+
+// docs/UPLOAD_REFERENCES_PLAN.md §3: deleting media only asks Vercel Blob
+// to delete files that live there, never a path on this site.
+describe("isBlobUrl", () => {
+  it("accepts an https URL on Vercel Blob", () => {
+    expect(isBlobUrl(BLOB)).toBe(true);
+  });
+
+  it.each([
+    ["a path on this site", "/next.svg"],
+    ["another site", "https://example.com/photo.png"],
+    [
+      "a lookalike host",
+      "https://public.blob.vercel-storage.com.evil.example/x",
+    ],
+    ["http", "http://abc123.public.blob.vercel-storage.com/photo.png"],
+    ["not a URL", "photo.png"],
+  ])("rejects %s", (_name, url) => {
+    expect(isBlobUrl(url)).toBe(false);
   });
 });
