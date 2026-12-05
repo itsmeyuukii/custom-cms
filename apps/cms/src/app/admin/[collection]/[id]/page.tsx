@@ -49,7 +49,7 @@ export default async function EditDocument({
 
   return (
     <div className="max-w-2xl">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-zinc-900">
             {document.slug ?? document.id}
@@ -62,11 +62,14 @@ export default async function EditDocument({
           </Text>
         </div>
         {canDelete && (
-          <form action={deleteThisDocument}>
+          <ActionForm
+            action={deleteThisDocument}
+            className="max-w-xs text-right"
+          >
             <Button type="submit" variant="danger">
               Delete
             </Button>
-          </form>
+          </ActionForm>
         )}
       </div>
 
