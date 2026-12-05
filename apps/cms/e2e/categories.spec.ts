@@ -47,6 +47,9 @@ test.describe("categories (collection)", () => {
   test("a category a post uses can't be deleted until the post lets go", async ({
     page,
   }) => {
+    // Seven form submissions and navigations: under full parallel load
+    // (and on CI's traced retry) that can pass the 30s test budget.
+    test.slow();
     const stamp = Date.now();
     const name = `E2E Used ${stamp}`;
     const postTitle = `E2E Uses Category ${stamp}`;
