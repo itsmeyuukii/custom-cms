@@ -16,3 +16,11 @@ declare module "next-auth" {
     roleSlugs?: string[];
   }
 }
+
+declare module "@auth/core/jwt" {
+  interface JWT {
+    roleSlugs?: string[];
+    /** Revocable session id (src/lib/session-revocation.ts). */
+    sid?: string;
+  }
+}

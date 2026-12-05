@@ -4,6 +4,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { clientIp, consume, type RateLimitRule } from "@/lib/rate-limit";
+import { isSessionRevoked, revokeSession } from "@/lib/session-revocation";
 
 // Login limits (docs/RATE_LIMIT_PLAN.md §3). Per IP + email stops guessing
 // one account; per IP stops spraying many. No email-only limit: it would
@@ -72,11 +73,32 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
     }),
   ],
+  events: {
+    // Clearing the cookie isn't enough: a request in flight during
+    // sign-out can set it again (src/lib/session-revocation.ts).
+    signOut: async (message) => {
+      const token = "token" in message ? message.token : null;
+      if (typeof token?.sid !== "string") return;
+      const expiresAt =
+        typeof token.exp === "number"
+          ? new Date(token.exp * 1000)
+          : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      await revokeSession(token.sid, expiresAt);
+    },
+  },
   callbacks: {
     jwt: async ({ token, user }) => {
       if (user) {
         token.roleSlugs = (user as { roleSlugs?: string[] }).roleSlugs ?? [];
+        // Stable for the session's life (the token's own `jti` changes
+        // every time Auth.js re-signs it), so sign-out can revoke it.
+        token.sid = crypto.randomUUID();
+        return token;
       }
+      // null makes Auth.js clear the cookie. A token from before sids
+      // existed can't be revoked, so it signs in again instead.
+      if (typeof token.sid !== "string") return null;
+      if (await isSessionRevoked(token.sid)) return null;
       return token;
     },
     session: async ({ session, token }) => {

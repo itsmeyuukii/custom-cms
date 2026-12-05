@@ -34,4 +34,26 @@ test.describe("auth", () => {
     await page.goto("/admin/pages");
     await expect(page).toHaveURL(/\/login$/);
   });
+
+  // The cause of the old logout flake (PROJECT_PLAN §4): a request in
+  // flight during sign-out can set the session cookie again afterwards.
+  // Putting the pre-logout cookie back reproduces that every time; the
+  // session it carries must be dead on the server, not just in the
+  // browser.
+  test("a session cookie from before logout no longer works", async ({
+    page,
+    context,
+  }) => {
+    await loginAndWait(page, "editor");
+    const before = await context.cookies();
+    expect(before.some((cookie) => /session-token/.test(cookie.name))).toBe(
+      true,
+    );
+
+    await logout(page);
+    await context.addCookies(before);
+
+    await page.goto("/admin/pages");
+    await expect(page).toHaveURL(/\/login$/);
+  });
 });
