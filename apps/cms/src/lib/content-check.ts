@@ -111,13 +111,13 @@ export async function checkStoredContent(): Promise<ContentProblem[]> {
 
   // One message per row, listing each missing target.
   const missing = new Map<ProblemTarget, string[]>();
-  for (const reference of await missingReferences(prisma, [
+  for (const problem of await missingReferences(prisma, [
     ...references.keys(),
   ])) {
-    const target = references.get(reference)!;
+    const target = references.get(problem.reference)!;
     missing.set(target, [
       ...(missing.get(target) ?? []),
-      describeMissing(reference),
+      describeMissing(problem),
     ]);
   }
   for (const [target, messages] of missing) {

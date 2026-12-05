@@ -1,6 +1,7 @@
 // Reference targets must exist (docs/RELATIONSHIPS_PLAN.md §2,
 // docs/UPLOAD_REFERENCES_PLAN.md §1): a relationship's id has to be a
-// Document in the field's `to` collection, in any status, and an
+// Document in the field's `to` collection, in any status, on the
+// writer's site (docs/MULTI_SITE_PLAN.md §3), and an
 // upload's a Media row. Writes check inside their transaction and lock
 // the targets FOR SHARE, so a concurrent delete (FOR UPDATE) either waits
 // for this write to commit or has already removed the target, which this
@@ -29,15 +30,20 @@ function targetKey(target: ReferenceTarget): string {
   return target.kind === "media" ? "\u0000media" : target.collection;
 }
 
+/** A reference whose target can't be used: missing, or on another site. */
+export type MissingReference = { reference: Reference; otherSite: boolean };
+
 /**
  * The references whose target doesn't exist: one query per collection,
- * and one for Media (docs/UPLOAD_REFERENCES_PLAN.md §1).
+ * and one for Media (docs/UPLOAD_REFERENCES_PLAN.md §1). With `siteId`, a
+ * document on another site doesn't count either (docs/MULTI_SITE_PLAN.md
+ * §3); Media is shared, so an image needs no site check.
  */
 export async function missingReferences(
   client: Client,
   references: readonly Reference[],
-  { lock = false }: { lock?: boolean } = {},
-): Promise<Reference[]> {
+  { lock = false, siteId }: { lock?: boolean; siteId?: string } = {},
+): Promise<MissingReference[]> {
   const byTarget = new Map<
     string,
     { target: ReferenceTarget; ids: Set<string> }
@@ -49,52 +55,71 @@ export async function missingReferences(
   }
 
   const forShare = lock ? Prisma.sql`FOR SHARE` : Prisma.empty;
-  const found = new Set<string>();
+  // Target key + id → the target's site (null for Media).
+  const found = new Map<string, string | null>();
   for (const [key, { target, ids }] of byTarget) {
     const rows =
       target.kind === "media"
-        ? await client.$queryRaw<{ id: string }[]>`
-            SELECT "id" FROM "Media" WHERE "id" = ANY(${[...ids]})
+        ? await client.$queryRaw<{ id: string; siteId: null }[]>`
+            SELECT "id", NULL AS "siteId" FROM "Media"
+            WHERE "id" = ANY(${[...ids]})
             ${forShare}`
-        : await client.$queryRaw<{ id: string }[]>`
-            SELECT "id" FROM "Document"
+        : await client.$queryRaw<{ id: string; siteId: string }[]>`
+            SELECT "id", "siteId" FROM "Document"
             WHERE "collection" = ${target.collection} AND "id" = ANY(${[...ids]})
             ${forShare}`;
-    for (const row of rows) found.add(`${key}\u0000${row.id}`);
+    for (const row of rows) found.set(`${key}\u0000${row.id}`, row.siteId);
   }
 
-  return references.filter(
-    ({ target, id }) => !found.has(`${targetKey(target)}\u0000${id}`),
-  );
+  return references.flatMap((reference): MissingReference[] => {
+    const key = `${targetKey(reference.target)}\u0000${reference.id}`;
+    if (!found.has(key)) return [{ reference, otherSite: false }];
+    const targetSite = found.get(key);
+    return siteId !== undefined && targetSite !== null && targetSite !== siteId
+      ? [{ reference, otherSite: true }]
+      : [];
+  });
 }
 
 /**
  * `category: no Category with id "x"` (the target collection's label),
- * or `cover: no Media with id "x"`.
+ * `cover: no Media with id "x"`, or `category: Category "x" is not on
+ * this site`.
  */
-export function describeMissing({ target, id, path }: Reference): string {
+export function describeMissing({
+  reference: { target, id, path },
+  otherSite,
+}: MissingReference): string {
   const label =
     target.kind === "media"
       ? "Media"
       : Object.hasOwn(collectionRegistry, target.collection)
         ? collectionRegistry[target.collection].label
         : target.collection;
-  return `${path}: no ${label} with id "${id}"`;
+  return otherSite
+    ? `${path}: ${label} "${id}" is not on this site`
+    : `${path}: no ${label} with id "${id}"`;
 }
 
 /**
- * Throws a UserError naming every relationship in `data` whose target
- * doesn't exist. Call inside the write's transaction.
+ * Throws a UserError naming every reference in `data` whose target
+ * doesn't exist, or (for a relationship) is on a site other than
+ * `siteId`, the writing page's or document's. Call inside the write's
+ * transaction.
  */
 export async function assertReferencesExist(
   tx: Prisma.TransactionClient,
   fields: readonly Field[],
   data: unknown,
+  siteId: string,
 ): Promise<void> {
   const references = collectReferences(fields, data);
   if (references.length === 0) return;
 
-  const missing = await missingReferences(tx, references, { lock: true });
+  const missing = await missingReferences(tx, references, {
+    lock: true,
+    siteId,
+  });
   if (missing.length > 0) {
     throw new UserError(missing.map(describeMissing).join("; "));
   }

@@ -16,15 +16,20 @@ import { documentToJson } from "./serialize";
 import type { CollectionConfig } from "./types";
 
 /**
- * One page of a collection's published documents, newest first. A
- * `where` filter is a single `data @> pattern` (served by the
- * `Document_data_idx` GIN index), which Prisma's Json filters don't
- * generate, so the page's ids come from raw SQL and the rows from
- * `findMany`.
+ * One page of a site's published documents in a collection, newest
+ * first (docs/MULTI_SITE_PLAN.md §3). A `where` filter is a single
+ * `data @> pattern` (served by the `Document_data_idx` GIN index), which
+ * Prisma's Json filters don't generate, so the page's ids come from raw
+ * SQL and the rows from `findMany`.
  */
 export async function listDocuments(
   config: CollectionConfig,
-  { page, pageSize, where }: Pick<ListQuery, "page" | "pageSize" | "where">,
+  {
+    siteId,
+    page,
+    pageSize,
+    where,
+  }: { siteId: string } & Pick<ListQuery, "page" | "pageSize" | "where">,
 ): Promise<{ documents: Document[]; total: number }> {
   const filter =
     Object.keys(where).length === 0
@@ -32,7 +37,8 @@ export async function listDocuments(
       : Prisma.sql`AND data @> ${JSON.stringify(wherePattern(config, where))}::jsonb`;
   const matching = Prisma.sql`
     FROM "Document"
-    WHERE collection = ${config.slug} AND status = 'PUBLISHED' ${filter}`;
+    WHERE "siteId" = ${siteId} AND collection = ${config.slug}
+      AND status = 'PUBLISHED' ${filter}`;
 
   const [rows, [{ total }]] = await Promise.all([
     prisma.$queryRaw<{ id: string }[]>`
@@ -53,14 +59,15 @@ export async function listDocuments(
   };
 }
 
-type Json = ReturnType<typeof documentToJson>;
+type Target = { siteId: string; json: ReturnType<typeof documentToJson> };
 
 /**
  * `documents` as API JSON, with each `populate` field's ids replaced by
  * the related documents (one level deep: those keep their own ids). A
- * target that isn't published, doesn't exist, or sits in a collection
- * the caller can't read becomes `null`, or is dropped from a `many`
- * list. One query per target collection for the whole page.
+ * target that isn't published, doesn't exist, is on another site, or
+ * sits in a collection the caller can't read becomes `null`, or is
+ * dropped from a `many` list. One query per target collection for the
+ * whole page.
  */
 export async function populateDocuments(
   roleSlugs: string[] | undefined,
@@ -99,34 +106,42 @@ export async function populateDocuments(
     wanted.set(field.to, ids);
   }
 
-  const targets = new Map<string, Map<string, Json>>();
+  const targets = new Map<string, Map<string, Target>>();
   await Promise.all(
     [...wanted].map(async ([to, ids]) => {
       const target = collections[to];
-      const found = new Map<string, Json>();
+      const found = new Map<string, Target>();
       targets.set(to, found);
       if (!target || !(await hasReadAccess(roleSlugs, target))) return;
       const rows = await prisma.document.findMany({
         where: { collection: to, status: "PUBLISHED", id: { in: [...ids] } },
       });
-      for (const row of rows) found.set(row.id, documentToJson(target, row));
+      for (const row of rows) {
+        found.set(row.id, {
+          siteId: row.siteId,
+          json: documentToJson(target, row),
+        });
+      }
     }),
   );
 
   return documents.map((document) => {
     const json: Record<string, unknown> = documentToJson(config, document);
+    // Only targets on the document's own site (docs/MULTI_SITE_PLAN.md
+    // §3): writes already refuse others, this covers older data.
+    const lookup = (found: Map<string, Target>, id: unknown) => {
+      const target = typeof id === "string" ? found.get(id) : undefined;
+      return target?.siteId === document.siteId ? target.json : undefined;
+    };
     for (const field of fields) {
       const found = targets.get(field.to)!;
       const value = json[field.name];
       if (field.many) {
         if (Array.isArray(value)) {
-          json[field.name] = value.flatMap((id) =>
-            typeof id === "string" && found.has(id) ? [found.get(id)!] : [],
-          );
+          json[field.name] = value.flatMap((id) => lookup(found, id) ?? []);
         }
       } else if (value !== undefined) {
-        json[field.name] =
-          typeof value === "string" ? (found.get(value) ?? null) : null;
+        json[field.name] = lookup(found, value) ?? null;
       }
     }
     for (const field of uploads) {

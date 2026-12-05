@@ -1,32 +1,38 @@
 // docs/RELATIONSHIPS_PLAN.md §2: a write's relationship targets must
 // exist in their `to` collection (any status), checked against the real
-// database inside the write's transaction.
+// database inside the write's transaction. docs/MULTI_SITE_PLAN.md §3:
+// and on the writer's own site.
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Field } from "@/fields/types";
+import { createSite, deleteSites } from "@/test/site-fixtures";
 import { UserError } from "./form-errors";
 import { prisma } from "./prisma";
 import { assertReferencesExist } from "./references";
 
-const ids: string[] = [];
+let site = "";
+let otherSite = "";
 let draftCategory = "";
 let post = "";
+let otherSiteCategory = "";
 
 beforeAll(async () => {
-  const create = async (collection: string) => {
+  site = (await createSite()).id;
+  otherSite = (await createSite()).id;
+  const create = async (collection: string, siteId = site) => {
     const document = await prisma.document.create({
-      data: { collection, slug: `test-${randomUUID()}`, data: {} },
+      data: { siteId, collection, slug: `test-${randomUUID()}`, data: {} },
     });
-    ids.push(document.id);
     return document.id;
   };
   draftCategory = await create("categories"); // DRAFT by default
   post = await create("posts");
+  otherSiteCategory = await create("categories", otherSite);
 });
 
 afterAll(async () => {
-  await prisma.document.deleteMany({ where: { id: { in: ids } } });
+  await deleteSites([site, otherSite]);
 });
 
 const fields: Field[] = [
@@ -35,7 +41,9 @@ const fields: Field[] = [
 ];
 
 function check(data: unknown) {
-  return prisma.$transaction((tx) => assertReferencesExist(tx, fields, data));
+  return prisma.$transaction((tx) =>
+    assertReferencesExist(tx, fields, data, site),
+  );
 }
 
 describe("assertReferencesExist", () => {
@@ -69,6 +77,16 @@ describe("assertReferencesExist", () => {
       check({ more: [draftCategory, "gone-1", "gone-2"] }),
     ).rejects.toThrow(
       'more.1: no Category with id "gone-1"; more.2: no Category with id "gone-2"',
+    );
+  });
+
+  // docs/MULTI_SITE_PLAN.md §3: a target on another site is refused,
+  // and named as such rather than as missing.
+  it("rejects a target on another site", async () => {
+    await expect(
+      check({ category: otherSiteCategory, more: [draftCategory, "gone"] }),
+    ).rejects.toThrow(
+      `category: Category "${otherSiteCategory}" is not on this site; more.1: no Category with id "gone"`,
     );
   });
 });
@@ -106,7 +124,9 @@ describe("assertReferencesExist with uploads", () => {
   });
 
   const checkUploads = (data: unknown) =>
-    prisma.$transaction((tx) => assertReferencesExist(tx, uploadFields, data));
+    prisma.$transaction((tx) =>
+      assertReferencesExist(tx, uploadFields, data, site),
+    );
 
   it("accepts an image that exists", async () => {
     await expect(
@@ -135,7 +155,7 @@ describe("assertReferencesExist with uploads", () => {
     const locked = new Promise<void>((resolve) => (checked = resolve));
 
     const write = prisma.$transaction(async (tx) => {
-      await assertReferencesExist(tx, uploadFields, { cover: image });
+      await assertReferencesExist(tx, uploadFields, { cover: image }, site);
       checked();
       await held;
     });

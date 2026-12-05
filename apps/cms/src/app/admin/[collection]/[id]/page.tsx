@@ -46,7 +46,7 @@ export default async function EditDocument({
 
   const data: Record<string, unknown> = documentData(config, document);
   const [options, media] = await Promise.all([
-    relationshipOptions(config.fields, data),
+    relationshipOptions(config.fields, document.siteId, data),
     mediaOptions(config.fields, data),
   ]);
   const updateThisDocument = updateDocumentAction.bind(null, slug, id);

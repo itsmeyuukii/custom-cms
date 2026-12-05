@@ -10,6 +10,7 @@ import { UserError } from "./form-errors";
 import { deleteMediaRow } from "./media";
 import { prisma } from "./prisma";
 import { assertReferencesExist, findReferrers } from "./references";
+import { createSite, deleteSites } from "@/test/site-fixtures";
 
 const tag = randomUUID().slice(0, 8);
 
@@ -39,10 +40,10 @@ const configs = {
 };
 
 const created = {
+  site: "",
   user: "",
   page: "",
   component: "",
-  documents: [] as string[],
 };
 
 async function image() {
@@ -60,9 +61,12 @@ async function image() {
 
 async function album(name: string, data: object) {
   const document = await prisma.document.create({
-    data: { collection: albums.slug, data: { name, ...data } },
+    data: {
+      siteId: created.site,
+      collection: albums.slug,
+      data: { name, ...data },
+    },
   });
-  created.documents.push(document.id);
   return document.id;
 }
 
@@ -71,8 +75,14 @@ beforeAll(async () => {
     data: { email: `media-${tag}@test.invalid` },
   });
   created.user = user.id;
+  created.site = (await createSite()).id;
   const page = await prisma.page.create({
-    data: { title: `Page ${tag}`, slug: `test-${tag}`, authorId: user.id },
+    data: {
+      siteId: created.site,
+      title: `Page ${tag}`,
+      slug: `test-${tag}`,
+      authorId: user.id,
+    },
   });
   created.page = page.id;
   const component = await prisma.component.create({
@@ -82,11 +92,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.page.deleteMany({ where: { id: created.page } });
+  await deleteSites([created.site]);
   await prisma.component.deleteMany({ where: { id: created.component } });
-  await prisma.document.deleteMany({
-    where: { id: { in: created.documents } },
-  });
   await prisma.media.deleteMany({ where: { uploaderId: created.user } });
   await prisma.user.deleteMany({ where: { id: created.user } });
 });
@@ -165,13 +172,21 @@ describe("a write and a delete at the same time", () => {
 
     const write = prisma.$transaction(
       async (tx) => {
-        await assertReferencesExist(tx, albums.fields, { cover: id });
+        await assertReferencesExist(
+          tx,
+          albums.fields,
+          { cover: id },
+          created.site,
+        );
         locked();
         await held;
-        const document = await tx.document.create({
-          data: { collection: albums.slug, data: { name: "Racer", cover: id } },
+        await tx.document.create({
+          data: {
+            siteId: created.site,
+            collection: albums.slug,
+            data: { name: "Racer", cover: id },
+          },
         });
-        created.documents.push(document.id);
       },
       { timeout: 10_000 },
     );
@@ -216,7 +231,7 @@ describe("a write and a delete at the same time", () => {
     let writeSettled = false;
     const write = prisma
       .$transaction((tx) =>
-        assertReferencesExist(tx, albums.fields, { cover: id }),
+        assertReferencesExist(tx, albums.fields, { cover: id }, created.site),
       )
       .finally(() => (writeSettled = true));
 

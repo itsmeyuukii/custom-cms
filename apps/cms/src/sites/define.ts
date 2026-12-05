@@ -1,0 +1,20 @@
+// A site: one frontend's content (docs/MULTI_SITE_PLAN.md §1). Defined in
+// code like blocks and collections; the Site row only holds what differs
+// per environment.
+
+import type { BlockKey } from "@/components/blocks/configs";
+
+export type SiteConfig = {
+  /** URL and API segment: lowercase letters and digits, single hyphens. */
+  slug: string;
+  /** Shown in the admin's site switcher. */
+  name: string;
+  /** Slugs of the collections this site has (checked by ./check.ts). */
+  collections: readonly string[];
+  /** The blocks its pages can use. Default: all of them. */
+  blocks?: readonly BlockKey[];
+};
+
+export function defineSite<const C extends SiteConfig>(config: C): C {
+  return config;
+}

@@ -20,6 +20,7 @@ function requireConfig(collectionSlug: string) {
 }
 
 export async function createDocumentAction(
+  siteSlug: string,
   collectionSlug: string,
   _prevState: FormState,
   formData: FormData,
@@ -28,7 +29,7 @@ export async function createDocumentAction(
 
   return toFormState(async () => {
     const input = parseDocumentFormData(config, formData);
-    const document = await createDocument(collectionSlug, input);
+    const document = await createDocument(siteSlug, collectionSlug, input);
 
     revalidatePath(`/admin/${collectionSlug}`);
     redirect(`/admin/${collectionSlug}/${document.id}`);

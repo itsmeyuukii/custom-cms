@@ -129,23 +129,45 @@ enum ContentStatus {
   ARCHIVED
 }
 
+// One frontend's content (docs/MULTI_SITE_PLAN.md §2). Sites are defined
+// in code (src/sites/); this row exists for foreign keys and the
+// per-environment domain, and is created the first time something is
+// written to the site (ensureSite). No cascade to its content: removing
+// a site from code must not delete what was written for it.
+model Site {
+  id     String  @id @default(cuid())
+  slug   String  @unique // matches SiteConfig.slug
+  domain String? // e.g. "https://example.dev", set per environment
+
+  pages     Page[]
+  documents Document[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // A Page is composed of an ordered list of Blocks, each referencing a
 // reusable Component with a JSON payload of props/content for that instance.
 model Page {
   id       String        @id @default(cuid())
   title    String
-  slug     String        @unique
+  slug     String
   status   ContentStatus @default(DRAFT)
   seoTitle String?
   seoDesc  String?
 
   blocks Block[]
 
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id])
+
   authorId String
   author   User   @relation(fields: [authorId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([siteId, slug])
 }
 
 // A reusable component definition (e.g. "Hero", "CardGrid", "Testimonial").
@@ -213,14 +235,17 @@ model Document {
   status     ContentStatus @default(DRAFT)
   data       Json
 
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id])
+
   authorId String?
   author   User?   @relation(fields: [authorId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([collection, slug])
-  @@index([collection, status])
+  @@unique([siteId, collection, slug])
+  @@index([siteId, collection, status])
   // `data @> ...` lookups: who references a document, and API filters
   // (docs/RELATIONSHIPS_PLAN.md §3, §5).
   @@index([data(ops: JsonbPathOps)], type: Gin)

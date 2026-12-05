@@ -7,6 +7,7 @@ import type { CollectionData } from "./types";
 function makeDocument(data: Prisma.JsonObject): Document {
   return {
     id: "doc_1",
+    siteId: "site_1",
     collection: "posts",
     slug: "hello",
     status: "PUBLISHED",

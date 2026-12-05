@@ -1,20 +1,16 @@
-import { prisma } from "@/lib/prisma";
 import { apiError, apiSuccess } from "@/lib/api-response";
+import { findPublishedPage } from "@/sites/pages";
+import { LEGACY_API_SITE } from "@/sites/registry";
+import { findSiteId } from "@/sites/site";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
-  const page = await prisma.page.findUnique({
-    where: { slug, status: "PUBLISHED" },
-    include: {
-      blocks: {
-        orderBy: { order: "asc" },
-        include: { component: true },
-      },
-    },
-  });
+  // The unscoped API answers as one site (docs/MULTI_SITE_PLAN.md §5).
+  const siteId = await findSiteId(LEGACY_API_SITE);
+  const page = siteId ? await findPublishedPage(siteId, slug) : null;
 
   if (!page) {
     return apiError("PAGE_NOT_FOUND", "Page not found", 404);

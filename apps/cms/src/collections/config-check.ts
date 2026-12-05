@@ -24,6 +24,12 @@ function relationshipProblems(
   });
 }
 
+/**
+ * Static folders beside `api/v1/[collection]` (docs/MULTI_SITE_PLAN.md
+ * §1): a collection with one of these slugs would never be answered.
+ */
+const RESERVED_SLUGS = ["pages", "sites"];
+
 export function configProblems(
   collections: readonly CollectionConfig[],
   blocks: readonly BlockConfig[],
@@ -33,6 +39,11 @@ export function configProblems(
 
   for (const config of collections) {
     const owner = `Collection "${config.slug}"`;
+    if (RESERVED_SLUGS.includes(config.slug)) {
+      problems.push(
+        `${owner}: "${config.slug}" is reserved by the API's routes`,
+      );
+    }
     problems.push(...relationshipProblems(owner, config.fields, slugs));
     if (config.titleField !== undefined) {
       const field = config.fields.find((f) => f.name === config.titleField);

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { Document, Prisma } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { createSite, deleteSites } from "@/test/site-fixtures";
 import { listDocuments, populateDocuments } from "./find";
 import { documentToJson } from "./serialize";
 import { defineCollection } from "./types";
@@ -49,7 +50,8 @@ const collections = {
   [books.slug]: books,
 };
 
-const created: string[] = [];
+let site = "";
+let otherSite = "";
 let clock = Date.UTC(2020, 0, 1);
 const doc: Record<string, Document> = {};
 
@@ -58,9 +60,11 @@ async function create(
   collection: string,
   status: "DRAFT" | "PUBLISHED",
   data: object,
+  siteId = site,
 ) {
   const document = await prisma.document.create({
     data: {
+      siteId,
       collection,
       slug: `${key}-${tag}`,
       status,
@@ -69,13 +73,14 @@ async function create(
       updatedAt: new Date((clock += 1000)),
     },
   });
-  created.push(document.id);
   doc[key] = document;
 }
 
 const ids = (documents: Document[]) => documents.map((d) => d.id).sort();
 
 beforeAll(async () => {
+  site = (await createSite()).id;
+  otherSite = (await createSite()).id;
   await create("draftShelf", shelves.slug, "DRAFT", { name: "Draft" });
   await create("shelf", shelves.slug, "PUBLISHED", {
     name: "Shelf",
@@ -100,15 +105,25 @@ beforeAll(async () => {
     secret: doc.secret.id,
     shelf: "gone",
   });
+  // On another site, pointing at this site's published shelf (writes
+  // refuse that, so it stands for data that predates the rule).
+  await create(
+    "foreign",
+    books.slug,
+    "PUBLISHED",
+    { title: "Elsewhere", shelf: doc.shelf.id },
+    otherSite,
+  );
 });
 
 afterAll(async () => {
-  await prisma.document.deleteMany({ where: { id: { in: created } } });
+  await deleteSites([site, otherSite]);
 });
 
 describe("listDocuments", () => {
   it("lists published documents, newest first, with the total", async () => {
     const all = await listDocuments(books, {
+      siteId: site,
       page: 1,
       pageSize: 10,
       where: {},
@@ -121,6 +136,7 @@ describe("listDocuments", () => {
     ]);
 
     const second = await listDocuments(books, {
+      siteId: site,
       page: 2,
       pageSize: 2,
       where: {},
@@ -130,6 +146,7 @@ describe("listDocuments", () => {
 
   it("filters by a relationship, published only", async () => {
     const result = await listDocuments(books, {
+      siteId: site,
       page: 1,
       pageSize: 10,
       where: { shelf: [doc.shelf.id] },
@@ -140,8 +157,8 @@ describe("listDocuments", () => {
 
   it("matches a many field holding every given id, ANDed with others", async () => {
     const tags = (where: Record<string, string[]>) =>
-      listDocuments(books, { page: 1, pageSize: 10, where }).then((r) =>
-        ids(r.documents),
+      listDocuments(books, { siteId: site, page: 1, pageSize: 10, where }).then(
+        (r) => ids(r.documents),
       );
 
     expect(await tags({ tags: [doc.draftShelf.id] })).toEqual([doc.b1.id]);
@@ -154,6 +171,21 @@ describe("listDocuments", () => {
     expect(
       await tags({ tags: [doc.shelf.id], shelf: [doc.draftShelf.id] }),
     ).toEqual([]);
+  });
+
+  // docs/MULTI_SITE_PLAN.md §3: never another site's documents.
+  it("lists only the given site's documents", async () => {
+    const page = { page: 1, pageSize: 10 };
+    expect(
+      await listDocuments(books, { siteId: otherSite, ...page, where: {} }),
+    ).toEqual({ documents: [doc.foreign], total: 1 });
+    expect(
+      await listDocuments(books, {
+        siteId: site,
+        ...page,
+        where: { shelf: [doc.shelf.id] },
+      }),
+    ).toEqual({ documents: [doc.b1], total: 1 });
   });
 });
 
@@ -187,6 +219,14 @@ describe("populateDocuments", () => {
     const [b4] = await populate([doc.b4], ["secret"]);
 
     expect(b4.secret).toBeNull();
+  });
+
+  // docs/MULTI_SITE_PLAN.md §3: a backstop for data written before the
+  // same-site rule.
+  it("returns null for a target on another site", async () => {
+    const [foreign] = await populate([doc.foreign], ["shelf"]);
+
+    expect(foreign.shelf).toBeNull();
   });
 
   it("leaves fields it wasn't asked to populate as ids", async () => {

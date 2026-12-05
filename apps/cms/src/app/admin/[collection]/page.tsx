@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { collectionRegistry } from "@/collections/registry";
 import { hasCollectionAccess } from "@/collections/access";
+import { LEGACY_API_SITE } from "@/sites/registry";
 import { ButtonLink } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +35,10 @@ export default async function CollectionList({
   const labelPlural = config.labelPlural ?? `${config.label}s`;
 
   const [documents, session] = await Promise.all([
+    // One site until the admin moves under /admin/sites/[site]
+    // (docs/MULTI_SITE_PLAN.md §4, phase 2).
     prisma.document.findMany({
-      where: { collection: slug },
+      where: { collection: slug, site: { slug: LEGACY_API_SITE } },
       orderBy: { updatedAt: "desc" },
     }),
     auth(),

@@ -9,12 +9,20 @@ import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { assertReferencesExist } from "@/lib/references";
+import { getSiteConfig } from "@/sites/registry";
+import { ensureSite } from "@/sites/site";
 
+/**
+ * `siteSlug` is bound by the admin route, never read from the form
+ * (docs/MULTI_SITE_PLAN.md §3).
+ */
 export async function createPage(
+  siteSlug: string,
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const session = await requirePermission("pages:create");
+  if (!getSiteConfig(siteSlug)) throw new Error(`Unknown site: "${siteSlug}"`);
 
   return toFormState(async () => {
     const title = String(formData.get("title") ?? "").trim();
@@ -22,8 +30,10 @@ export async function createPage(
 
     if (!title || !slug) throw new UserError("Title and slug are required");
 
+    const site = await ensureSite(siteSlug);
     const page = await prisma.page.create({
       data: {
+        siteId: site.id,
         title,
         slug,
         authorId: session.user.id,
@@ -65,9 +75,13 @@ export async function addBlock(
     });
 
     // Relationship targets checked and locked with the write
-    // (docs/RELATIONSHIPS_PLAN.md §2).
+    // (docs/RELATIONSHIPS_PLAN.md §2), on the page's own site.
     await prisma.$transaction(async (tx) => {
-      await assertReferencesExist(tx, blockConfigs[key].fields, data);
+      const { siteId } = await tx.page.findUniqueOrThrow({
+        where: { id: pageId },
+        select: { siteId: true },
+      });
+      await assertReferencesExist(tx, blockConfigs[key].fields, data, siteId);
 
       const lastBlock = await tx.block.findFirst({
         where: { pageId },

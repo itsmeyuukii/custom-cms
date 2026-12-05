@@ -5,6 +5,7 @@ import { collectionRegistry } from "@/collections/registry";
 import { hasReadAccess } from "@/collections/access";
 import { populateDocuments } from "@/collections/find";
 import { parsePopulate } from "@/collections/query";
+import { getSiteConfig, LEGACY_API_SITE } from "@/sites/registry";
 
 export async function GET(
   request: Request,
@@ -12,7 +13,12 @@ export async function GET(
 ) {
   const { collection: collectionSlug, slug } = await params;
 
-  const config = collectionRegistry[collectionSlug];
+  // The unscoped API answers as one site (docs/MULTI_SITE_PLAN.md §5).
+  const config = getSiteConfig(LEGACY_API_SITE)!.collections.includes(
+    collectionSlug,
+  )
+    ? collectionRegistry[collectionSlug]
+    : undefined;
   if (!config) {
     return apiError(
       "COLLECTION_NOT_FOUND",
@@ -34,7 +40,12 @@ export async function GET(
   if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
 
   const document = await prisma.document.findFirst({
-    where: { collection: collectionSlug, slug, status: "PUBLISHED" },
+    where: {
+      site: { slug: LEGACY_API_SITE },
+      collection: collectionSlug,
+      slug,
+      status: "PUBLISHED",
+    },
   });
 
   if (!document) {
