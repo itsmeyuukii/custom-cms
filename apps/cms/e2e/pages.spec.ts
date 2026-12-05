@@ -23,7 +23,9 @@ test.describe("pages", () => {
     await expect(page.getByText("DRAFT", { exact: true })).toBeVisible();
 
     // A draft is never served publicly.
-    expect((await page.request.get(`/${slug}`)).status()).toBe(404);
+    expect(
+      (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
+    ).toBe(404);
 
     // Add a Hero through the form generated from its fields
     await page.getByRole("link", { name: "Add Hero" }).click();
@@ -45,7 +47,7 @@ test.describe("pages", () => {
     ).toBeDisabled();
     await expect(page.getByRole("link", { name: /View live/ })).toBeVisible();
 
-    const live = await page.request.get(`/${slug}`);
+    const live = await page.request.get(`/sites/my-portfolio/${slug}`);
     expect(live.status()).toBe(200);
     expect(await live.text()).toContain(heading);
 
@@ -60,7 +62,9 @@ test.describe("pages", () => {
     await expect(
       page.getByRole("button", { name: "Set ARCHIVED" }),
     ).toBeDisabled();
-    expect((await page.request.get(`/${slug}`)).status()).toBe(404);
+    expect(
+      (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
+    ).toBe(404);
   });
 
   test("a Card Grid whose cards don't match its fields is not added", async ({

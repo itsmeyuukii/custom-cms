@@ -24,13 +24,24 @@ export type CmsPage = {
 type ApiEnvelope<T> =
   { data: T } | { error: { code: string; message: string } };
 
-export async function getPage(slug: string): Promise<CmsPage | null> {
+/**
+ * The CMS holds several sites' content; this app reads only its own,
+ * under /api/v1/sites/<CMS_SITE>/ (docs/MULTI_SITE_PLAN.md §5).
+ */
+function siteApiUrl(path: string): string {
   const baseUrl = process.env.CMS_API_URL;
   if (!baseUrl) {
     throw new Error("CMS_API_URL is not set");
   }
+  const site = process.env.CMS_SITE;
+  if (!site) {
+    throw new Error("CMS_SITE is not set");
+  }
+  return `${baseUrl}/api/v1/sites/${encodeURIComponent(site)}/${path}`;
+}
 
-  const res = await fetch(`${baseUrl}/api/v1/pages/${slug}`, {
+export async function getPage(slug: string): Promise<CmsPage | null> {
+  const res = await fetch(siteApiUrl(`pages/${encodeURIComponent(slug)}`), {
     next: { revalidate: 60 },
   });
 
