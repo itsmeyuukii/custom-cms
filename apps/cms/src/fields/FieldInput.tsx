@@ -6,13 +6,19 @@
 // Relationships are selects of the target documents, whose options the
 // page loads (src/collections/options.ts, docs/RELATIONSHIPS_PLAN.md §4).
 
-import type { Field, RelationshipOption } from "./types";
+import type {
+  Field,
+  MediaOption,
+  RelationshipOption,
+  UploadField,
+} from "./types";
 import { fieldLabel } from "./label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Field as FormField, Label } from "@/components/ui/fieldset";
+import { TextLink } from "@/components/ui/text";
 
 function toDateInputValue(value: unknown): string {
   return typeof value === "string" ? value.slice(0, 10) : "";
@@ -35,14 +41,29 @@ export function FieldInput({
   defaultValue,
   disabled = false,
   options = [],
+  media = [],
 }: {
   field: Field;
   defaultValue?: unknown;
   disabled?: boolean;
   /** A relationship field's choices (src/collections/options.ts). */
   options?: readonly RelationshipOption[];
+  /** The images an upload field offers (src/collections/options.ts). */
+  media?: readonly MediaOption[];
 }) {
   const label = fieldLabel(field);
+
+  if (field.type === "upload") {
+    return (
+      <MediaPicker
+        field={field}
+        label={label}
+        defaultValue={defaultValue}
+        disabled={disabled}
+        media={media}
+      />
+    );
+  }
 
   if (field.type === "boolean") {
     return (
@@ -85,7 +106,7 @@ function FieldControl({
   disabled,
   options,
 }: {
-  field: Exclude<Field, { type: "boolean" }>;
+  field: Exclude<Field, { type: "boolean" | "upload" }>;
   defaultValue: unknown;
   disabled: boolean;
   options: readonly RelationshipOption[];
@@ -230,19 +251,6 @@ function FieldControl({
         </Select>
       );
     }
-    case "upload":
-      return (
-        <Input
-          id={field.name}
-          type="text"
-          name={field.name}
-          defaultValue={typeof defaultValue === "string" ? defaultValue : ""}
-          placeholder="A Media id"
-          required={field.required}
-          disabled={disabled}
-          className={monoClass}
-        />
-      );
     case "array":
     case "blocks":
       return (
@@ -269,4 +277,93 @@ function FieldControl({
       throw new Error(`Unhandled field type: ${(_exhaustive as Field).type}`);
     }
   }
+}
+
+/**
+ * An upload field as a grid of thumbnails (docs/UPLOAD_REFERENCES_PLAN.md
+ * §4): one radio per image, named by its filename (the thumbnail is
+ * decoration), "None" first unless the field is required. A stored id
+ * with no image stays as a checked "Missing" choice, so saving the form
+ * unchanged reports it instead of quietly dropping it. Plain radios, so
+ * it needs no client JavaScript and submits one value, like a text box.
+ */
+function MediaPicker({
+  field,
+  label,
+  defaultValue,
+  disabled,
+  media,
+}: {
+  field: UploadField;
+  label: string;
+  defaultValue: unknown;
+  disabled: boolean;
+  media: readonly MediaOption[];
+}) {
+  const stored = typeof defaultValue === "string" ? defaultValue : "";
+  const missing =
+    stored !== "" && !media.some((image) => image.id === stored)
+      ? stored
+      : null;
+  const choiceClass =
+    "relative flex cursor-pointer flex-col gap-1 rounded-lg p-2 text-xs text-zinc-700 ring-1 ring-zinc-200 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo-500 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60";
+  const radio = (value: string) => ({
+    type: "radio" as const,
+    name: field.name,
+    value,
+    defaultChecked: stored === value,
+    required: field.required,
+    disabled,
+    // Transparent over the whole tile: clicking anywhere picks it.
+    className:
+      "absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed",
+  });
+
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium text-zinc-900">
+        {label}
+        {field.required && (
+          <span aria-hidden="true" className="text-red-500">
+            {" "}
+            *
+          </span>
+        )}
+      </legend>
+      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {!field.required && (
+          <label className={choiceClass}>
+            <input {...radio("")} />
+            <span className="flex h-16 items-center justify-center rounded-md bg-zinc-100 text-zinc-500">
+              None
+            </span>
+          </label>
+        )}
+        {media.map((image) => (
+          <label key={image.id} className={choiceClass}>
+            <input {...radio(image.id)} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={image.url}
+              alt=""
+              className="h-16 w-full rounded-md object-cover"
+            />
+            <span className="truncate">{image.filename}</span>
+          </label>
+        ))}
+        {missing !== null && (
+          <label className={choiceClass}>
+            <input {...radio(missing)} />
+            <span className="flex h-16 items-center justify-center rounded-md bg-red-50 text-red-700">
+              Missing (&quot;{missing}&quot;)
+            </span>
+          </label>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-zinc-500">
+        Upload images on the <TextLink href="/admin/media">Media page</TextLink>{" "}
+        (unsaved changes here are lost).
+      </p>
+    </fieldset>
+  );
 }

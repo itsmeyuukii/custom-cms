@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loginAndWait } from "./fixtures";
-import { cleanUp, createMediaRow } from "./media-fixtures";
+import { createMediaRow, trackCleanUp } from "./media-fixtures";
 
 // 1x1 transparent PNG.
 const PNG = Buffer.from(
@@ -100,6 +100,8 @@ test.describe("media upload and delete", () => {
 // docs/UPLOAD_REFERENCES_PLAN.md §3: an image in use can't be deleted.
 // The image is inserted directly (media-fixtures.ts), so CI runs this.
 test.describe("media in use", () => {
+  const made = trackCleanUp();
+
   test("an image a post uses can't be deleted until the post lets go", async ({
     page,
   }) => {
@@ -109,14 +111,16 @@ test.describe("media in use", () => {
     const postTitle = `E2E Uses Image ${stamp}`;
     const postSlug = `e2e-uses-image-${stamp}`;
     const media = await createMediaRow(filename);
+    made.mediaIds.push(media.id);
+    made.documentSlugs.push(postSlug);
 
-    try {
+    {
       await loginAndWait(page, "admin");
       await page.goto("/admin/posts/new");
       await page.getByLabel("Title").fill(postTitle);
       await page.getByLabel("Slug").fill(postSlug);
       await page.getByLabel("Body").fill("Has a cover.");
-      await page.getByLabel("Cover").fill(media.id);
+      await page.getByRole("radio", { name: filename }).check();
       await page.getByRole("button", { name: "Create" }).click();
       await expect(page).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
       const postUrl = page.url();
@@ -132,7 +136,10 @@ test.describe("media in use", () => {
 
       // Once the post no longer uses it, the delete goes through.
       await page.goto(postUrl);
-      await page.getByLabel("Cover").fill("");
+      await page
+        .getByRole("group", { name: "Cover" })
+        .getByRole("radio", { name: "None" })
+        .check();
       const saved = page.waitForResponse(
         (response) =>
           response.request().method() === "POST" &&
@@ -146,8 +153,39 @@ test.describe("media in use", () => {
       await expect(item).toHaveCount(0);
       await page.reload();
       await expect(page.getByText(filename)).toHaveCount(0);
-    } finally {
-      await cleanUp({ mediaIds: [media.id], documentSlugs: [postSlug] });
+    }
+  });
+});
+
+// docs/UPLOAD_REFERENCES_PLAN.md §4: the cover is picked from thumbnails.
+test.describe("media picker", () => {
+  const made = trackCleanUp();
+
+  test("editor picks a post's cover from the library", async ({ page }) => {
+    const stamp = Date.now();
+    const filename = `e2e-pick-${stamp}.svg`;
+    const postSlug = `e2e-picked-cover-${stamp}`;
+    const media = await createMediaRow(filename);
+    made.mediaIds.push(media.id);
+    made.documentSlugs.push(postSlug);
+
+    {
+      await loginAndWait(page, "editor");
+      await page.goto("/admin/posts/new");
+      await page.getByLabel("Title").fill(`E2E Picked Cover ${stamp}`);
+      await page.getByLabel("Slug").fill(postSlug);
+      await page.getByLabel("Body").fill("Has a picked cover.");
+      const cover = page.getByRole("group", { name: "Cover" });
+      await expect(cover.getByRole("radio", { name: "None" })).toBeChecked();
+      await expect(
+        cover.locator(`img[src="${media.url}"]`).first(),
+      ).toBeVisible();
+      await cover.getByRole("radio", { name: filename }).check();
+      await page.getByRole("button", { name: "Create" }).click();
+      await expect(page).toHaveURL(/\/admin\/posts\/(?!new$)[^/]+$/);
+
+      await page.reload();
+      await expect(cover.getByRole("radio", { name: filename })).toBeChecked();
     }
   });
 });

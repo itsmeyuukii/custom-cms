@@ -4,7 +4,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FieldInput } from "./FieldInput";
-import type { RelationshipOption } from "./types";
+import type { MediaOption, RelationshipOption } from "./types";
 
 const options: RelationshipOption[] = [
   { id: "c1", title: "News", status: "PUBLISHED" },
@@ -112,5 +112,93 @@ describe("FieldInput relationship", () => {
       .filter((option) => (option as HTMLOptionElement).selected)
       .map((option) => (option as HTMLOptionElement).value);
     expect(selected).toEqual(["c1", "c3", "gone"]);
+  });
+});
+
+// docs/UPLOAD_REFERENCES_PLAN.md §4: an upload is picked from a grid of
+// thumbnails, each a radio named by its filename.
+describe("FieldInput upload", () => {
+  const media: MediaOption[] = [
+    { id: "m1", url: "/one.png", filename: "one.png", alt: "One" },
+    { id: "m2", url: "/two.png", filename: "two.png", alt: null },
+  ];
+
+  it("offers None and each image as radios in a labelled group", () => {
+    render(
+      <FieldInput field={{ name: "cover", type: "upload" }} media={media} />,
+    );
+
+    const group = screen.getByRole("group", { name: "Cover" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.getAttribute("value"))).toEqual([
+      "",
+      "m1",
+      "m2",
+    ]);
+    expect(within(group).getByRole("radio", { name: "None" })).toBeChecked();
+    expect(
+      within(group).getByRole("radio", { name: "one.png" }),
+    ).toHaveAttribute("name", "cover");
+    // Thumbnails are decoration: the filename names the choice.
+    expect(group.querySelector('img[src="/one.png"]')).toHaveAttribute(
+      "alt",
+      "",
+    );
+    expect(
+      within(group).getByRole("link", { name: /Media page/ }),
+    ).toHaveAttribute("href", "/admin/media");
+  });
+
+  it("checks the stored image", () => {
+    render(
+      <FieldInput
+        field={{ name: "cover", type: "upload" }}
+        defaultValue="m2"
+        media={media}
+      />,
+    );
+
+    expect(screen.getByRole("radio", { name: "two.png" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "None" })).not.toBeChecked();
+  });
+
+  it("has no None when required, and asks for a choice", () => {
+    render(
+      <FieldInput
+        field={{ name: "cover", type: "upload", required: true }}
+        media={media}
+      />,
+    );
+
+    expect(screen.queryByRole("radio", { name: "None" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "one.png" })).toBeRequired();
+  });
+
+  it("keeps a stored id with no image, so saving reports it", () => {
+    render(
+      <FieldInput
+        field={{ name: "cover", type: "upload" }}
+        defaultValue="gone"
+        media={media}
+      />,
+    );
+
+    const missing = screen.getByRole("radio", { name: 'Missing ("gone")' });
+    expect(missing).toBeChecked();
+    expect(missing).toHaveAttribute("value", "gone");
+  });
+
+  it("disables every choice when the form is read-only", () => {
+    render(
+      <FieldInput
+        field={{ name: "cover", type: "upload" }}
+        media={media}
+        disabled
+      />,
+    );
+
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).toBeDisabled();
+    }
   });
 });

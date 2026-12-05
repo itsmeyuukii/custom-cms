@@ -1,6 +1,7 @@
 import { blockConfigs, isBlockKey } from "@/components/blocks/configs";
 import { FieldInput } from "@/fields/FieldInput";
-import { relationshipOptions } from "@/collections/options";
+import { mediaOptions, relationshipOptions } from "@/collections/options";
+import type { MediaOption, RelationshipOption } from "@/fields/types";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -51,7 +52,12 @@ export default async function EditPage({
   const addBlockToPage = addBlock.bind(null, page.id);
   const adding =
     typeof add === "string" && isBlockKey(add) ? blockConfigs[add] : null;
-  const options = adding ? await relationshipOptions(adding.fields) : {};
+  const [options, media] = adding
+    ? await Promise.all([
+        relationshipOptions(adding.fields),
+        mediaOptions(adding.fields),
+      ])
+    : [{} as Record<string, RelationshipOption[]>, [] as MediaOption[]];
 
   return (
     <div className="max-w-2xl">
@@ -137,6 +143,7 @@ export default async function EditPage({
                     key={field.name}
                     field={field}
                     options={options[field.name]}
+                    media={media}
                   />
                 ))}
               </FieldGroup>

@@ -3,7 +3,7 @@
 // picked), named by documentTitle and ordered by that name.
 
 import { Prisma } from "@prisma/client";
-import type { Field, RelationshipOption } from "@/fields/types";
+import type { Field, MediaOption, RelationshipOption } from "@/fields/types";
 import { prisma } from "@/lib/prisma";
 import { collectionRegistry } from "./registry";
 import { documentTitle } from "./title";
@@ -78,4 +78,38 @@ export async function relationshipOptions(
   return Object.fromEntries(
     relationships.map((field) => [field.name, byCollection.get(field.to)!]),
   );
+}
+
+/**
+ * The images an upload picker offers (docs/UPLOAD_REFERENCES_PLAN.md
+ * §4): the newest `limit`, plus any image a top-level upload field in
+ * `data` already holds, so it still shows past the limit. One query for
+ * the whole form; none when it has no top-level upload field. Upload
+ * fields inside array or blocks fields are edited as JSON.
+ */
+export async function mediaOptions(
+  fields: readonly Field[],
+  data: Record<string, unknown> = {},
+  { limit = 48 }: { limit?: number } = {},
+): Promise<MediaOption[]> {
+  const uploads = fields.filter((field) => field.type === "upload");
+  if (uploads.length === 0) return [];
+
+  const stored = uploads
+    .map((field) => data[field.name])
+    .filter((id): id is string => typeof id === "string");
+  const select = { id: true, url: true, filename: true, alt: true } as const;
+
+  const [newest, extra] = await Promise.all([
+    prisma.media.findMany({
+      select,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit,
+    }),
+    stored.length === 0
+      ? Promise.resolve([])
+      : prisma.media.findMany({ select, where: { id: { in: stored } } }),
+  ]);
+  const shown = new Set(newest.map((media) => media.id));
+  return [...newest, ...extra.filter((media) => !shown.has(media.id))];
 }
