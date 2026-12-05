@@ -1,22 +1,24 @@
 import { prisma } from "@/lib/prisma";
-import { apiSuccess } from "@/lib/api-response";
+import { apiError, apiSuccess } from "@/lib/api-response";
+import { parsePagination } from "@/lib/pagination";
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const page = Number(searchParams.get("page") ?? "1");
-  const pageSize = Number(searchParams.get("pageSize") ?? "10");
-  const cappedPageSize = Math.min(pageSize, 100); // Limit the maximum page size to 100
+  const pagination = parsePagination(new URL(request.url).searchParams);
+  if (!pagination.ok) {
+    return apiError("INVALID_PAGINATION", pagination.message, 400);
+  }
+  const { page, pageSize } = pagination;
 
   const [pages, total] = await Promise.all([
     prisma.page.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * cappedPageSize,
-      take: cappedPageSize,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     }),
     prisma.page.count({
       where: { status: "PUBLISHED" },
     }),
   ]);
-  return apiSuccess(pages, { page, pageSize: cappedPageSize, total });
+  return apiSuccess(pages, { page, pageSize, total });
 }
