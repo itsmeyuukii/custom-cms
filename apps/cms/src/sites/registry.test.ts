@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { defineCollection } from "@/collections/types";
+import { blockConfigs } from "@/components/blocks/configs";
 import { defineSite } from "./define";
 import { getSiteConfig, siteBlocks, siteCollection } from "./registry";
 
@@ -60,7 +61,7 @@ describe("siteBlocks", () => {
     const keys = (site: Parameters<typeof siteBlocks>[0]) =>
       siteBlocks(site).map((block) => block.key);
 
-    expect(keys(blog).sort()).toEqual(["card-grid", "hero"]);
+    expect(keys(blog).sort()).toEqual(Object.keys(blockConfigs).sort());
     expect(
       keys(defineSite({ ...blog, slug: "landing", blocks: ["hero"] })),
     ).toEqual(["hero"]);

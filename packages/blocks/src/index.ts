@@ -5,4 +5,5 @@
 export * from "./define";
 export * from "./fields";
 export type { BlockRegistry, DataOf } from "./infer";
+export type * from "./resolved";
 export * from "./url-safety";
