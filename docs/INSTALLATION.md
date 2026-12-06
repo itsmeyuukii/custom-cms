@@ -184,10 +184,10 @@ Each site is a `*.site.ts` in `apps/cms/src/sites/` (registered in
 `registry.ts`) and, usually, its own frontend app under `apps/`,
 deployed as its own Vercel project:
 
-| App                 | Local   | Vercel project                    | Domain now → later                             |
-| ------------------- | ------- | --------------------------------- | ---------------------------------------------- |
-| `apps/cms`          | `:4001` | existing                          | `custom-cms-lyart.vercel.app` → `cms.<domain>` |
-| `apps/my-portfolio` | `:4002` | new, root dir `apps/my-portfolio` | `<name>.vercel.app` → `<domain>`               |
+| App                | Local   | Vercel project                   | Domain now → later                             |
+| ------------------ | ------- | -------------------------------- | ---------------------------------------------- |
+| `apps/cms`         | `:4001` | existing                         | `custom-cms-lyart.vercel.app` → `cms.<domain>` |
+| `apps/gerardyabut` | `:4002` | new, root dir `apps/gerardyabut` | `<name>.vercel.app` → `<domain>`               |
 
 For each frontend project:
 
@@ -197,7 +197,7 @@ For each frontend project:
 - **Environment variables:** `CMS_API_URL`, the CMS's canonical domain
   (copy it from the CMS deployment's Domains section, never guess a
   `vercel.app` name, see PROJECT_PLAN.md §7), and `CMS_SITE`, the
-  site's slug (e.g. `gerardyabut` for `apps/my-portfolio`). The app reads only
+  site's slug (e.g. `gerardyabut`). The app reads only
   `${CMS_API_URL}/api/v1/sites/${CMS_SITE}/...` and throws if either is
   missing. Locally, copy `.env.example` to `.env.local`.
 - **Deployment Protection:** off for Production, or every visitor gets

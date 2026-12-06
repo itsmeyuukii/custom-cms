@@ -1,16 +1,16 @@
 # Multi-Site — Design Plan
 
 Goal: one CMS (`apps/cms`) holds the content of several frontend apps
-(`apps/my-portfolio` first, later `apps/my-website`, ...), each
+(`apps/gerardyabut` first, later `apps/my-website`, ...), each
 deployed on its own domain or subdomain. The admin edits one site at a
 time, and each frontend reads only its own content from the public API.
 
 **Status: done (2026-12-06). All 5 phases complete.**
 
 **Renamed (2026-12-06):** the `my-portfolio` site is now `gerardyabut`
-(`src/sites/gerardyabut.site.ts`, shown as "Gerard Yabut"); its app
-folder is still `apps/my-portfolio`. Mentions of `my-portfolio` as a
-site below are history. A rename is a code change plus a migration in
+(`src/sites/gerardyabut.site.ts`, shown as "Gerard Yabut"); so is its app
+folder (`apps/my-portfolio` → `apps/gerardyabut`, the same day). Mentions
+of `my-portfolio` as a site below are history. A rename is a code change plus a migration in
 the same PR (`UPDATE "Site" SET "slug" = <new> WHERE "slug" = <old>`):
 pages and documents point at the site by id, so they follow the row,
 and without the migration `check:content` fails the build on the old
@@ -27,7 +27,7 @@ the routes are gone, and `/api/v1/sites/my-portfolio/posts` still
 answers. §7's deployment setup went into `INSTALLATION.md` §11, and
 MONOREPO_PLAN.md §4's "Adding a new site" now starts with a
 `*.site.ts`. **Deviation, agreed:** creating and configuring the
-`apps/my-portfolio` Vercel project (env vars, Ignored Build Step,
+`apps/gerardyabut` Vercel project (env vars, Ignored Build Step,
 Deployment Protection) is left to the user, since it changes an
 outward-facing account. Dropping the aliases before that is safe because the
 portfolio app doesn't call the CMS yet (it still renders
@@ -61,7 +61,7 @@ COLLECTION_NOT_FOUND`, the same body as an unknown one. A registered
 site with no row answers empty lists and 404s without creating one. The
 CMS's own render moved from `/[slug]` to `/sites/[site]/[slug]` (any
 registered site), and a page's "View live" falls back to it when the
-site has no domain. `apps/my-portfolio`'s `getPage` builds
+site has no domain. `apps/gerardyabut`'s `getPage` builds
 `/api/v1/sites/<CMS_SITE>/pages/<slug>` and throws if `CMS_SITE` or
 `CMS_API_URL` is missing (`.env.example` has both). Nothing calls
 `getPage` yet (the portfolio still renders `portfolio-data.ts`), so the
@@ -311,7 +311,7 @@ model Document {
 `migrate dev` can't infer it):
 
 1. Create `Site` and insert `my-portfolio`. All existing content was
-   made for the one frontend that reads it, `apps/my-portfolio`
+   made for the one frontend that reads it, `apps/gerardyabut`
    (`getPage("home")`).
 2. Add `siteId` to `Page` and `Document` as nullable, backfill it with
    that row's id, then make it `NOT NULL`.
@@ -394,7 +394,7 @@ GET /api/v1/sites/[site]/[collection]/[slug]
 - **Legacy aliases:** `/api/v1/pages/...` and `/api/v1/[collection]/...`
   kept answering as `my-portfolio` (`LEGACY_API_SITE`) from phase 3
   until phase 5 removed them.
-- **`apps/my-portfolio`** reads `CMS_SITE` (e.g. `my-portfolio`)
+- **`apps/gerardyabut`** reads `CMS_SITE` (e.g. `my-portfolio`)
   alongside `CMS_API_URL` and builds paths from both. It throws at
   startup if either is missing, like `CMS_API_URL` does today.
 
@@ -416,11 +416,11 @@ dimension.
 No code. This section writes down the setup so it isn't relearned (it
 also goes into `docs/INSTALLATION.md` when phase 5 lands):
 
-| App                 | Local   | Vercel project                    | Domain now → later                             |
-| ------------------- | ------- | --------------------------------- | ---------------------------------------------- |
-| `apps/cms`          | `:4001` | existing                          | `custom-cms-lyart.vercel.app` → `cms.<domain>` |
-| `apps/my-portfolio` | `:4002` | new, root dir `apps/my-portfolio` | `<name>.vercel.app` → `<domain>`               |
-| `apps/my-website`   | `:4003` | later                             | later                                          |
+| App                | Local   | Vercel project                   | Domain now → later                             |
+| ------------------ | ------- | -------------------------------- | ---------------------------------------------- |
+| `apps/cms`         | `:4001` | existing                         | `custom-cms-lyart.vercel.app` → `cms.<domain>` |
+| `apps/gerardyabut` | `:4002` | new, root dir `apps/gerardyabut` | `<name>.vercel.app` → `<domain>`               |
+| `apps/my-website`  | `:4003` | later                            | later                                          |
 
 - Each project sets **Ignored Build Step** to `npx turbo-ignore`. A
   push then rebuilds only the apps it changed (or whose dependencies
@@ -451,12 +451,12 @@ working.
    creates the same page slug on two sites (with a second site that
    exists only in a test config, `e2e-site`) and checks each admin list
    shows only its own.
-3. **Site-scoped public API.** §5's new routes. `apps/my-portfolio`
+3. **Site-scoped public API.** §5's new routes. `apps/gerardyabut`
    switches to them, and the CMS's `/[slug]` render moves to
    `/sites/[site]/[slug]`. Verified with real requests: a published
    page on one site 404s under another site's path.
 4. **Stored-content check.** §6.
-5. **Deploy `apps/my-portfolio` and drop the legacy aliases.** §7: the
+5. **Deploy `apps/gerardyabut` and drop the legacy aliases.** §7: the
    new Vercel project on its `vercel.app` name, reading the new API.
    Once it's live, remove the aliases and update `INSTALLATION.md` and
    MONOREPO_PLAN.md's "Adding a new site" steps (one step is now "add a
@@ -484,7 +484,7 @@ Each of these was considered and deliberately left out of this plan
 - **The CMS's own `/sites/[site]/[slug]` render stays** as a raw
   preview and for the e2e tests. Revisit once my-portfolio is deployed.
 - **Shared API client when the second site starts.** Extract
-  `packages/cms-client` from `apps/my-portfolio/src/lib/cms.ts` when
+  `packages/cms-client` from `apps/gerardyabut/src/lib/cms.ts` when
   `apps/my-website` is scaffolded, not before (answers
   MONOREPO_PLAN.md's open question).
 

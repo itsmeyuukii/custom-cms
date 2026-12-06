@@ -2,7 +2,7 @@
 
 Goal: bring the "Charcoal & Ember" portfolio theme
 (`C:\Users\User\Downloads\portfolio-theme\portfolio-theme`, a standalone
-React + Tailwind v4 theme) into `apps/my-portfolio` as real, placeholder
+React + Tailwind v4 theme) into `apps/gerardyabut` as real, placeholder
 UI — replacing the current JSON-dump home page with an actual designed
 site, wired to static placeholder data. Hooking that data up to the
 CMS's real REST API is explicitly **out of scope** here and gets its own
@@ -21,7 +21,7 @@ build toward."_ This plan is that next step, split into two: this doc
 
 ## Why placeholder first, CMS wiring later
 
-`apps/my-portfolio` currently has no real design to preserve — its home
+`apps/gerardyabut` currently has no real design to preserve — its home
 page (`src/app/page.tsx`) just fetches a page from the CMS and dumps
 each block's `data` as raw JSON. There's nothing to reconcile the
 theme's design against, so the fastest path to something real is:
@@ -34,22 +34,22 @@ in the codebase to build toward.
 
 ## How this relates to what already exists
 
-- Replaces `apps/my-portfolio/src/app/page.tsx`'s current body (the
+- Replaces `apps/gerardyabut/src/app/page.tsx`'s current body (the
   `getPage("home")` call + JSON-dump fallback) with the theme's static
   composed page. `src/lib/cms.ts` (the REST API client) is **not**
   touched or deleted — it stays unused until the follow-up CMS-wiring
   plan reintroduces it here.
-- Replaces `apps/my-portfolio/src/app/globals.css` wholesale with the
+- Replaces `apps/gerardyabut/src/app/globals.css` wholesale with the
   theme's `styles.css` (Charcoal & Ember tokens). Nothing there is worth
   preserving — the current file is Next.js's unmodified starter
   template (Geist fonts, plain light/dark background/foreground vars).
-- Replaces the Geist font setup in `apps/my-portfolio/src/app/layout.tsx`
+- Replaces the Geist font setup in `apps/gerardyabut/src/app/layout.tsx`
   with the theme's fonts (Space Grotesk + DM Sans), loaded via
   `next/font/google` rather than the `<link>` tags the theme's own
   README suggests — `next/font` is already this repo's established
   pattern (see the existing Geist setup) and self-hosts/optimizes the
   fonts instead of a render-blocking Google Fonts request.
-- New folder `apps/my-portfolio/src/components/portfolio/`, sibling to
+- New folder `apps/gerardyabut/src/components/portfolio/`, sibling to
   `src/lib/` — mirrors `apps/cms`'s `src/components/blocks/` naming
   convention (a components folder scoped to one concern) even though
   there's no registry/key-lookup here, since portfolio components are
@@ -60,7 +60,7 @@ in the codebase to build toward.
 
 Copied close to verbatim from the theme (they're already clean,
 typed, server-component-only, no client interactivity) into
-`apps/my-portfolio/src/components/portfolio/`:
+`apps/gerardyabut/src/components/portfolio/`:
 
 ```
 src/components/portfolio/
@@ -83,7 +83,7 @@ convention with zero changes needed. `@/*` resolves the same way in
 both projects, so imports (`@/lib/portfolio-data`,
 `./ComponentName`) carry over unchanged.
 
-`apps/my-portfolio/src/app/page.tsx` becomes:
+`apps/gerardyabut/src/app/page.tsx` becomes:
 
 ```tsx
 import { SiteNav } from "@/components/portfolio/SiteNav";
@@ -114,12 +114,12 @@ export default function Home() {
 ## 2. Styling integration
 
 - `styles.css`'s three parts all move into
-  `apps/my-portfolio/src/app/globals.css`, replacing it entirely:
+  `apps/gerardyabut/src/app/globals.css`, replacing it entirely:
   the `@theme inline` token mapping, the `:root` Charcoal & Ember
   palette (dark-first — no light-mode variant, matching the theme's own
   design), and the `@utility`/`@keyframes` blocks (`shadow-ember`,
   `bg-gradient-ember`, `rise-in`, `text-balance`).
-- Needs `tw-animate-css` added to `apps/my-portfolio/package.json`
+- Needs `tw-animate-css` added to `apps/gerardyabut/package.json`
   (`rise-in`'s `@import` dependency) — not currently a dependency there.
 - `html`/`body` in `layout.tsx` drop the Geist font variable classes in
   favor of the new `next/font/google` Space Grotesk + DM Sans variables,

@@ -237,9 +237,9 @@ Over the limit, the response is the standard envelope via `apiError`:
 `429`, `{ error: { code: "RATE_LIMITED", message } }`, plus a
 `Retry-After` header (seconds to `resetAt`). Allowed responses carry
 `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`
-so API consumers (e.g. `apps/my-portfolio`) can pace themselves.
+so API consumers (e.g. `apps/gerardyabut`) can pace themselves.
 
-`apps/my-portfolio` fetches from the CMS server-side. At build/ISR time
+`apps/gerardyabut` fetches from the CMS server-side. At build/ISR time
 all of its requests come from Vercel's IPs and could share one bucket.
 At its current size (a handful of requests per render) that's far under
 120/min, but if it ever trips, the fix is a higher limit for a
@@ -295,7 +295,7 @@ Then delete the script and its rows.
   stopped by these rules. The usual answer is a per-email limit plus a
   recovery path (email unlock, CAPTCHA after N failures), which this
   project doesn't have. Revisit along with SECURITY_REVIEW #5.
-- **Server-to-server API consumers** (`apps/my-portfolio` at
+- **Server-to-server API consumers** (`apps/gerardyabut` at
   build/ISR time) share Vercel egress IPs. Not an issue at today's
   volume. If it becomes one: an API key with its own higher limit.
 - **Exact numbers** (5/30 per 15 min, 120/min) are reasonable defaults,
