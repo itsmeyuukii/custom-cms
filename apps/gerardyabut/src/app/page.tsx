@@ -1,23 +1,13 @@
-import { SiteNav } from "@/components/portfolio/SiteNav";
-import { Hero } from "@/components/portfolio/Hero";
-import { ProjectGrid } from "@/components/portfolio/ProjectGrid";
-import { Services } from "@/components/portfolio/Services";
-import { About } from "@/components/portfolio/About";
-import { ContactCTA } from "@/components/portfolio/ContactCTA";
-import { SiteFooter } from "@/components/portfolio/SiteFooter";
+import { notFound } from "next/navigation";
+import { getPage } from "@/lib/cms";
+import { PageBlocks } from "@/lib/blocks";
 
-export default function Home() {
-  return (
-    <div className="min-h-screen bg-background">
-      <SiteNav />
-      <main>
-        <Hero />
-        <ProjectGrid />
-        <Services />
-        <About />
-        <ContactCTA />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+// The home page is the CMS page with slug "home"
+// (docs/BLOCK_LIBRARIES_PLAN.md §6).
+export default async function Home() {
+  const page = await getPage("home");
+  if (!page) {
+    notFound();
+  }
+  return <PageBlocks page={page} />;
 }

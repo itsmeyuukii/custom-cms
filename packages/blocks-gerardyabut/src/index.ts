@@ -17,3 +17,5 @@ export const gerardyabutConfigs = {
 } as const;
 
 export const gerardyabutKeys = keysOf(gerardyabutConfigs);
+
+export { gerardyabutSettings, type SiteSettings } from "./settings";

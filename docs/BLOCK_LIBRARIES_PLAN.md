@@ -7,8 +7,55 @@ on the same page. The portfolio's projects become a collection and its
 nav/footer details become site-wide settings, so the frontend renders
 entirely from the CMS.
 
-**Status: phases 1 to 4 of 5 done. Phase 5 (frontend wiring) not
-started.**
+**Status: done (2026-12-07). All 5 phases complete.**
+
+Phase 5 (2026-12-07): the frontend renders from the CMS.
+
+- **`apps/gerardyabut`:**
+  - `src/lib/cms.ts` adds `getSite()` and types `getPage` with the toolkit's
+    `StoredBlock`. Both cache for 60 seconds.
+  - `layout.tsx` takes the title and the nav and footer
+    (`src/components/SiteNav.tsx`, `SiteFooter.tsx`) from the settings.
+    Links are checked again with `isSafeLinkUrl`. With no email set,
+    the "Hire me" button is left out.
+  - `page.tsx` renders `home`, and `[slug]/page.tsx` renders any other page,
+    through `src/lib/blocks.tsx` (both libraries' components). `/home`
+    redirects to `/`. A missing page is a 404.
+  - `globals.css` imports the library's `theme.css`.
+  - `portfolio-data.ts` and the old section components are deleted.
+- **Deviation (small):** the settings fields moved from
+  `gerardyabut.site.ts` into the library as `gerardyabutSettings`, with
+  `SiteSettings = DataOf<...>`. The CMS stores what the frontend reads
+  as one type, not two copies.
+- **`apps/cms/prisma/import-portfolio.ts`:**
+  - It writes the settings, three real projects (this CMS, the Tulip
+    website rebuild, MSG Homes) and a published `home` page with the five
+    portfolio blocks, all validated first.
+  - It only creates what's missing. `--overwrite` replaces it.
+  - It ends with `checkStoredContent()`.
+  - It replaces the plan's "five placeholder projects": real work, with no
+    invented stats or email.
+- **Tests:** the app has Vitest now. The tests written first and failing:
+  - `cms.test.ts` (no `getSite`)
+  - `SiteNav.test.tsx` and `SiteFooter.test.tsx` (missing modules)
+  - the library's `settings.test.ts` (no `gerardyabutSettings`)
+- **Playwright:** the app's first spec, `apps/gerardyabut/e2e/home.spec.ts`,
+  was written after the code, against the imported content. It covers:
+  - settings, blocks and resolved projects on `/`
+  - a nav anchor
+  - a 404
+  - the `/home` redirect
+
+  CI's e2e job runs the import, then the spec. The spec starts the CMS's
+  `next start` and builds the portfolio against it.
+
+- **Real check:**
+  - Ran the import on the dev database. It replaced an older one-block test
+    home page, using `--overwrite`. A second run kept everything.
+  - Both apps ran locally. `/` showed the settings, the three projects
+    and all five blocks. `/no-such-page` returned 404, and `/home`
+    returned 308 to `/`.
+  - The spec passed 4/4 against them.
 
 Phase 4 (2026-12-07): the gerardyabut library.
 
@@ -509,7 +556,7 @@ Each phase is one PR, test-first, and leaves `main` working.
 - **Should the frontend revalidate on publish** (a webhook to the
   frontend's revalidate route) instead of the current 60-second
   `revalidate`? Out of scope here; worth its own small change once the
-  site is live.
+  site is live. Still open after phase 5.
 - **Versioning the packages:** none. They are private workspace
   packages, always built together with the apps, never published to
   npm.

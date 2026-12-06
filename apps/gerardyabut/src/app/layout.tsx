@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { DM_Sans, Space_Grotesk } from "next/font/google";
+import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteNav } from "@/components/SiteNav";
+import { getSite } from "@/lib/cms";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -14,18 +18,38 @@ const dmSans = DM_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
-export const metadata: Metadata = {
-  title: "My Portfolio",
-  description: "Personal portfolio site, content managed via Custom CMS.",
-};
+/** The site's settings, or just its name until they're saved. */
+async function getSettings(): Promise<SiteSettings> {
+  const site = await getSite();
+  return site.settings ?? { name: site.name };
+}
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export async function generateMetadata(): Promise<Metadata> {
+  const { name, role } = await getSettings();
+  return {
+    title: {
+      default: role ? `${name}, ${role}` : name,
+      template: `%s | ${name}`,
+    },
+    description: role ? `${name}, ${role}.` : `${name}'s portfolio.`,
+  };
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Fetched once per render: Next.js memoizes the same fetch across
+  // generateMetadata, layouts and pages.
+  const settings = await getSettings();
+
   return (
     <html
       lang="en"
       className={`${spaceGrotesk.variable} ${dmSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col bg-background">
+        <SiteNav settings={settings} />
+        <main className="flex-1">{children}</main>
+        <SiteFooter settings={settings} />
+      </body>
     </html>
   );
 }
