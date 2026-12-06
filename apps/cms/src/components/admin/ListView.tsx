@@ -76,27 +76,29 @@ export function ListView({
         role="search"
         className="mt-6 flex flex-wrap items-center gap-2"
       >
-        <Input
-          type="search"
-          name="q"
-          aria-label="Search"
-          placeholder="Search by title or slug"
-          defaultValue={query.q}
-          className="max-w-xs"
-        />
-        <Select
-          name="status"
-          aria-label="Status"
-          defaultValue={query.status ?? ""}
-          className="w-40"
-        >
-          <option value="">All statuses</option>
-          {Object.entries(statusLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
+        <div className="w-full max-w-xs">
+          <Input
+            type="search"
+            name="q"
+            aria-label="Search"
+            placeholder="Search by title or slug"
+            defaultValue={query.q}
+          />
+        </div>
+        <div className="w-44">
+          <Select
+            name="status"
+            aria-label="Status"
+            defaultValue={query.status ?? ""}
+          >
+            <option value="">All statuses</option>
+            {Object.entries(statusLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
         <Button type="submit" variant="secondary">
           Filter
         </Button>
