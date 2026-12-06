@@ -9,13 +9,13 @@ test.describe("posts (collection)", () => {
     await loginAndWait(page, "editor");
 
     // Create: goes through createDocument (Zod, block check, uniqueness).
-    await page.goto("/admin/sites/my-portfolio/c/posts/new");
+    await page.goto("/admin/sites/gerardyabut/c/posts/new");
     await page.getByLabel("Title").fill(title);
     await page.getByLabel("Slug").fill(slug);
     await page.getByLabel("Body").fill("Written by the e2e suite.");
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/c\/posts\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
     );
     await expect(page.getByLabel("Title")).toHaveValue(title);
 
@@ -34,14 +34,14 @@ test.describe("posts (collection)", () => {
     await expect(page.getByLabel("Title")).toHaveValue(`${title} (edited)`);
 
     // Listed in the admin index (which shows slugs, not titles).
-    await page.goto("/admin/sites/my-portfolio/c/posts");
+    await page.goto("/admin/sites/gerardyabut/c/posts");
     await expect(page.getByRole("row").filter({ hasText: slug })).toContainText(
       "DRAFT",
     );
 
     // A second post with the same slug is rejected with the reason, and
     // the form keeps what was typed.
-    await page.goto("/admin/sites/my-portfolio/c/posts/new");
+    await page.goto("/admin/sites/gerardyabut/c/posts/new");
     await page.getByLabel("Title").fill("Duplicate");
     await page.getByLabel("Slug").fill(slug);
     await page.getByLabel("Body").fill("Same slug as before.");

@@ -21,7 +21,8 @@ const registries = {
 
 describe("getSiteConfig", () => {
   it("finds a registered site, and null for anything else", () => {
-    expect(getSiteConfig("my-portfolio")?.name).toBe("My Portfolio");
+    expect(getSiteConfig("gerardyabut")?.name).toBe("Gerard Yabut");
+    expect(getSiteConfig("my-portfolio")).toBeNull(); // renamed 2026-12-06
     expect(getSiteConfig("nope")).toBeNull();
     expect(getSiteConfig("toString")).toBeNull();
   });

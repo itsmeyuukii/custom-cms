@@ -12,19 +12,19 @@ test.describe("pages", () => {
     await loginAndWait(page, "editor");
 
     // Create
-    await page.goto("/admin/sites/my-portfolio/pages/new");
+    await page.goto("/admin/sites/gerardyabut/pages/new");
     await page.getByLabel("Title").fill(title);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
     );
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByText("DRAFT", { exact: true })).toBeVisible();
 
     // A draft is never served publicly.
     expect(
-      (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
+      (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
     ).toBe(404);
 
     // Add a Hero through the form generated from its fields
@@ -47,12 +47,12 @@ test.describe("pages", () => {
     ).toBeDisabled();
     await expect(page.getByRole("link", { name: /View live/ })).toBeVisible();
 
-    const live = await page.request.get(`/sites/my-portfolio/${slug}`);
+    const live = await page.request.get(`/sites/gerardyabut/${slug}`);
     expect(live.status()).toBe(200);
     expect(await live.text()).toContain(heading);
 
     // Listed in the admin index with its status
-    await page.goto("/admin/sites/my-portfolio/pages");
+    await page.goto("/admin/sites/gerardyabut/pages");
     const row = page.getByRole("row").filter({ hasText: `/${slug}` });
     await expect(row).toContainText("PUBLISHED");
 
@@ -63,7 +63,7 @@ test.describe("pages", () => {
       page.getByRole("button", { name: "Set ARCHIVED" }),
     ).toBeDisabled();
     expect(
-      (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
+      (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
     ).toBe(404);
   });
 
@@ -73,12 +73,12 @@ test.describe("pages", () => {
     const slug = `e2e-invalid-block-${Date.now()}`;
 
     await loginAndWait(page, "editor");
-    await page.goto("/admin/sites/my-portfolio/pages/new");
+    await page.goto("/admin/sites/gerardyabut/pages/new");
     await page.getByLabel("Title").fill(`E2E ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
     );
     const pageUrl = page.url();
 
@@ -104,12 +104,12 @@ test.describe("pages", () => {
     const slug = `e2e-unsafe-link-${Date.now()}`;
 
     await loginAndWait(page, "editor");
-    await page.goto("/admin/sites/my-portfolio/pages/new");
+    await page.goto("/admin/sites/gerardyabut/pages/new");
     await page.getByLabel("Title").fill(`E2E ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
     );
     const pageUrl = page.url();
 
@@ -137,13 +137,13 @@ test.describe("pages", () => {
 
     await loginAndWait(page, "editor");
     for (const attempt of [1, 2]) {
-      await page.goto("/admin/sites/my-portfolio/pages/new");
+      await page.goto("/admin/sites/gerardyabut/pages/new");
       await page.getByLabel("Title").fill(`E2E ${slug} ${attempt}`);
       await page.getByLabel("Slug").fill(slug);
       await page.getByRole("button", { name: "Create" }).click();
       if (attempt === 1) {
         await expect(page).toHaveURL(
-          /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+          /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
         );
       }
     }
@@ -151,7 +151,7 @@ test.describe("pages", () => {
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
       "That slug is already in use",
     );
-    await expect(page).toHaveURL(/\/admin\/sites\/my-portfolio\/pages\/new$/);
+    await expect(page).toHaveURL(/\/admin\/sites\/gerardyabut\/pages\/new$/);
     await expect(page.getByLabel("Title")).toHaveValue(`E2E ${slug} 2`);
   });
 
@@ -163,12 +163,12 @@ test.describe("pages", () => {
     const editor = await editorContext.newPage();
     await loginAndWait(editor, "editor");
     const slug = `e2e-viewer-${Date.now()}`;
-    await editor.goto("/admin/sites/my-portfolio/pages/new");
+    await editor.goto("/admin/sites/gerardyabut/pages/new");
     await editor.getByLabel("Title").fill(`E2E ${slug}`);
     await editor.getByLabel("Slug").fill(slug);
     await editor.getByRole("button", { name: "Create" }).click();
     await expect(editor).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/pages\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
     );
     const detailUrl = editor.url();
     await editorContext.close();

@@ -6,10 +6,10 @@ import type { CollectionConfig } from "@/collections/types";
 import { blockConfigs, type BlockConfig } from "@/components/blocks/configs";
 import type { SiteConfig } from "./define";
 import { e2eSite } from "./e2e.site";
-import { myPortfolio } from "./my-portfolio.site";
+import { gerardyabut } from "./gerardyabut.site";
 
 export const siteRegistry: Record<string, SiteConfig> = {
-  [myPortfolio.slug]: myPortfolio,
+  [gerardyabut.slug]: gerardyabut,
   ...(process.env.CMS_E2E_SITE === "1" && { [e2eSite.slug]: e2eSite }),
 };
 

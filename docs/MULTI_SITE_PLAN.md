@@ -7,6 +7,15 @@ time, and each frontend reads only its own content from the public API.
 
 **Status: done (2026-12-06). All 5 phases complete.**
 
+**Renamed (2026-12-06):** the `my-portfolio` site is now `gerardyabut`
+(`src/sites/gerardyabut.site.ts`, shown as "Gerard Yabut"); its app
+folder is still `apps/my-portfolio`. Mentions of `my-portfolio` as a
+site below are history. A rename is a code change plus a migration in
+the same PR (`UPDATE "Site" SET "slug" = <new> WHERE "slug" = <old>`):
+pages and documents point at the site by id, so they follow the row,
+and without the migration `check:content` fails the build on the old
+row as an orphaned site.
+
 Phase 5 (2026-12-06): the legacy aliases are gone. The four unscoped
 route files (`src/app/api/v1/pages/...`, `src/app/api/v1/[collection]/...`)
 and `LEGACY_API_SITE` were deleted, so every read names its site.

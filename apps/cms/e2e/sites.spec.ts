@@ -5,7 +5,7 @@ import { loginAndWait } from "./fixtures";
 // /admin/sites/[site]. `e2e-site` is registered only when the server
 // runs with CMS_E2E_SITE=1 (playwright.config.ts); it has posts but no
 // categories.
-const PORTFOLIO = "/admin/sites/my-portfolio";
+const PORTFOLIO = "/admin/sites/gerardyabut";
 const E2E = "/admin/sites/e2e-site";
 
 test.describe("sites in the admin", () => {
@@ -61,7 +61,7 @@ test.describe("sites in the admin", () => {
     const nav = page.getByRole("navigation");
     await expect(nav.getByRole("link", { name: "Categories" })).toBeVisible();
 
-    await nav.getByRole("button", { name: /My Portfolio/ }).click();
+    await nav.getByRole("button", { name: /Gerard Yabut/ }).click();
     await page.getByRole("menuitem", { name: "E2E Site" }).click();
     await expect(page).toHaveURL(`${E2E}/c/posts`);
     await expect(nav.getByRole("link", { name: "Posts" })).toBeVisible();
@@ -92,7 +92,7 @@ test.describe("sites in the public API and render", () => {
     expect((await api.json()).data.title).toBe(`Public ${slug}`);
     expect(
       (
-        await page.request.get(`/api/v1/sites/my-portfolio/pages/${slug}`)
+        await page.request.get(`/api/v1/sites/gerardyabut/pages/${slug}`)
       ).status(),
     ).toBe(404);
     expect(
@@ -103,7 +103,7 @@ test.describe("sites in the public API and render", () => {
       200,
     );
     expect(
-      (await page.request.get(`/sites/my-portfolio/${slug}`)).status(),
+      (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
     ).toBe(404);
   });
 
@@ -117,7 +117,7 @@ test.describe("sites in the public API and render", () => {
     ]) {
       expect((await request.get(path)).status(), path).toBe(404);
     }
-    expect((await request.get("/api/v1/sites/my-portfolio/posts")).ok()).toBe(
+    expect((await request.get("/api/v1/sites/gerardyabut/posts")).ok()).toBe(
       true,
     );
   });
