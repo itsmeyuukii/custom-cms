@@ -28,7 +28,7 @@ its licensed source),
 e2e + visual regression testing),
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) (design for breaking
 the "Charcoal & Ember" portfolio theme into components for
-`apps/my-portfolio`, placeholder-data-driven — CMS wiring comes later),
+`apps/gerardyabut`, placeholder-data-driven — CMS wiring comes later),
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md) (vulnerability findings),
 [RBAC_PLAN.md](RBAC_PLAN.md) (design for database-driven,
 admin-configurable roles/departments — replaces the fixed
@@ -227,7 +227,7 @@ default sequence, not a locked contract.
     starts once upload references lands). Gives `Page` and `Document` a
     site, moves the admin under `/admin/sites/[site]` with a site
     switcher, adds `/api/v1/sites/[site]/...`, and deploys
-    `apps/my-portfolio` as its own Vercel project. Comes before the
+    `apps/gerardyabut` as its own Vercel project. Comes before the
     portfolio's own content types and new design, which get their own
     plan, scoped to `my-portfolio` from the start.
 
@@ -442,7 +442,7 @@ permissions` server-side (not just a hidden button), confirmed via
     [MONOREPO_PLAN.md](MONOREPO_PLAN.md). Not sequenced relative to the
     other P3 items above (independent concern — repo/deployment
     structure, not app features). Migration to `apps/cms/` done
-    2026-09-15/16; first site (`apps/my-portfolio`, port 4002)
+    2026-09-15/16; first site (`apps/gerardyabut`, port 4002)
     scaffolded 2026-09-21, fetching real published content from the
     CMS's REST API — see MONOREPO_PLAN.md's "First site" section for
     what's done and what's still open (real design, block rendering,
@@ -450,7 +450,7 @@ permissions` server-side (not just a hidden button), confirmed via
 11. **Portfolio theme breakdown** — design in
     [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md), the "real
     design" gap item 10 flags. Ports the "Charcoal & Ember" theme into
-    `apps/my-portfolio` as placeholder-data-driven components — not
+    `apps/gerardyabut` as placeholder-data-driven components — not
     sequenced relative to other P3 items, but a prerequisite for a
     follow-up CMS-wiring plan (replacing the placeholder data with real
     fetched content) that comes after it.

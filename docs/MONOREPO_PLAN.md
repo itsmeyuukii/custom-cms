@@ -2,7 +2,7 @@
 
 **Status: migration (§3) done 2026-09-15/16 (see `apps/cms/`, root
 `turbo.json`). First site (§4) scaffolded 2026-09-21:
-`apps/my-portfolio`, port 4002 — see §4 and the "first site" note
+`apps/gerardyabut`, port 4002 — see §4 and the "first site" note
 below.**
 
 Goal: turn this repo into a monorepo holding the CMS (unchanged in
@@ -191,11 +191,11 @@ Once the migration above is done and verified:
 4. Only then, if warranted: a shared API-client package (open question
    below).
 
-## First site: `apps/my-portfolio`
+## First site: `apps/gerardyabut`
 
 Scaffolded 2026-09-21, proving the §4 path end-to-end:
 
-- `apps/my-portfolio/` — minimal Next.js app (TypeScript, Tailwind v4,
+- `apps/gerardyabut/` — minimal Next.js app (TypeScript, Tailwind v4,
   App Router), same conventions as `apps/cms` (`next.config.ts`,
   `eslint.config.mjs`, `tsconfig.json` paths, Geist fonts). `"dev": "next
 dev -p 4002"`, no database/Prisma dependency — it's a pure REST API
@@ -216,16 +216,16 @@ dev -p 4002"`, no database/Prisma dependency — it's a pure REST API
   real heading fetched live from `localhost:4001/api/v1/pages/home`.
 - Hit and fixed the same `LayoutProps`/`next typegen` gotcha
   `PROJECT_PLAN.md` §7 documents for `apps/cms` — added a
-  `next typegen` step for `apps/my-portfolio` to `.github/workflows/ci.yml`'s
+  `next typegen` step for `apps/gerardyabut` to `.github/workflows/ci.yml`'s
   `checks` job so CI's `typecheck` (which fans out to every workspace
   app via Turborepo) doesn't fail the same way.
 - **Production deployment, in progress 2026-09-22**: a new, separate
   Vercel project (not the existing `custom-cms` one) with **Root
-  Directory → `apps/my-portfolio`**, per §4 point 4 — Vercel correctly
+  Directory → `apps/gerardyabut`**, per §4 point 4 — Vercel correctly
   auto-detects the Next.js app and its own `build`/`start` scripts from
   that root, no Build/Install/Output command overrides needed.
   `CMS_API_URL` set as a project env var for **Production and Preview**
-  (not Development — local dev reads `apps/my-portfolio/.env` directly)
+  (not Development — local dev reads `apps/gerardyabut/.env` directly)
   to `https://custom-cms-lyart.vercel.app`, the live CMS's real domain.
   This matters at _build_ time, not just request time: the home page's
   `fetch` uses `next: { revalidate: 60 }`, which Next.js treats as

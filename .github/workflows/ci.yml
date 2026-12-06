@@ -22,7 +22,7 @@ jobs:
       - run: npx next typegen
         working-directory: apps/cms
       - run: npx next typegen
-        working-directory: apps/my-portfolio
+        working-directory: apps/gerardyabut
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck

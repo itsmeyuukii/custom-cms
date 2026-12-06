@@ -272,7 +272,7 @@ by file path, ours imports them.
   goes.
 - **Form errors** ([FORM_ERRORS_PLAN.md](FORM_ERRORS_PLAN.md)):
   unchanged; validation still throws `UserError`.
-- **The portfolio app** (`apps/my-portfolio/src/lib/cms.ts`) keeps its
+- **The portfolio app** (`apps/gerardyabut/src/lib/cms.ts`) keeps its
   own `CmsBlock`/`CmsPage` types. The API response shape doesn't
   change. Sharing the inferred types is an open question.
 - **Follow-up: RELATIONSHIPS_PLAN.** A `relationship` field is typed

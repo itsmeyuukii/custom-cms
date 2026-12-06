@@ -81,7 +81,7 @@ Playwright's job.
   The `e2e` job, which already has a Postgres service, gains
   `npm run test:int`.
 - **Turborepo**: new `test` task, so root `npm run test` fans out like
-  `lint` / `typecheck`. `apps/my-portfolio` gets no tests in this plan
+  `lint` / `typecheck`. `apps/gerardyabut` gets no tests in this plan
   (Open questions).
 
 ## 1. Packages (devDependencies of `apps/cms`)
@@ -289,7 +289,7 @@ New section in CLAUDE.md, landed in phase 1:
 - **Coverage reports** (`@vitest/coverage-v8`): useful once there's a
   real body of tests. Not a gate for now; a threshold set on day one
   would only measure how few tests exist.
-- **`apps/my-portfolio`**: it has its own components and a CMS fetch
+- **`apps/gerardyabut`**: it has its own components and a CMS fetch
   layer worth testing. Same config pattern, separate plan once it has
   logic beyond placeholders.
 - **Server actions** (`src/app/admin/**/actions.ts`): testable as
