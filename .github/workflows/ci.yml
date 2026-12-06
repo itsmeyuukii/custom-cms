@@ -91,3 +91,14 @@ jobs:
       - if: ${{ !cancelled() && steps.visual.outcome != 'skipped' }}
         run: npm run e2e
         working-directory: apps/cms
+      # The portfolio, rendered from the CMS (docs/BLOCK_LIBRARIES_PLAN.md
+      # §6): import its content, then its Playwright spec builds it against
+      # the CMS's `next start`.
+      - run: npx tsx prisma/import-portfolio.ts
+        working-directory: apps/cms
+        # The e2e specs created `e2e-site` rows; register that site so the
+        # import's closing content check doesn't call them orphaned.
+        env:
+          CMS_E2E_SITE: "1"
+      - run: npm run e2e
+        working-directory: apps/gerardyabut

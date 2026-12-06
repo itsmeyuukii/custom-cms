@@ -30,7 +30,7 @@ its licensed source),
 e2e + visual regression testing),
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) (design for breaking
 the "Charcoal & Ember" portfolio theme into components for
-`apps/gerardyabut`, placeholder-data-driven — CMS wiring comes later),
+`apps/gerardyabut`; its CMS wiring was done by BLOCK_LIBRARIES_PLAN.md),
 [SECURITY_REVIEW.md](SECURITY_REVIEW.md) (vulnerability findings),
 [RBAC_PLAN.md](RBAC_PLAN.md) (design for database-driven,
 admin-configurable roles/departments — replaces the fixed
@@ -232,7 +232,7 @@ default sequence, not a locked contract.
     `apps/gerardyabut` as its own Vercel project. Comes before the
     portfolio's own content types and new design, which get their own
     plan, scoped to `my-portfolio` from the start.
-17. **Block libraries** — design in [BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md).
+17. ~~Block libraries~~ — done, 2026-12-07 (#93-#98). Design in [BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md).
     Depends on item 16 (blocks are allowed per site) and is the
     CMS-wiring follow-up that [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md)
     names (P3 item 11 below). Blocks move into
@@ -464,7 +464,8 @@ permissions` server-side (not just a hidden button), confirmed via
     `apps/gerardyabut` as placeholder-data-driven components — not
     sequenced relative to other P3 items, but a prerequisite for a
     follow-up CMS-wiring plan (replacing the placeholder data with real
-    fetched content) that comes after it.
+    fetched content) that comes after it. That follow-up was
+    [BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md), done 2026-12-07.
 
 ## 6. REST API design (P1 item 1 above)
 

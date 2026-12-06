@@ -2,23 +2,28 @@
 // Not a shared package — per docs/MONOREPO_PLAN.md, that's only worth
 // building once 2+ sites duplicate this. Fetch here, not client-side:
 // server-to-server has no CORS concerns, and the CMS sets no CORS headers.
+//
+// Cached for 60 seconds (this Next.js doesn't cache fetch by default), so
+// an edit in the CMS shows up within a minute without a redeploy.
 
-export type CmsBlock = {
-  id: string;
-  order: number;
-  data: unknown;
-  component: {
-    key: string;
-    name: string;
-  };
+import type { StoredBlock } from "@custom-cms/blocks/renderer";
+import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
+
+export type CmsSite = {
+  slug: string;
+  name: string;
+  domain: string | null;
+  // Null until someone saves the site's details in the CMS.
+  settings: SiteSettings | null;
 };
 
 export type CmsPage = {
   id: string;
   slug: string;
   title: string;
-  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
-  blocks: CmsBlock[];
+  // Each block's references (projects, images) come resolved
+  // (docs/BLOCK_LIBRARIES_PLAN.md §5).
+  blocks: StoredBlock[];
 };
 
 type ApiEnvelope<T> =
@@ -26,9 +31,9 @@ type ApiEnvelope<T> =
 
 /**
  * The CMS holds several sites' content; this app reads only its own,
- * under /api/v1/sites/<CMS_SITE>/ (docs/MULTI_SITE_PLAN.md §5).
+ * under /api/v1/sites/<CMS_SITE> (docs/MULTI_SITE_PLAN.md §5).
  */
-function siteApiUrl(path: string): string {
+function siteApiUrl(path = ""): string {
   const baseUrl = process.env.CMS_API_URL;
   if (!baseUrl) {
     throw new Error("CMS_API_URL is not set");
@@ -37,13 +42,13 @@ function siteApiUrl(path: string): string {
   if (!site) {
     throw new Error("CMS_SITE is not set");
   }
-  return `${baseUrl}/api/v1/sites/${encodeURIComponent(site)}/${path}`;
+  const base = `${baseUrl}/api/v1/sites/${encodeURIComponent(site)}`;
+  return path ? `${base}/${path}` : base;
 }
 
-export async function getPage(slug: string): Promise<CmsPage | null> {
-  const res = await fetch(siteApiUrl(`pages/${encodeURIComponent(slug)}`), {
-    next: { revalidate: 60 },
-  });
+/** The response's data, null on a 404, and an error for anything else. */
+async function cmsGet<T>(url: string): Promise<T | null> {
+  const res = await fetch(url, { next: { revalidate: 60 } });
 
   if (res.status === 404) {
     return null;
@@ -52,9 +57,23 @@ export async function getPage(slug: string): Promise<CmsPage | null> {
     throw new Error(`CMS request failed: ${res.status} ${res.statusText}`);
   }
 
-  const body = (await res.json()) as ApiEnvelope<CmsPage>;
+  const body = (await res.json()) as ApiEnvelope<T>;
   if ("error" in body) {
     throw new Error(`CMS returned an error: ${body.error.message}`);
   }
   return body.data;
+}
+
+/** This site: its name and settings (the nav and footer). */
+export async function getSite(): Promise<CmsSite> {
+  const site = await cmsGet<CmsSite>(siteApiUrl());
+  if (!site) {
+    throw new Error(`CMS has no site "${process.env.CMS_SITE}"`);
+  }
+  return site;
+}
+
+/** A published page, or null if there's none with that slug. */
+export async function getPage(slug: string): Promise<CmsPage | null> {
+  return cmsGet<CmsPage>(siteApiUrl(`pages/${encodeURIComponent(slug)}`));
 }

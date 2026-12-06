@@ -10,6 +10,11 @@ plan once this lands.
 
 **Status: design only, nothing implemented yet.**
 
+**Update (2026-12-07):** the follow-up CMS wiring is done, by
+[BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md). The sections are
+blocks in `packages/blocks-gerardyabut`, and `apps/gerardyabut` renders
+only CMS content; the placeholder data is gone.
+
 See [PROJECT_PLAN.md](PROJECT_PLAN.md) §5 item 10 and
 [MONOREPO_PLAN.md](MONOREPO_PLAN.md)'s "First site" section, which
 already flags this exact gap: _"no real visual design, no
