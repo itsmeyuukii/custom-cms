@@ -42,7 +42,7 @@ export default async function AdminPagesList({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-zinc-900">Pages</h1>
+        <h1 className="text-2xl font-semibold text-fg">Pages</h1>
         {canWrite && (
           <ButtonLink href={siteHref(site.slug, "pages", "new")}>
             New Page
@@ -67,18 +67,21 @@ export default async function AdminPagesList({
                   {page.title}
                 </TextLink>
               </TableCell>
-              <TableCell className="text-zinc-500">/{page.slug}</TableCell>
+              <TableCell className="text-fg-muted">/{page.slug}</TableCell>
               <TableCell>
                 <Badge color={statusColors[page.status]}>{page.status}</Badge>
               </TableCell>
-              <TableCell className="text-zinc-500">
+              <TableCell className="text-fg-muted">
                 {page.updatedAt.toLocaleDateString()}
               </TableCell>
             </TableRow>
           ))}
           {pages.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4} className="py-6 text-center text-zinc-400">
+              <TableCell
+                colSpan={4}
+                className="py-6 text-center text-fg-subtle"
+              >
                 No pages yet.
               </TableCell>
             </TableRow>

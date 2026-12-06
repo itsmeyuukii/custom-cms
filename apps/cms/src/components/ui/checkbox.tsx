@@ -11,7 +11,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         ref={ref}
         type="checkbox"
         className={clsx(
-          "h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2",
+          "h-4 w-4 rounded border-line-strong text-accent focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2",
           className,
         )}
         {...props}
@@ -29,10 +29,7 @@ export function CheckboxField({
 }) {
   return (
     <label
-      className={clsx(
-        "flex items-center gap-2 text-sm text-zinc-900",
-        className,
-      )}
+      className={clsx("flex items-center gap-2 text-sm text-fg", className)}
     >
       {children}
     </label>

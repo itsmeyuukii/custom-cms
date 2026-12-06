@@ -12,8 +12,8 @@ export function SidebarLayout({
   children,
 }: SidebarLayoutProps) {
   return (
-    <div className="flex min-h-screen bg-zinc-50">
-      <aside className="hidden w-64 shrink-0 border-r border-zinc-200 bg-white lg:block">
+    <div className="flex min-h-screen bg-elevation-1">
+      <aside className="hidden w-64 shrink-0 border-r border-line bg-surface lg:block">
         {sidebar}
       </aside>
       <div className="flex flex-1 flex-col">

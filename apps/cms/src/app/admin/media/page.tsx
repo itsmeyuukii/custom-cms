@@ -21,13 +21,13 @@ export default async function AdminMediaLibrary() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-zinc-900">Media</h1>
+      <h1 className="text-2xl font-semibold text-fg">Media</h1>
 
       {canUpload && (
         <ActionForm
           resetOnSuccess
           action={uploadMedia}
-          className="mt-6 max-w-md space-y-3 rounded-lg border border-zinc-200 p-4"
+          className="mt-6 max-w-md space-y-3 rounded-lg border border-line p-4"
         >
           <FieldGroup>
             <Field>
@@ -38,7 +38,7 @@ export default async function AdminMediaLibrary() {
                 name="file"
                 required
                 accept="image/png,image/jpeg,image/gif,image/webp"
-                className="mt-1 block w-full text-sm text-zinc-600 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-zinc-900 hover:file:bg-zinc-200"
+                className="mt-1 block w-full text-sm text-fg-soft file:mr-3 file:rounded-lg file:border-0 file:bg-elevation-2 file:px-3 file:py-2 file:text-sm file:font-medium file:text-fg hover:file:bg-elevation-3"
               />
             </Field>
             <Field>
@@ -52,16 +52,14 @@ export default async function AdminMediaLibrary() {
 
       <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {media.map((item) => (
-          <li key={item.id} className="rounded-lg border border-zinc-200 p-2">
+          <li key={item.id} className="rounded-lg border border-line p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.url}
               alt={item.alt ?? item.filename}
               className="h-24 w-full rounded-md object-cover"
             />
-            <div className="mt-2 truncate text-xs text-zinc-900">
-              {item.filename}
-            </div>
+            <div className="mt-2 truncate text-xs text-fg">{item.filename}</div>
             <Input readOnly defaultValue={item.url} className="mt-1 text-xs" />
             {canDelete && (
               // An ActionForm, so "Can't delete: used by ..." shows here
@@ -72,7 +70,7 @@ export default async function AdminMediaLibrary() {
               >
                 <button
                   type="submit"
-                  className="text-xs text-red-600 hover:underline"
+                  className="text-xs text-danger hover:underline"
                 >
                   Delete
                 </button>

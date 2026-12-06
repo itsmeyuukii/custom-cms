@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { Navbar } from "@/components/ui/navbar";
 import { Sidebar, SidebarItem, SidebarSection } from "@/components/ui/sidebar";
 import { SidebarLayout } from "@/components/ui/sidebar-layout";
@@ -26,6 +28,7 @@ export default async function AdminLayout({
   children: ReactNode;
 }) {
   const session = await auth();
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const [canManageRoles, canManageUsers, canManageSites, canEditSiteDetails] =
     await Promise.all(
       (
@@ -40,10 +43,10 @@ export default async function AdminLayout({
 
   return (
     <SidebarLayout
-      navbar={<Navbar userName={session?.user?.name} />}
+      navbar={<Navbar userName={session?.user?.name} theme={theme} />}
       sidebar={
         <Sidebar>
-          <div className="px-3 text-lg font-semibold text-zinc-900">Admin</div>
+          <div className="px-3 text-lg font-semibold text-fg">Admin</div>
           <SidebarSection>
             <SidebarItem href="/admin">Dashboard</SidebarItem>
           </SidebarSection>

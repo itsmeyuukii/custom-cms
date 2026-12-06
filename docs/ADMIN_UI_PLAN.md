@@ -6,9 +6,42 @@ A page is edited as one form, with its blocks inline, saved as a draft
 or published. The layout is modelled on Payload CMS's admin, in light
 and dark.
 
-**Status: design only, nothing implemented yet.** Builds on
-[ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md) (done): its components in
-`src/components/ui/` stay, restyled through theme tokens.
+**Status: phase 1 of 5 done. Phase 2 (shell, dashboard and list views)
+not started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
+(done): its components in `src/components/ui/` stay, restyled through
+theme tokens.
+
+Phase 1 (2026-12-07): theme tokens and dark mode.
+
+- `globals.css` defines the tokens on `:root`, the dark values on
+  `:root.dark`, and the same values under
+  `@media (prefers-color-scheme: dark)` for `:root:not(.light)`.
+  `@theme inline` maps them to Tailwind colours (`text-fg`, `bg-surface`,
+  `border-line`, `bg-accent`, `text-danger`, ...). The page background
+  follows them too.
+- **Deviation:** the tokens sit on `:root`, not an `.admin` wrapper.
+  Headless UI renders menus in a portal outside any wrapper, and the
+  root layout already puts the class on `<html>`. Only admin and login
+  code uses the tokens, so the preview routes look as before.
+- `src/lib/theme.ts` (`parseTheme`, `themeClass`) reads the
+  `admin-theme` cookie in the root layout. `setThemeAction`
+  (`app/admin/actions.ts`) sets it: httpOnly, one year, no database
+  write. The account menu has Light, Dark and System, with a check on
+  the current one.
+- Every palette class in `components/ui`, `app/admin`, `app/login` and
+  `fields` (157 of them) became a token, by a one-off script.
+- **Tests written first and failing:**
+  - `src/lib/theme.test.ts` (missing module);
+  - `src/lib/theme-tokens.test.ts` (listed the 157 palette classes,
+    now 0);
+  - `e2e/theme.spec.ts` (the choice persists across reloads and pages;
+    System follows `prefers-color-scheme`). It was written before the
+    menu existed but not run until after.
+  - The new visual spec `e2e/visual/dark.spec.ts` has dark login,
+    dashboard and new-post baselines.
+- **Real check:** light and dark screenshots of the pages list, the
+  new-post form and roles, taken against `next start` and the test
+  database, and reviewed by eye.
 
 ## The core problem
 

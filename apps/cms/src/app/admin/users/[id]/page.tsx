@@ -37,7 +37,7 @@ export default async function EditUser({
   return (
     <div className="max-w-2xl">
       <div>
-        <h1 className="text-2xl font-semibold text-zinc-900">
+        <h1 className="text-2xl font-semibold text-fg">
           {user.name ?? user.email}
         </h1>
         <Text>{user.email}</Text>
@@ -45,7 +45,7 @@ export default async function EditUser({
 
       <ActionForm action={updateThisUser} className="mt-6 space-y-6">
         <div>
-          <h2 className="font-semibold text-zinc-900">Roles</h2>
+          <h2 className="font-semibold text-fg">Roles</h2>
           <div className="mt-2 space-y-1">
             {roles.map((role) => (
               <CheckboxField key={role.id}>
@@ -56,12 +56,12 @@ export default async function EditUser({
                 />
                 {role.name}
                 {role.description && (
-                  <span className="text-zinc-400">{role.description}</span>
+                  <span className="text-fg-subtle">{role.description}</span>
                 )}
               </CheckboxField>
             ))}
             {roles.length === 0 && (
-              <Text className="text-zinc-400">No roles exist yet.</Text>
+              <Text className="text-fg-subtle">No roles exist yet.</Text>
             )}
           </div>
         </div>

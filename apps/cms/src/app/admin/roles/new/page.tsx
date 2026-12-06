@@ -15,8 +15,8 @@ export default async function NewRole() {
 
   return (
     <div className="max-w-md">
-      <h1 className="text-2xl font-semibold text-zinc-900">New Role</h1>
-      <p className="mt-2 text-sm text-zinc-500">
+      <h1 className="text-2xl font-semibold text-fg">New Role</h1>
+      <p className="mt-2 text-sm text-fg-muted">
         Starts with no permissions — add them on the next screen.
       </p>
       <ActionForm action={createRole} className="mt-6">

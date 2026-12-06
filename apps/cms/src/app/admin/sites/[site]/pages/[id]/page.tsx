@@ -73,7 +73,7 @@ export default async function EditPage({
   return (
     <div className="max-w-2xl">
       <div>
-        <h1 className="text-2xl font-semibold text-zinc-900">{page.title}</h1>
+        <h1 className="text-2xl font-semibold text-fg">{page.title}</h1>
         <Text>
           /{page.slug}{" "}
           <Badge className="ml-1" color={statusColors[page.status]}>
@@ -101,31 +101,29 @@ export default async function EditPage({
         </div>
       )}
 
-      <h2 className="mt-8 font-semibold text-zinc-900">Blocks</h2>
+      <h2 className="mt-8 font-semibold text-fg">Blocks</h2>
       <ul className="mt-2 space-y-2">
         {page.blocks.map((block) => (
           <li
             key={block.id}
-            className="rounded-lg border border-zinc-200 p-3 text-sm"
+            className="rounded-lg border border-line p-3 text-sm"
           >
-            <span className="font-medium text-zinc-900">
-              {block.component.name}
-            </span>
-            <pre className="mt-1 overflow-x-auto text-xs text-zinc-500">
+            <span className="font-medium text-fg">{block.component.name}</span>
+            <pre className="mt-1 overflow-x-auto text-xs text-fg-muted">
               {JSON.stringify(block.data, null, 2)}
             </pre>
           </li>
         ))}
         {page.blocks.length === 0 && (
           <li>
-            <Text className="text-zinc-400">No blocks yet.</Text>
+            <Text className="text-fg-subtle">No blocks yet.</Text>
           </li>
         )}
       </ul>
 
       {canWrite && (
         <>
-          <h2 className="mt-8 font-semibold text-zinc-900">Add Block</h2>
+          <h2 className="mt-8 font-semibold text-fg">Add Block</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             {blockTypes.map((type) => (
               <ButtonLink
@@ -143,9 +141,9 @@ export default async function EditPage({
               key={adding.key}
               action={addBlockToPage}
               resetOnSuccess
-              className="mt-4 rounded-lg border border-zinc-200 p-4"
+              className="mt-4 rounded-lg border border-line p-4"
             >
-              <h3 className="font-medium text-zinc-900">{adding.name}</h3>
+              <h3 className="font-medium text-fg">{adding.name}</h3>
               {adding.description && <Text>{adding.description}</Text>}
               <input type="hidden" name="_component" value={adding.key} />
               <FieldGroup className="mt-4">

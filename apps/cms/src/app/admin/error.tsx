@@ -21,15 +21,13 @@ export default function AdminError({
 
   return (
     <div className="max-w-md">
-      <h1 className="text-2xl font-semibold text-zinc-900">
-        Something went wrong
-      </h1>
+      <h1 className="text-2xl font-semibold text-fg">Something went wrong</h1>
       <Text className="mt-2">
         That action couldn&apos;t be completed. Try again, or reload the page if
         it keeps happening.
       </Text>
       {error.digest && (
-        <Text className="mt-2 text-zinc-400">
+        <Text className="mt-2 text-fg-subtle">
           Reference: <code>{error.digest}</code>
         </Text>
       )}

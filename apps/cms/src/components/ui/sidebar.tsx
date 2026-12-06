@@ -29,8 +29,8 @@ export function SidebarItem({
       className={clsx(
         "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
         isActive
-          ? "bg-zinc-100 text-zinc-900"
-          : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900",
+          ? "bg-elevation-2 text-fg"
+          : "text-fg-soft hover:bg-elevation-1 hover:text-fg",
       )}
     >
       {children}

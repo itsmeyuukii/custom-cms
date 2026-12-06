@@ -45,12 +45,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-elevation-1 px-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-6 rounded-xl bg-white p-8 shadow-sm ring-1 ring-zinc-950/5"
+        className="w-full max-w-sm space-y-6 rounded-xl bg-surface p-8 shadow-sm ring-1 ring-line"
       >
-        <h1 className="text-2xl font-semibold text-zinc-900">Sign in</h1>
+        <h1 className="text-2xl font-semibold text-fg">Sign in</h1>
         <FieldGroup>
           <Field>
             <Label htmlFor="email">Email</Label>

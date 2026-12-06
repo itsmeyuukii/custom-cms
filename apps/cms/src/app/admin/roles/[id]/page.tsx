@@ -52,7 +52,7 @@ export default async function EditRole({
   return (
     <div className="max-w-2xl">
       <div>
-        <h1 className="text-2xl font-semibold text-zinc-900">
+        <h1 className="text-2xl font-semibold text-fg">
           {role.name}
           {role.isSystem && (
             <Badge className="ml-2 align-middle" color="zinc">
@@ -84,11 +84,11 @@ export default async function EditRole({
         </FieldGroup>
 
         <div>
-          <h2 className="font-semibold text-zinc-900">Permissions</h2>
+          <h2 className="font-semibold text-fg">Permissions</h2>
           <div className="mt-2 space-y-4">
             {[...groups.entries()].map(([group, groupPermissions]) => (
               <div key={group}>
-                <h3 className="text-sm font-medium text-zinc-500">{group}</h3>
+                <h3 className="text-sm font-medium text-fg-muted">{group}</h3>
                 <div className="mt-1 space-y-1">
                   {groupPermissions.map((permission) => (
                     <CheckboxField key={permission.id}>
@@ -98,7 +98,7 @@ export default async function EditRole({
                         defaultChecked={checkedIds.has(permission.id)}
                       />
                       {permission.label}
-                      <span className="text-zinc-400">({permission.key})</span>
+                      <span className="text-fg-subtle">({permission.key})</span>
                     </CheckboxField>
                   ))}
                 </div>

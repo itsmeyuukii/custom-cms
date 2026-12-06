@@ -84,7 +84,7 @@ export function FieldInput({
         {label}
         {/* `required` on the control already tells assistive tech. */}
         {field.required && (
-          <span aria-hidden="true" className="text-red-500">
+          <span aria-hidden="true" className="text-danger">
             {" "}
             *
           </span>
@@ -306,7 +306,7 @@ function MediaPicker({
       ? stored
       : null;
   const choiceClass =
-    "relative flex cursor-pointer flex-col gap-1 rounded-lg p-2 text-xs text-zinc-700 ring-1 ring-zinc-200 has-[:checked]:ring-2 has-[:checked]:ring-indigo-500 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo-500 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60";
+    "relative flex cursor-pointer flex-col gap-1 rounded-lg p-2 text-xs text-fg-soft ring-1 ring-line has-[:checked]:ring-2 has-[:checked]:ring-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60";
   const radio = (value: string) => ({
     type: "radio" as const,
     name: field.name,
@@ -321,10 +321,10 @@ function MediaPicker({
 
   return (
     <fieldset>
-      <legend className="text-sm font-medium text-zinc-900">
+      <legend className="text-sm font-medium text-fg">
         {label}
         {field.required && (
-          <span aria-hidden="true" className="text-red-500">
+          <span aria-hidden="true" className="text-danger">
             {" "}
             *
           </span>
@@ -334,7 +334,7 @@ function MediaPicker({
         {!field.required && (
           <label className={choiceClass}>
             <input {...radio("")} />
-            <span className="flex h-16 items-center justify-center rounded-md bg-zinc-100 text-zinc-500">
+            <span className="flex h-16 items-center justify-center rounded-md bg-elevation-2 text-fg-muted">
               None
             </span>
           </label>
@@ -354,13 +354,13 @@ function MediaPicker({
         {missing !== null && (
           <label className={choiceClass}>
             <input {...radio(missing)} />
-            <span className="flex h-16 items-center justify-center rounded-md bg-red-50 text-red-700">
+            <span className="flex h-16 items-center justify-center rounded-md bg-danger-soft text-danger-soft-fg">
               Missing (&quot;{missing}&quot;)
             </span>
           </label>
         )}
       </div>
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs text-fg-muted">
         Upload images on the <TextLink href="/admin/media">Media page</TextLink>{" "}
         (unsaved changes here are lost).
       </p>

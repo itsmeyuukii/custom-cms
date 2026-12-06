@@ -3,7 +3,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import { Link } from "./link";
 
 export function Text({ className, ...props }: ComponentPropsWithoutRef<"p">) {
-  return <p className={clsx("text-sm text-zinc-600", className)} {...props} />;
+  return <p className={clsx("text-sm text-fg-soft", className)} {...props} />;
 }
 
 export function TextLink({
@@ -13,7 +13,7 @@ export function TextLink({
   return (
     <Link
       className={clsx(
-        "font-medium text-indigo-600 hover:text-indigo-500",
+        "font-medium text-accent hover:text-accent-hover",
         className,
       )}
       {...props}

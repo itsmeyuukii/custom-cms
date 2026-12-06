@@ -38,9 +38,7 @@ export default async function NewDocument({
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-semibold text-zinc-900">
-        New {config.label}
-      </h1>
+      <h1 className="text-2xl font-semibold text-fg">New {config.label}</h1>
       <ActionForm action={createThisDocument} className="mt-6">
         <FieldGroup>
           {config.fields.map((field) => (

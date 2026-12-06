@@ -2,11 +2,11 @@ import clsx from "clsx";
 import type { ComponentPropsWithoutRef } from "react";
 
 const colors = {
-  zinc: "bg-zinc-100 text-zinc-700",
-  green: "bg-green-100 text-green-700",
-  yellow: "bg-yellow-100 text-yellow-800",
-  red: "bg-red-100 text-red-700",
-  indigo: "bg-indigo-100 text-indigo-700",
+  zinc: "bg-elevation-2 text-fg-soft",
+  green: "bg-success-soft text-success-soft-fg",
+  yellow: "bg-warning-soft text-warning-soft-fg",
+  red: "bg-danger-soft text-danger-soft-fg",
+  indigo: "bg-accent-soft text-accent-soft-fg",
 } as const;
 
 type BadgeColor = keyof typeof colors;
