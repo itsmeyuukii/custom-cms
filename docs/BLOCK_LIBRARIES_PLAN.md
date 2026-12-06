@@ -1,0 +1,333 @@
+# Block Libraries — Design Plan
+
+Goal: turn `apps/gerardyabut`'s hard-coded portfolio sections into CMS
+blocks, kept in their own block library separate from the existing
+blocks (Hero, Card Grid). A site can use blocks from several libraries
+on the same page. The portfolio's projects become a collection and its
+nav/footer details become site-wide settings, so the frontend renders
+entirely from the CMS.
+
+**Status: design only, nothing implemented yet.**
+
+This is the "CMS wiring" follow-up that
+[PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) leaves out of scope,
+and the "portfolio's own content types" that
+[MULTI_SITE_PLAN.md](MULTI_SITE_PLAN.md) defers to their own plan.
+
+## The core constraint
+
+Two apps need the same block code. The CMS needs each block's **config**
+(to validate writes and build the admin form) and its **component** (for
+the CMS's own preview at `/sites/<site>/<slug>`). The frontend needs the
+**component** (to render the real site) and the **props type** (which is
+inferred from the config). Today blocks live inside `apps/cms`, which the
+frontend can't import. Copying components into the frontend would mean
+two copies that drift. So block libraries become workspace packages that
+both apps import.
+
+MONOREPO_PLAN.md said a shared package is only worth building once two
+apps duplicate code. Rendering blocks in the frontend is that point.
+
+## Decisions
+
+Agreed with the user on 2026-12-07:
+
+- **Projects are a collection** (`projects`, on the `gerardyabut` site),
+  edited like Posts and served by the API. The Projects block picks
+  which ones to show, in order.
+- **Nav and footer details are site-wide settings**: your name, role,
+  location, email, nav links and social links. They are edited once per
+  site and not repeated on every page.
+
+My recommendations, open to change in review:
+
+- **One package per library, plus a shared toolkit.** These are
+  `packages/blocks` (the toolkit: field types, `defineBlock`,
+  `defineLibrary`, `BlockRenderer`), `packages/blocks-core` (Hero, Card
+  Grid) and `packages/blocks-gerardyabut` (the portfolio blocks).
+  "Separate" then means separate: a library has its own folder,
+  `package.json` and tests, and a site opts into it.
+- **Library keys are prefixed** (`gerardyabut-hero`), except the core
+  library's existing keys (`hero`, `card-grid`). Those keep their names,
+  so stored blocks need no data migration. A test fails on a key used by
+  two libraries.
+- **Mixing happens in the site config**, as it does today: `blocks`
+  lists the keys a site allows, now built from libraries:
+  `blocks: [...core.keys, ...gerardyabutBlocks.keys]`.
+- **The CMS preview stays plain.** The portfolio blocks use the
+  portfolio's theme (ember colours, fonts). Loading that CSS into the
+  CMS would restyle the admin, so the CMS's preview shows the right
+  content with plain styling, and the frontend is where the site looks
+  right. This is already the stance in MULTI_SITE_PLAN §5 ("a raw
+  preview").
+
+## How this relates to what already exists
+
+- **Moves:**
+  - `apps/cms/src/fields/types.ts` and `infer.ts` (the field types and
+    `DataOf`) and `components/blocks/define.ts` move into
+    `packages/blocks`.
+  - `Hero`, `CardGrid` and their configs and tests move into
+    `packages/blocks-core`.
+  - The old CMS paths re-export from the packages, so `@/fields/types`
+    and `@/components/blocks/configs` keep working for the rest of the
+    CMS.
+- **Unchanged:**
+  - `fields/validation.ts`, `fields/references.ts`, the admin form
+    builder, `block-validation.ts` and `content-check.ts`. They already
+    work from configs; they read the merged `blockConfigs`.
+  - The collection system: `projects` is an ordinary collection.
+- **Extended:**
+  - `SiteConfig` gains `settings` (a field list), and the `Site` table
+    gains a `settings` JSON column.
+  - The public page API resolves references inside block data (§5).
+  - The site Settings page in the admin gets a second form.
+- **Replaced:** in `apps/gerardyabut`, `src/lib/portfolio-data.ts` and
+  the section components in `src/components/portfolio/` are replaced.
+  The sections move into the library. `SiteNav` and `SiteFooter` stay
+  in the app, reading settings.
+
+## 1. Packages
+
+```
+packages/
+  blocks/                 @custom-cms/blocks
+    src/fields.ts         Field types + DataOf (moved from apps/cms)
+    src/define.ts         defineBlock, BlockProps, defineLibrary
+    src/BlockRenderer.tsx renders stored blocks with a given registry
+  blocks-core/            @custom-cms/blocks-core
+    src/hero.config.ts, Hero.tsx, card-grid.config.ts, CardGrid.tsx
+    src/index.ts          export const core = defineLibrary({...})
+  blocks-gerardyabut/     @custom-cms/blocks-gerardyabut
+    src/*.config.ts, *.tsx (§3)
+    src/theme.css         the portfolio's tokens, imported by the frontend
+    src/index.ts          export const gerardyabutBlocks = defineLibrary({...})
+```
+
+```ts
+// packages/blocks/src/define.ts
+export type BlockLibrary<C extends Record<string, BlockConfig>> = {
+  name: string;
+  configs: C;
+  components: { [K in keyof C]: ComponentType<BlockProps<C[K]>> };
+  keys: (keyof C & string)[];
+};
+export function defineLibrary<const C extends Record<string, BlockConfig>>(
+  library: Omit<BlockLibrary<C>, "keys">,
+): BlockLibrary<C>;
+```
+
+`defineLibrary` keeps the existing compile-time check: a block without
+a component, or a component whose props don't match the block's fields,
+doesn't compile. The CMS's `configs.ts` merges the libraries:
+
+```ts
+// apps/cms/src/components/blocks/configs.ts
+import { core } from "@custom-cms/blocks-core";
+import { gerardyabutBlocks } from "@custom-cms/blocks-gerardyabut";
+
+export const blockLibraries = [core, gerardyabutBlocks] as const;
+export const blockConfigs = { ...core.configs, ...gerardyabutBlocks.configs };
+```
+
+`BlockRenderer` takes the registry as a prop. The CMS and the frontend
+each pass the libraries they use.
+
+Plumbing, checked against this Next.js version's docs before phase 1:
+
+- `workspaces: ["apps/*", "packages/*"]`.
+- Packages ship TypeScript source (no build step), listed in each app's
+  `transpilePackages`.
+- Tailwind v4 needs `@source "../../../packages/blocks-*/src"` in each
+  app's CSS, so classes used only inside a package are generated.
+- Vitest runs each package's tests (a `test` script per package, so
+  Turborepo picks it up).
+
+## 2. Site settings
+
+```ts
+// apps/cms/src/sites/gerardyabut.site.ts
+export const gerardyabut = defineSite({
+  slug: "gerardyabut",
+  name: "Gerard Yabut",
+  collections: ["posts", "categories", "projects"],
+  blocks: [...core.keys, ...gerardyabutBlocks.keys],
+  settings: [
+    { name: "name", type: "text", required: true },
+    { name: "role", type: "text" },
+    { name: "location", type: "text" },
+    { name: "email", type: "text" },
+    {
+      name: "navLinks",
+      type: "array",
+      fields: [
+        { name: "label", type: "text", required: true },
+        { name: "href", type: "text", format: "link-url", required: true },
+      ],
+    },
+    {
+      name: "socials",
+      type: "array",
+      fields: [
+        { name: "label", type: "text", required: true },
+        { name: "href", type: "text", format: "link-url", required: true },
+      ],
+    },
+  ],
+});
+```
+
+- `Site.settings Json?` holds the values. They are validated against the
+  site's `settings` fields on write, using the same validator as
+  collections.
+- **Admin:** `/admin/sites/<site>/settings` gets a "Site details" form
+  built from the fields, below the domain form. It is gated by a new
+  `sites:settings` permission (migration + seed), held by admin and
+  editor, so editors can change their own contact details without
+  getting `sites:manage` (domains).
+- **API:** `GET /api/v1/sites/<site>` returns
+  `{ data: { slug, name, domain, settings } }`. It is public, like every
+  read. Settings hold nothing private by definition, and the field
+  descriptions say so.
+- `check:content` validates each site's stored settings against its
+  config.
+
+## 3. The gerardyabut library
+
+| Block key              | From component                | Fields                                                                                           |
+| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `gerardyabut-hero`     | `Hero`                        | eyebrow, heading (required), primary/secondary button label + link, `stats` array {value, label} |
+| `gerardyabut-projects` | `ProjectGrid` + `ProjectCard` | eyebrow, heading, description, link label + link, `projects` (relationship, many, to `projects`) |
+| `gerardyabut-services` | `Services`                    | eyebrow, heading, `services` array {title, description}                                          |
+| `gerardyabut-about`    | `About`                       | heading, body (textarea), image (upload)                                                         |
+| `gerardyabut-contact`  | `ContactCTA`                  | heading, body, button label + link (`mailto:` allowed by `link-url`)                             |
+
+- Components become props-only: no imports of `portfolio-data`. A
+  section's anchor (`id="work"`) becomes an optional `anchor` field, so
+  nav links like `#work` keep working.
+- `SectionHeading` becomes an internal helper of the library, not a block.
+- All links use `format: "link-url"`, and images are `upload` fields.
+  This follows SECURITY_REVIEW #8/#9; no raw image URLs.
+
+## 4. Projects collection
+
+```ts
+export const projects = defineCollection({
+  slug: "projects",
+  label: "Project",
+  labelPlural: "Projects",
+  slugField: "slug",
+  titleField: "title",
+  access: {
+    read: "public",
+    create: ["projects:create"],
+    update: ["projects:edit"],
+    delete: ["projects:delete"],
+  },
+  fields: [
+    { name: "title", type: "text", required: true },
+    { name: "slug", type: "text", required: true, unique: true },
+    { name: "category", type: "text" },
+    { name: "year", type: "text" },
+    { name: "description", type: "textarea", required: true },
+    { name: "image", type: "upload" },
+    {
+      name: "tags",
+      type: "array",
+      fields: [{ name: "label", type: "text", required: true }],
+    },
+    { name: "repoUrl", type: "text", format: "link-url" },
+    { name: "demoUrl", type: "text", format: "link-url" },
+    { name: "featured", type: "boolean" },
+  ],
+});
+```
+
+The `projects:*` permissions arrive by migration (the
+`INSERT ... ON CONFLICT DO NOTHING` pattern), granted to admin and
+editor, plus the seed. The collection is only on `gerardyabut`.
+
+## 5. References inside page blocks, in the public API
+
+`GET /api/v1/sites/<site>/pages/<slug>` resolves references inside each
+block's data, so the frontend renders a page from one request:
+
+- An `upload` becomes `{ id, url, alt, filename, mimeType, size }`, or
+  `null`. This is the same shape as collection `?populate=`.
+- A `relationship` becomes the target document's `{ id, slug, data }`,
+  with that document's own `upload` fields resolved too. It is dropped
+  (or `null` for a single value) when the target isn't published, isn't
+  on this site, or is in a collection the caller can't read, the same
+  rules as `?populate=`.
+- Depth is fixed at block → document → media. A relationship inside a
+  resolved document stays an id. There is no query parameter: page
+  blocks are always resolved, since a page exists to be rendered.
+
+The writes side already exists: `fields/references.ts` walks block data,
+so a page block naming a missing or cross-site project is refused on
+save. Phase 3 confirms this for `Block` rows (the page editor), not only
+`blocks` fields inside documents.
+
+## 6. The frontend
+
+- `src/lib/cms.ts` gains `getSite()` (settings) and keeps `getPage(slug)`.
+- `app/layout.tsx` renders `SiteNav`/`SiteFooter` from settings, and the
+  `<title>` comes from `settings.name`.
+- `app/page.tsx` renders the `home` page, and `app/[slug]/page.tsx` any
+  other published page. Both use
+  `<BlockRenderer blocks={page.blocks} registry={{ ...core.components, ...gerardyabutBlocks.components }} />`.
+  An unknown block key renders nothing, as in the CMS today.
+- A page that doesn't exist is a 404. A CMS that is down is an error
+  page; there is no stale placeholder fallback.
+- `globals.css` imports `@custom-cms/blocks-gerardyabut/theme.css`.
+- `prisma/import-portfolio.ts` in the CMS is an idempotent script
+  (upserts, run with `npx tsx`). It writes today's placeholder content
+  into a database: settings, the five projects, and a `home` page with
+  the five blocks, with images left empty (Unsplash URLs aren't allowed
+  in `upload` fields). It is run on dev, then once on production so the
+  deployed site isn't empty. After that, `portfolio-data.ts` is deleted.
+
+## 7. Phased build order
+
+Each phase is one PR, test-first, and leaves `main` working.
+
+1. **Packages and the core library.** §1: move the field types and the
+   two existing blocks into `packages/blocks` and `packages/blocks-core`,
+   with `defineLibrary` and a registry-taking `BlockRenderer`. No
+   behaviour change: every existing test passes unmodified except for
+   import paths. Tests first: `defineLibrary` (keys, duplicate key across
+   libraries fails), `BlockRenderer` with a passed registry.
+2. **Site settings.** §2: column + migration, `settings` in
+   `SiteConfig`, validation, the admin form with `sites:settings`, the
+   `GET /api/v1/sites/<site>` route, `check:content`. Tests first:
+   int (settings write validation, API response), e2e (an editor saves
+   details, a viewer can't).
+3. **Projects and resolved page blocks.** §4 and §5. Tests first:
+   int (a page block's relationship resolves, drops a draft or
+   cross-site project, resolves the project's image; a save naming a
+   missing project is refused).
+4. **The gerardyabut library.** §3: five blocks, registered in the CMS,
+   allowed on `gerardyabut` alongside core blocks. Tests first:
+   component tests per block (renders its props; links/images absent
+   when empty), and e2e: build a page mixing `hero` (core) and
+   `gerardyabut-services` in the admin, publish it, see both in the API.
+5. **Frontend wiring.** §6: the app renders from the CMS, import
+   script, `portfolio-data.ts` removed. Verified by running both apps
+   locally against the imported dev content, and a Playwright check
+   against the frontend (new: the first e2e test for that app), then the
+   import run on production.
+
+## Open questions
+
+- **Projects block with nothing picked:** does it show all published
+  projects (featured first) or nothing? Leaning "all", decided in
+  phase 4.
+- **Ordering projects** beyond the block's picked order (a `sortOrder`
+  field?) is only needed if "all" is the answer above.
+- **Should the frontend revalidate on publish** (a webhook to the
+  frontend's revalidate route) instead of the current 60-second
+  `revalidate`? Out of scope here; worth its own small change once the
+  site is live.
+- **Versioning the packages:** none. They are private workspace
+  packages, always built together with the apps, never published to
+  npm.
