@@ -1,16 +1,14 @@
 // The block registry without React (docs/TYPED_CONFIG_PLAN.md §3): server
 // code (validation, the page editor) reads blocks from here, and
-// registry.tsx maps the same keys to components.
+// registry.tsx maps the same keys to components. Blocks come from block
+// libraries (docs/BLOCK_LIBRARIES_PLAN.md §1), merged so no two share a key.
 
-import { cardGrid } from "./card-grid.config";
-import { hero } from "./hero.config";
+import { mergeConfigs } from "@custom-cms/blocks";
+import { coreConfigs } from "@custom-cms/blocks-core";
 
 export type { BlockConfig, BlockProps } from "./define";
 
-export const blockConfigs = {
-  hero,
-  "card-grid": cardGrid,
-} as const;
+export const blockConfigs = mergeConfigs(coreConfigs);
 
 export type BlockConfigs = typeof blockConfigs;
 export type BlockKey = keyof BlockConfigs;

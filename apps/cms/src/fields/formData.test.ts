@@ -2,8 +2,8 @@
 // coercion collection forms use, run over a block's fields.
 
 import { describe, expect, it } from "vitest";
-import { cardGrid } from "@/components/blocks/card-grid.config";
-import { hero } from "@/components/blocks/hero.config";
+import { cardGrid } from "@custom-cms/blocks-core";
+import { hero } from "@custom-cms/blocks-core";
 import { UserError } from "@/lib/form-errors";
 import { parseFormData } from "./formData";
 

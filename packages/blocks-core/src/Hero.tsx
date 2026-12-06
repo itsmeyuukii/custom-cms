@@ -1,5 +1,4 @@
-import { isSafeLinkUrl } from "@/lib/url-safety";
-import type { BlockProps } from "./configs";
+import { isSafeLinkUrl, type BlockProps } from "@custom-cms/blocks";
 import type { hero } from "./hero.config";
 
 type HeroProps = BlockProps<typeof hero>;

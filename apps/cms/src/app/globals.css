@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Block libraries live outside this app (docs/BLOCK_LIBRARIES_PLAN.md §1),
+   so Tailwind must scan them for the classes their components use. */
+@source "../../../../packages";
 
 :root {
   --background: #ffffff;

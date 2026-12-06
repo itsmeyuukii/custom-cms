@@ -23,8 +23,10 @@ relative to `apps/cms/`, not the repo root, unless stated otherwise.
 the repo root as monorepo-wide concerns. Root `package.json` only holds
 workspace/Turborepo config — app dependencies and scripts live in each
 app's own `package.json`. Root-level `npm run dev`/`build`/`lint`/
-`typecheck` fan out to every app via Turborepo (`turbo.json`); run
-inside `apps/cms/` directly to work on just that app.
+`typecheck`/`test` fan out to every app and package via Turborepo
+(`turbo.json`); run inside `apps/cms/` directly to work on just that
+app. `packages/` holds the block library packages both apps import
+(`docs/BLOCK_LIBRARIES_PLAN.md`), each with its own tests.
 
 ## File layout conventions (within `apps/cms/`)
 
@@ -35,12 +37,20 @@ inside `apps/cms/` directly to work on just that app.
 - `src/lib/` — shared server-side utilities: `prisma.ts` (DB client),
   `auth.ts` (NextAuth config), `rbac.ts` (authorization), `api-response.ts`
   (REST response envelope).
-- `src/components/blocks/` — the reusable page-building components
-  (Hero, CardGrid, ...) plus `registry.tsx` (key → component map) and
-  `BlockRenderer.tsx`. Adding a new block type means: a `<name>.config.ts`
-  here (`defineBlock`, with the same field config as collections), an
-  entry in `configs.ts`, the component (props typed
-  `BlockProps<typeof config>`) and its entry in `registry.tsx`. No seed
+- `src/components/blocks/` — where the CMS merges its block libraries:
+  `configs.ts` (key → config, via `mergeConfigs`), `registry.tsx`
+  (key → component) and `BlockRenderer.tsx`. The blocks themselves live
+  in block library packages at the repo root
+  (`docs/BLOCK_LIBRARIES_PLAN.md`): `packages/blocks` is the toolkit
+  (field types, `defineBlock`, `defineLibrary`, the renderer) and
+  `packages/blocks-core` holds Hero and CardGrid. Adding a block to a
+  library means: a `<name>.config.ts` in its package (`defineBlock`, with
+  the same field config as collections), an entry in the package's
+  configs map (`src/index.ts`), and the component (props typed
+  `BlockProps<typeof config>`) in its `defineLibrary` call
+  (`src/components.ts`). A new library is also added to `configs.ts`
+  and `registry.tsx` here. Keys are prefixed with the library's name
+  (`gerardyabut-hero`); only the core library's predate that. No seed
   row: the `Component` row is created the first time the block is used
   (`docs/TYPED_CONFIG_PLAN.md`).
 - `prisma/` — `schema.prisma`, `migrations/` (committed), `seed.ts`.
@@ -147,7 +157,8 @@ Unit tests use Vitest, colocated with the code they test; the file
 suffix picks the project (see `docs/UNIT_TESTING_PLAN.md` §2). Run
 `npm run test:watch` inside `apps/cms/` while working.
 
-- **New or changed logic in `src/lib/`, `src/fields/` and `src/collections/` is
+- **New or changed logic in `src/lib/`, `src/fields/`, `src/collections/` and
+  the block library packages (`packages/*/src/`) is
   written test-first:** write the failing test, watch it fail, then
   write the code.
 - **Every bug fix starts with a failing test** that reproduces it, at

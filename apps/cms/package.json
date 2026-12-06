@@ -22,6 +22,8 @@
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
+    "@custom-cms/blocks": "*",
+    "@custom-cms/blocks-core": "*",
     "@headlessui/react": "^2.2.10",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "7.10.0",

@@ -1,15 +1,12 @@
-import type { ComponentType } from "react";
-import { CardGrid } from "./CardGrid";
-import type { BlockConfigs, BlockKey, BlockProps } from "./configs";
-import { Hero } from "./Hero";
+import { core } from "@custom-cms/blocks-core/components";
+import type { BlockComponents } from "@custom-cms/blocks";
+import type { BlockConfigs } from "./configs";
 
 // Maps each block key to the component that renders it
-// (docs/TYPED_CONFIG_PLAN.md §3). Typed from the configs: a block without
-// a component, or a component whose props don't match its block's
+// (docs/TYPED_CONFIG_PLAN.md §3), from the block libraries
+// (docs/BLOCK_LIBRARIES_PLAN.md §1). Typed from the configs: a block
+// without a component, or a component whose props don't match its block's
 // fields, doesn't compile.
-export const blockRegistry: {
-  [K in BlockKey]: ComponentType<BlockProps<BlockConfigs[K]>>;
-} = {
-  hero: Hero,
-  "card-grid": CardGrid,
+export const blockRegistry: BlockComponents<BlockConfigs> = {
+  ...core.components,
 };

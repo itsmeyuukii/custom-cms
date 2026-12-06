@@ -3,14 +3,14 @@
 // `npm run typecheck`.
 
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { cardGrid } from "./card-grid.config";
+import { cardGrid } from "@custom-cms/blocks-core";
 import {
   blockConfigs,
   isBlockKey,
   type BlockKey,
   type BlockProps,
 } from "./configs";
-import { hero } from "./hero.config";
+import { hero } from "@custom-cms/blocks-core";
 
 describe("block configs", () => {
   it("registers every block by its own key", () => {
