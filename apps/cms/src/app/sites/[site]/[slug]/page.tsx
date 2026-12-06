@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { BlockRenderer } from "@/components/blocks/BlockRenderer";
+import { auth } from "@/lib/auth";
 import { findPublishedPage } from "@/sites/pages";
+import { resolvePageBlocks } from "@/sites/resolve";
 import { getSiteConfig } from "@/sites/registry";
 import { findSiteId } from "@/sites/site";
 
@@ -17,7 +19,14 @@ export default async function CmsPage({
   const siteId = site ? await findSiteId(site.slug) : null;
   const page = siteId ? await findPublishedPage(siteId, slug) : null;
 
-  if (!page) notFound();
+  if (!siteId || !page) notFound();
 
-  return <BlockRenderer blocks={page.blocks} />;
+  // Resolved like the API's (docs/BLOCK_LIBRARIES_PLAN.md §5), so a block
+  // renders the same data here as on its site's frontend.
+  const session = await auth();
+  const blocks = await resolvePageBlocks(page.blocks, {
+    siteId,
+    roleSlugs: session?.user?.roleSlugs,
+  });
+  return <BlockRenderer blocks={blocks} />;
 }

@@ -7,10 +7,12 @@
 import type { CollectionConfig } from "./types";
 import { categories } from "./categories";
 import { posts } from "./posts";
+import { projects } from "./projects";
 
 export const collectionRegistry: Record<string, CollectionConfig> = {
   posts,
   categories,
+  projects,
 };
 
 export function getCollectionConfig(slug: string): CollectionConfig {

@@ -161,7 +161,7 @@ export async function populateDocuments(
  * and the file's URL is public from the moment it's uploaded. Who
  * uploaded it (`uploaderId`) stays out: that isn't public.
  */
-async function loadImages(ids: string[]) {
+export async function loadImages(ids: string[]) {
   const images = new Map<
     string,
     {
