@@ -5,7 +5,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type { DataOf } from "./infer";
 import { cardGrid } from "@custom-cms/blocks-core";
-import type { BlockProps } from "@/components/blocks/configs";
+import type { BlockKey, BlockProps } from "@/components/blocks/configs";
 import { hero } from "@custom-cms/blocks-core";
 import type { Field } from "./types";
 
@@ -104,9 +104,12 @@ describe("DataOf", () => {
       component: "card-grid";
       data: BlockProps<typeof cardGrid>;
     };
-    expectTypeOf(data).toEqualTypeOf<{
-      intro: Hero[];
-      content?: (Hero | CardGrid)[];
-    }>();
+    expectTypeOf(data.intro).toEqualTypeOf<Hero[]>();
+    // No allow list: every registered block, each with its own props.
+    type Item = NonNullable<typeof data.content>[number];
+    expectTypeOf<Item["component"]>().toEqualTypeOf<BlockKey>();
+    expectTypeOf<
+      Extract<Item, { component: "card-grid" }>
+    >().toEqualTypeOf<CardGrid>();
   });
 });

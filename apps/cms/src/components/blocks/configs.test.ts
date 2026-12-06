@@ -17,7 +17,15 @@ describe("block configs", () => {
     for (const [key, config] of Object.entries(blockConfigs)) {
       expect(config.key).toBe(key);
     }
-    expectTypeOf<BlockKey>().toEqualTypeOf<"hero" | "card-grid">();
+    expectTypeOf<BlockKey>().toEqualTypeOf<
+      | "hero"
+      | "card-grid"
+      | "gerardyabut-hero"
+      | "gerardyabut-projects"
+      | "gerardyabut-services"
+      | "gerardyabut-about"
+      | "gerardyabut-contact"
+    >();
   });
 
   it("infers Hero's props from its fields", () => {

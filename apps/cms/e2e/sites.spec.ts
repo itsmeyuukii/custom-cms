@@ -240,3 +240,81 @@ test.describe("site settings", () => {
     await editorContext.close();
   });
 });
+
+// docs/BLOCK_LIBRARIES_PLAN.md §1, §3: block libraries mix on one page,
+// and a site offers only the libraries it lists.
+test.describe("block libraries", () => {
+  test("a page mixes a core block and a gerardyabut block", async ({
+    page,
+  }) => {
+    test.slow(); // a create, two block forms and a publish
+    const slug = `e2e-mix-${Date.now()}`;
+    await loginAndWait(page, "editor");
+    await page.goto(`${PORTFOLIO}/pages/new`);
+    await page.getByLabel("Title").fill(`Mix ${slug}`);
+    await page.getByLabel("Slug").fill(slug);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`${PORTFOLIO}/pages/(?!new$)[^/]+$`),
+    );
+
+    await page.getByRole("link", { name: "Add Hero", exact: true }).click();
+    await page
+      .getByRole("textbox", { name: "Heading", exact: true })
+      .fill("Core hero");
+    await page.getByRole("button", { name: "Add Block" }).click();
+    await expect(page.locator("li pre")).toContainText("Core hero");
+
+    await page.getByRole("link", { name: "Add Portfolio Services" }).click();
+    // The form swaps in after navigation: fill only once it's the new one.
+    await expect(page).toHaveURL(/[?]add=gerardyabut-services$/);
+    await expect(
+      page.getByRole("heading", { name: "Portfolio Services" }),
+    ).toBeVisible();
+    await page
+      .getByRole("textbox", { name: "Heading", exact: true })
+      .fill("What I do");
+    await page
+      .getByRole("textbox", { name: "Services" })
+      .fill('[{ "title": "System design" }]');
+    await page.getByRole("button", { name: "Add Block" }).click();
+    await expect(page.locator("li pre").nth(1)).toContainText("System design");
+
+    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
+    await expect(
+      page.getByRole("button", { name: "Set PUBLISHED" }),
+    ).toBeDisabled();
+
+    const api = await page.request.get(
+      `/api/v1/sites/gerardyabut/pages/${slug}`,
+    );
+    const blocks = (await api.json()).data.blocks;
+    expect(
+      blocks.map((b: { component: { key: string } }) => b.component.key),
+    ).toEqual(["hero", "gerardyabut-services"]);
+    expect(blocks[1].data.services).toEqual([{ title: "System design" }]);
+
+    // The CMS's own preview renders both.
+    const live = await (
+      await page.request.get(`/sites/gerardyabut/${slug}`)
+    ).text();
+    expect(live).toContain("Core hero");
+    expect(live).toContain("System design");
+  });
+
+  test("a site offers only the libraries it lists", async ({ page }) => {
+    await loginAndWait(page, "editor");
+    await page.goto(`${E2E}/pages/new`);
+    const slug = `e2e-core-only-${Date.now()}`;
+    await page.getByLabel("Title").fill(`Core only ${slug}`);
+    await page.getByLabel("Slug").fill(slug);
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
+    await expect(
+      page.getByRole("link", { name: "Add Hero", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Add Portfolio/ })).toHaveCount(
+      0,
+    );
+  });
+});

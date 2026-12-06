@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import type { Field } from "./fields";
 import type { DataOf } from "./infer";
+import type { ResolvedProps } from "./resolved";
 
 export interface BlockConfig {
   key: string; // matches Component.key in the database
@@ -29,21 +30,33 @@ export type BlockProps<B extends BlockConfig> = DataOf<B["fields"]>;
 /** A block's component: a function (or async Server) component. */
 export type BlockComponent<P> = (props: P) => ReactNode | Promise<ReactNode>;
 
-export type BlockComponents<C extends Record<string, BlockConfig>> = {
-  [K in keyof C]: BlockComponent<BlockProps<C[K]>>;
+/**
+ * One component per block, its props typed from the block's config with
+ * references resolved (./resolved.ts). `T` names the shapes of the
+ * collections the library's blocks relate to.
+ */
+export type BlockComponents<
+  C extends Record<string, BlockConfig>,
+  T = object,
+> = {
+  [K in keyof C]: BlockComponent<ResolvedProps<C[K], T>>;
 };
 
-export interface BlockLibrary<C extends Record<string, BlockConfig>> {
+export interface BlockLibrary<
+  C extends Record<string, BlockConfig>,
+  T = object,
+> {
   name: string;
   configs: C;
   /** One per block, typed from its config: a mismatch doesn't compile. */
-  components: BlockComponents<C>;
+  components: BlockComponents<C, T>;
   keys: (keyof C & string)[];
 }
 
-export function defineLibrary<const C extends Record<string, BlockConfig>>(
-  library: Omit<BlockLibrary<C>, "keys">,
-): BlockLibrary<C> {
+export function defineLibrary<
+  const C extends Record<string, BlockConfig>,
+  T = object,
+>(library: Omit<BlockLibrary<C, T>, "keys">): BlockLibrary<C, T> {
   return { ...library, keys: keysOf(library.configs) };
 }
 

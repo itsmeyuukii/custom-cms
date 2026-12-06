@@ -7,8 +7,66 @@ on the same page. The portfolio's projects become a collection and its
 nav/footer details become site-wide settings, so the frontend renders
 entirely from the CMS.
 
-**Status: phases 1 to 3 of 5 done. Phase 4 (the gerardyabut library) not
+**Status: phases 1 to 4 of 5 done. Phase 5 (frontend wiring) not
 started.**
+
+Phase 4 (2026-12-07): the gerardyabut library.
+
+- **Toolkit:** `packages/blocks/src/resolved.ts` adds `ResolvedImage`,
+  `ResolvedDocument` and `ResolvedProps<B, T>`. These are a block's
+  props with references resolved: an upload is `ResolvedImage | null`,
+  and a relationship is `T[collection]` (or `ResolvedDocument`), with
+  null or dropped when missing. `defineLibrary<C, T>` and
+  `BlockComponents<C, T>` type components against them. That settles
+  phase 3's note.
+- **`packages/blocks-gerardyabut`:**
+  - It has five blocks: Portfolio Hero, Projects, Services, About and
+    Contact, keyed `gerardyabut-*`.
+  - Its components are props-only versions of the app's sections.
+    Links pass `isSafeLinkUrl` and images `isAllowedImageUrl` again when
+    rendering, as in the core blocks.
+  - `Project`/`GerardyabutTargets` type the resolved projects.
+  - `theme.css` holds the app's "Charcoal & Ember" tokens and utilities,
+    for phase 5.
+  - Every section except the hero has an optional `anchor`, so nav
+    links like `#work` keep working.
+- **CMS:** `configs.ts` merges both libraries. `registry.tsx` spreads
+  both and `satisfies Record<BlockKey, BlockComponent<never>>`, since
+  each `defineLibrary` already checks its own props. `gerardyabut`
+  allows `[...coreKeys, ...gerardyabutKeys]`; `e2e-site` now lists
+  `coreKeys` only.
+- **Decided (open question):** the Projects block shows the projects
+  picked, in that order, and nothing when none are picked. The first
+  picked project marked `featured` is shown large. "All projects when
+  none are picked" would need block-specific loading in the resolver.
+  Picking keeps the block a plain function of its data, and phase 5's
+  import picks all of them.
+
+Tests written first and failing:
+
+- `packages/blocks/src/resolved.test.ts` (type tests: missing module,
+  `defineLibrary` taking one type argument).
+- The library's `configs.test.ts` and one component test per block
+  (12 tests: missing modules).
+- `e2e/sites.spec.ts` "a page mixes a core block and a gerardyabut
+  block". Against the phase 3 build it had no "Add Portfolio Services".
+  "a site offers only the libraries it lists" passed there too, since no
+  portfolio blocks existed; it guards the new code.
+- The CMS's registry type tests (`configs.test.ts`, `infer.test.ts`,
+  `registry.test.ts`) now list or derive the seven keys.
+
+Real check on the dev database, with a scratch script, since deleted:
+
+- A temporary published project (image `/next.svg`, featured, a tag
+  and a code link) and a page whose Portfolio Projects block picked it.
+- The page API answered `gerardyabut-projects` with the project resolved
+  (`title`, `featured: true`, `image.url "/next.svg"`, `alt`).
+- The CMS preview rendered "Featured", the title, `id="work"`, the image
+  and "View code".
+- The rows were deleted and `check:content` passed.
+
+Results: toolkit 50, core 7, gerardyabut 12, CMS 211; chromium e2e 47
+passed.
 
 Phase 3 (2026-12-07): projects and resolved page blocks.
 
@@ -446,11 +504,8 @@ Each phase is one PR, test-first, and leaves `main` working.
 
 ## Open questions
 
-- **Projects block with nothing picked:** does it show all published
-  projects (featured first) or nothing? Leaning "all", decided in
-  phase 4.
-- **Ordering projects** beyond the block's picked order (a `sortOrder`
-  field?) is only needed if "all" is the answer above.
+- ~~**Projects block with nothing picked**~~: decided in phase 4. It
+  shows the projects picked, in that order, so no `sortOrder` is needed.
 - **Should the frontend revalidate on publish** (a webhook to the
   frontend's revalidate route) instead of the current 60-second
   `revalidate`? Out of scope here; worth its own small change once the

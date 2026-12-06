@@ -1,3 +1,5 @@
+import { coreKeys } from "@custom-cms/blocks-core";
+import { gerardyabutKeys } from "@custom-cms/blocks-gerardyabut";
 import { defineSite } from "./define";
 
 // apps/gerardyabut. Was `my-portfolio` (site and app folder) until
@@ -13,6 +15,8 @@ export const gerardyabut = defineSite({
   slug: "gerardyabut",
   name: "Gerard Yabut",
   collections: ["posts", "categories", "projects"],
+  // Both libraries, mixed on one page (docs/BLOCK_LIBRARIES_PLAN.md §1).
+  blocks: [...coreKeys, ...gerardyabutKeys],
   // The nav and footer (docs/BLOCK_LIBRARIES_PLAN.md §2). Public.
   settings: [
     { name: "name", type: "text", required: true },
