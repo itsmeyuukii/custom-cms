@@ -7,8 +7,54 @@ on the same page. The portfolio's projects become a collection and its
 nav/footer details become site-wide settings, so the frontend renders
 entirely from the CMS.
 
-**Status: phases 1 and 2 of 5 done. Phase 3 (projects and resolved page
-blocks) not started.**
+**Status: phases 1 to 3 of 5 done. Phase 4 (the gerardyabut library) not
+started.**
+
+Phase 3 (2026-12-07): projects and resolved page blocks.
+
+- **Projects:** `src/collections/projects.ts` has the §4 fields, with
+  "Code link"/"Live link" labels on `repoUrl`/`demoUrl`. It is registered
+  and on `gerardyabut`. Its `projects:*` permissions (Admin all three,
+  Editor create and edit) arrive by the `projects_permissions` migration
+  and the seed.
+- **Resolving:** `src/fields/replace.ts` (`replaceReferences`) is the pure
+  walk that swaps ids for what they point at, through arrays and blocks
+  items. A missing single target becomes null and a missing list item is
+  dropped; `relationships: false` resolves images only.
+  `src/sites/resolve.ts` (`resolvePageBlocks`) loads the targets: one
+  query per referenced collection (published, same site, readable) and
+  one `loadImages` (now exported from `collections/find.ts`) for block
+  and document images.
+- **Where it runs:** `pageResponse` and the CMS's preview
+  (`/sites/<site>/<slug>`) both resolve, so a block gets the same data in
+  both places. `pageResponse` takes an injectable `blocks` registry for
+  tests.
+- **Writes:** these needed nothing new. The page editor's block save
+  already runs `assertReferencesExist` with the block's fields, which
+  `references.int.test.ts` covers (missing, wrong collection, other site).
+
+Tests written first and failing:
+
+- `src/fields/replace.test.ts` (5): missing module.
+- `src/sites/resolve.int.test.ts` (3): ids came back unresolved. It
+  covers a published project with its image, a draft and another site's
+  project dropped, a single cross-site project null, and an image.
+
+Real check on the dev database:
+
+- `GET /api/v1/sites/gerardyabut/projects` answered an empty list.
+- The existing `home` page still answered 200 through the resolver.
+- `check:content` passed.
+
+Results: unit 211, integration 98, e2e 45 passed. Visual baselines
+change: `gerardyabut`'s sidebar lists Projects, and Roles lists the new
+permissions.
+
+**For phase 4:** a block's props type a relationship as an id and an
+upload as a string, but resolved data holds objects. The library's
+components need props typed from the resolved shape: a
+`ResolvedProps<B>` mapping relationship → document JSON and upload →
+image or null.
 
 Phase 2 (2026-12-07): site settings.
 

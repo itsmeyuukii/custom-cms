@@ -84,6 +84,9 @@ async function main() {
       label: "Assign roles to users",
       group: "Administration",
     },
+    { key: "projects:create", label: "Create projects", group: "Projects" },
+    { key: "projects:edit", label: "Edit projects", group: "Projects" },
+    { key: "projects:delete", label: "Delete projects", group: "Projects" },
     { key: "sites:manage", label: "Manage site settings", group: "Sites" },
     { key: "sites:settings", label: "Edit site details", group: "Sites" },
   ];
@@ -146,6 +149,8 @@ async function main() {
       "categories:create",
       "categories:edit",
       "media:upload",
+      "projects:create",
+      "projects:edit",
       "sites:settings",
     ],
   );

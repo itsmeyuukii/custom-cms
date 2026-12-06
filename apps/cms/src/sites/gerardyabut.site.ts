@@ -12,7 +12,7 @@ const link = [
 export const gerardyabut = defineSite({
   slug: "gerardyabut",
   name: "Gerard Yabut",
-  collections: ["posts", "categories"],
+  collections: ["posts", "categories", "projects"],
   // The nav and footer (docs/BLOCK_LIBRARIES_PLAN.md §2). Public.
   settings: [
     { name: "name", type: "text", required: true },

@@ -482,12 +482,17 @@ published content. The handlers are in `src/sites/api.ts`.
 ```
 GET /api/v1/sites/<site>                       the site's name, domain and settings
 GET /api/v1/sites/<site>/pages                 list a site's published pages
-GET /api/v1/sites/<site>/pages/<slug>          one published page, blocks resolved
+GET /api/v1/sites/<site>/pages/<slug>          one published page, blocks resolved (references too, below)
 GET /api/v1/sites/<site>/<collection>          ?page ?pageSize ?where ?populate
 GET /api/v1/sites/<site>/<collection>/<slug>   ?populate
 ```
 
-An unknown site is `404 SITE_NOT_FOUND`; a collection the site doesn't
+A page's blocks come with their references resolved
+([BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md) §5): a relationship
+becomes the published document on the same site (with its own images),
+and an upload becomes `{ id, url, alt, filename, mimeType, size }`. A
+missing target is `null` or dropped from a list. An unknown site is
+`404 SITE_NOT_FOUND`; a collection the site doesn't
 have is `404 COLLECTION_NOT_FOUND`, the same as an unknown one. The
 unscoped routes below (`/api/v1/pages/...`, `/api/v1/<collection>/...`)
 were removed in MULTI_SITE_PLAN phase 5 and now 404. The CMS's own

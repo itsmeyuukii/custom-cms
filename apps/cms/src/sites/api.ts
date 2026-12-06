@@ -8,12 +8,14 @@ import { listDocuments, populateDocuments } from "@/collections/find";
 import { parseListQuery, parsePopulate } from "@/collections/query";
 import { collectionRegistry } from "@/collections/registry";
 import type { CollectionConfig } from "@/collections/types";
+import type { BlockConfig } from "@/components/blocks/define";
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { auth } from "@/lib/auth";
 import { parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import type { SiteConfig } from "./define";
 import { findPublishedPage, listPublishedPages } from "./pages";
+import { resolvePageBlocks } from "./resolve";
 import { getSiteConfig, siteRegistry } from "./registry";
 import { readSiteSettings } from "./settings";
 import { findSiteId } from "./site";
@@ -21,6 +23,7 @@ import { findSiteId } from "./site";
 type Registries = {
   sites?: Record<string, SiteConfig>;
   collections?: Record<string, CollectionConfig>;
+  blocks?: Readonly<Record<string, BlockConfig>>;
 };
 
 /** The site, its row's id (null before its first write), or a 404. */
@@ -91,19 +94,34 @@ export async function pagesListResponse(
   return apiSuccess(pages, { page, pageSize, total });
 }
 
+/**
+ * One published page, its blocks' references resolved
+ * (docs/BLOCK_LIBRARIES_PLAN.md §5): a frontend renders it from this
+ * response alone.
+ */
 export async function pageResponse(
   siteSlug: string,
   slug: string,
-  { sites = siteRegistry }: Registries = {},
+  { sites = siteRegistry, collections, blocks }: Registries = {},
 ) {
   const resolved = await resolveSite(siteSlug, sites);
   if (resolved.error) return resolved.error;
 
-  const page = resolved.siteId
-    ? await findPublishedPage(resolved.siteId, slug)
-    : null;
-  if (!page) return apiError("PAGE_NOT_FOUND", "Page not found", 404);
-  return apiSuccess(page);
+  const siteId = resolved.siteId;
+  const page = siteId ? await findPublishedPage(siteId, slug) : null;
+  if (!siteId || !page) {
+    return apiError("PAGE_NOT_FOUND", "Page not found", 404);
+  }
+  const session = await auth();
+  return apiSuccess({
+    ...page,
+    blocks: await resolvePageBlocks(page.blocks, {
+      siteId,
+      roleSlugs: session?.user?.roleSlugs,
+      registry: blocks,
+      collections,
+    }),
+  });
 }
 
 export async function documentsListResponse(
