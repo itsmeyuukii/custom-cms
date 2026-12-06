@@ -4,9 +4,9 @@
 
 import { describe, expectTypeOf, it } from "vitest";
 import type { DataOf } from "./infer";
-import { cardGrid } from "@/components/blocks/card-grid.config";
+import { cardGrid } from "@custom-cms/blocks-core";
 import type { BlockProps } from "@/components/blocks/configs";
-import { hero } from "@/components/blocks/hero.config";
+import { hero } from "@custom-cms/blocks-core";
 import type { Field } from "./types";
 
 /** Infers like defineCollection does: a `const` type parameter, no `as const`. */

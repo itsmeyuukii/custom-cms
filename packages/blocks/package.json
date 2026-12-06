@@ -1,0 +1,33 @@
+{
+  "name": "@custom-cms/blocks",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Block toolkit: field types, defineBlock, defineLibrary and BlockRenderer (docs/BLOCK_LIBRARIES_PLAN.md)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./renderer": "./src/BlockRenderer.tsx"
+  },
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19",
+    "@vitejs/plugin-react": "^6.2.1",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.5",
+    "jsdom": "^29.1.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}

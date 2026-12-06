@@ -1,4 +1,4 @@
-import { defineBlock } from "./define";
+import { defineBlock } from "@custom-cms/blocks";
 
 export const cardGrid = defineBlock({
   key: "card-grid",

@@ -1,6 +1,5 @@
-import { isAllowedImageUrl } from "@/lib/url-safety";
+import { isAllowedImageUrl, type BlockProps } from "@custom-cms/blocks";
 import type { cardGrid } from "./card-grid.config";
-import type { BlockProps } from "./configs";
 
 type CardGridProps = BlockProps<typeof cardGrid>;
 

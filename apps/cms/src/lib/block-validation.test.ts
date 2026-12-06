@@ -3,8 +3,8 @@
 // messages are the ones editors have seen since block validation shipped.
 
 import { describe, expect, it } from "vitest";
-import { cardGrid } from "@/components/blocks/card-grid.config";
-import { hero } from "@/components/blocks/hero.config";
+import { cardGrid } from "@custom-cms/blocks-core";
+import { hero } from "@custom-cms/blocks-core";
 import {
   assertValidBlock,
   MAX_BLOCK_DATA_BYTES,

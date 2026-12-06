@@ -7,7 +7,48 @@ on the same page. The portfolio's projects become a collection and its
 nav/footer details become site-wide settings, so the frontend renders
 entirely from the CMS.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 of 5 done. Phase 2 (site settings) not started.**
+
+Phase 1 (2026-12-07): the blocks moved into workspace packages
+(`workspaces: ["apps/*", "packages/*"]`).
+
+- **`packages/blocks` (`@custom-cms/blocks`)** holds:
+  - the field types (`src/fields.ts`, from `apps/cms/src/fields/types.ts`)
+  - `DataOf` (`src/infer.ts`). It now takes the block registry as a
+    parameter, so the package needs no registry; the CMS's
+    `fields/infer.ts` passes its own.
+  - the URL rules (`src/url-safety.ts`), which block components use
+  - `defineBlock`, `defineLibrary`, `keysOf`, and `mergeConfigs`, which
+    throws on a key in two libraries
+  - at `@custom-cms/blocks/renderer`, a `BlockRenderer` that takes the
+    registry as a prop
+- **`packages/blocks-core`** holds Hero and Card Grid. Their configs and
+  `coreKeys` are at the package root, with no React, for server code.
+  The `core` library is at `/components`.
+- **The CMS** keeps its old import paths as re-exports, so nothing else
+  changed. `configs.ts` is `mergeConfigs(coreConfigs)`, and
+  `registry.tsx` spreads `core.components`.
+
+Deviations:
+
+- Block components are typed as functions (`BlockComponent<P>`), not
+  `ComponentType`. A class component's `defaultProps` stops a mixed
+  registry from typing without `any`.
+- The admin-only `RelationshipOption`/`MediaOption` stayed in the CMS,
+  because they need Prisma's `ContentStatus`.
+- There is no `transpilePackages`: this Next.js version compiles
+  workspace packages itself.
+- The CMS's `globals.css` has `@source "../../../../packages"`, so
+  Tailwind scans the libraries. The built CSS has CardGrid-only classes
+  such as `lg:grid-cols-3`.
+
+Tests written first, which failed on the missing modules:
+`packages/blocks/src/define.test.ts` (library keys, merge, duplicate
+key) and `BlockRenderer.test.tsx` (passed registry, unknown key).
+
+Results: the CMS has 203 unit tests, the toolkit 47 and core 7. That is
+the previous 252 plus the 5 new ones. Integration: 87 passed. Chromium
+e2e: 44 passed, 1 skipped.
 
 This is the "CMS wiring" follow-up that
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) leaves out of scope,
