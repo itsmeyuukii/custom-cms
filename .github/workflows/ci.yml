@@ -96,5 +96,9 @@ jobs:
       # the CMS's `next start`.
       - run: npx tsx prisma/import-portfolio.ts
         working-directory: apps/cms
+        # The e2e specs created `e2e-site` rows; register that site so the
+        # import's closing content check doesn't call them orphaned.
+        env:
+          CMS_E2E_SITE: "1"
       - run: npm run e2e
         working-directory: apps/gerardyabut
