@@ -5,8 +5,13 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
+/** A slug no other test uses, for a site that has no row yet. */
+export function uniqueSiteSlug() {
+  return `test-${randomUUID()}`;
+}
+
 export function createSite() {
-  return prisma.site.create({ data: { slug: `test-${randomUUID()}` } });
+  return prisma.site.create({ data: { slug: uniqueSiteSlug() } });
 }
 
 /**

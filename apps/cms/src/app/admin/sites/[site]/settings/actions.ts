@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { type FormState, toFormState, UserError } from "@/lib/form-errors";
 import { requirePermission } from "@/lib/rbac";
+import { parseFormData } from "@/fields/formData";
 import { parseSiteDomain } from "@/sites/domain";
 import { siteHref } from "@/sites/nav";
 import { getSiteConfig } from "@/sites/registry";
+import { saveSiteSettings } from "@/sites/settings";
 import { setSiteDomain } from "@/sites/site";
 
 /** docs/MULTI_SITE_PLAN.md §4. `siteSlug` is bound by the settings page. */
@@ -24,6 +26,26 @@ export async function updateSiteDomain(
     if (!parsed.ok) throw new UserError(parsed.message);
 
     await setSiteDomain(siteSlug, parsed.domain);
+    revalidatePath(siteHref(siteSlug, "settings"));
+  });
+}
+
+/**
+ * docs/BLOCK_LIBRARIES_PLAN.md §2: the site's details, built from its
+ * config's `settings` fields. `siteSlug` is bound by the settings page.
+ */
+export async function updateSiteSettings(
+  siteSlug: string,
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requirePermission("sites:settings");
+  const site = getSiteConfig(siteSlug);
+  if (!site?.settings) throw new Error(`Site "${siteSlug}" has no settings`);
+  const fields = site.settings;
+
+  return toFormState(async () => {
+    await saveSiteSettings(siteSlug, parseFormData(fields, formData));
     revalidatePath(siteHref(siteSlug, "settings"));
   });
 }

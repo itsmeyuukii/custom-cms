@@ -480,6 +480,7 @@ model rather than the `WRITE_ROLES` enum this API doesn't otherwise need.
 published content. The handlers are in `src/sites/api.ts`.
 
 ```
+GET /api/v1/sites/<site>                       the site's name, domain and settings
 GET /api/v1/sites/<site>/pages                 list a site's published pages
 GET /api/v1/sites/<site>/pages/<slug>          one published page, blocks resolved
 GET /api/v1/sites/<site>/<collection>          ?page ?pageSize ?where ?populate

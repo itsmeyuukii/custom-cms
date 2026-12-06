@@ -135,9 +135,11 @@ enum ContentStatus {
 // written to the site (ensureSite). No cascade to its content: removing
 // a site from code must not delete what was written for it.
 model Site {
-  id     String  @id @default(cuid())
-  slug   String  @unique // matches SiteConfig.slug
-  domain String? // e.g. "https://example.dev", set per environment
+  id       String  @id @default(cuid())
+  slug     String  @unique // matches SiteConfig.slug
+  domain   String? // e.g. "https://example.dev", set per environment
+  /// Values for the site config's `settings` fields (docs/BLOCK_LIBRARIES_PLAN.md §2).
+  settings Json?
 
   pages     Page[]
   documents Document[]

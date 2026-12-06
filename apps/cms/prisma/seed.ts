@@ -85,6 +85,7 @@ async function main() {
       group: "Administration",
     },
     { key: "sites:manage", label: "Manage site settings", group: "Sites" },
+    { key: "sites:settings", label: "Edit site details", group: "Sites" },
   ];
 
   const permissions = new Map<string, { id: string }>();
@@ -145,6 +146,7 @@ async function main() {
       "categories:create",
       "categories:edit",
       "media:upload",
+      "sites:settings",
     ],
   );
   const viewerRole = await upsertSystemRole(

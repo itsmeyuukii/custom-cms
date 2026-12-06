@@ -12,6 +12,7 @@ import {
   documentsListResponse,
   pageResponse,
   pagesListResponse,
+  siteResponse,
 } from "./api";
 import { defineSite } from "./define";
 
@@ -33,7 +34,12 @@ beforeAll(async () => {
   a = await createSite();
   b = await createSite();
   sites = {
-    [a.slug]: defineSite({ slug: a.slug, name: "A", collections: ["posts"] }),
+    [a.slug]: defineSite({
+      slug: a.slug,
+      name: "A",
+      collections: ["posts"],
+      settings: [{ name: "email", type: "text" }],
+    }),
     [b.slug]: defineSite({
       slug: b.slug,
       name: "B",
@@ -46,6 +52,10 @@ beforeAll(async () => {
       collections: ["posts"],
     }),
   };
+  await prisma.site.update({
+    where: { id: a.id },
+    data: { domain: "https://a.example.dev", settings: { email: "a@x.dev" } },
+  });
   authorId = (
     await prisma.user.create({ data: { email: `api-${tag}@test.invalid` } })
   ).id;
@@ -220,5 +230,34 @@ describe("sites", () => {
     ).toBe(0);
     expect((await pageResponse(slug, "home", { sites })).status).toBe(404);
     expect(await prisma.site.count({ where: { slug } })).toBe(0);
+  });
+});
+
+// docs/BLOCK_LIBRARIES_PLAN.md §2: a site's own details, for its
+// frontend's nav and footer.
+describe("site", () => {
+  it("answers with the site's name, domain and settings", async () => {
+    expect(await body(await siteResponse(a.slug, { sites }))).toEqual({
+      status: 200,
+      json: {
+        data: {
+          slug: a.slug,
+          name: "A",
+          domain: "https://a.example.dev",
+          settings: { email: "a@x.dev" },
+        },
+      },
+    });
+  });
+
+  it("answers null settings for a site with no row", async () => {
+    const slug = `unwritten-${tag}`;
+    expect((await body(await siteResponse(slug, { sites }))).json.data).toEqual(
+      { slug, name: "Unwritten", domain: null, settings: null },
+    );
+  });
+
+  it("answers an unknown site with SITE_NOT_FOUND", async () => {
+    expect((await siteResponse("nope", { sites })).status).toBe(404);
   });
 });

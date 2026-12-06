@@ -15,6 +15,7 @@ import { prisma } from "./prisma";
 import { describeMissing, missingReferences } from "./references";
 import type { SiteConfig } from "@/sites/define";
 import { getSiteConfig, siteRegistry } from "@/sites/registry";
+import { validateSiteSettings } from "@/sites/settings";
 
 export type ContentProblem =
   | {
@@ -61,7 +62,8 @@ type ProblemTarget =
  * references a document that doesn't exist (docs/RELATIONSHIPS_PLAN.md
  * §6). References are only checked on rows that pass validation. Also
  * every Site row whose site is no longer in code, and every document in a
- * collection its site doesn't have (docs/MULTI_SITE_PLAN.md §6).
+ * collection its site doesn't have (docs/MULTI_SITE_PLAN.md §6), and
+ * every site's stored settings (docs/BLOCK_LIBRARIES_PLAN.md §2).
  */
 export async function checkStoredContent({
   sites = siteRegistry,
@@ -70,8 +72,8 @@ export async function checkStoredContent({
 
   // Site row id → its config, or null when the site is gone from code.
   const siteConfigs = new Map<string, SiteConfig | null>();
-  for (const row of await prisma.site.findMany({
-    select: { id: true, slug: true },
+  for (const { settings, ...row } of await prisma.site.findMany({
+    select: { id: true, slug: true, settings: true },
     orderBy: { slug: "asc" },
   })) {
     const site = getSiteConfig(row.slug, sites);
@@ -82,6 +84,15 @@ export async function checkStoredContent({
         ...row,
         message: `Site "${row.slug}" is not in the site registry: its pages and documents are orphaned`,
       });
+    } else if (settings !== null) {
+      const result = validateSiteSettings(site, settings);
+      if (!result.ok) {
+        problems.push({
+          kind: "site",
+          ...row,
+          message: `Settings: ${result.message}`,
+        });
+      }
     }
   }
   // Every reference, with the row it came from; checked in one pass.

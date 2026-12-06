@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkStoredContent } from "./content-check";
 import { defineSite } from "@/sites/define";
-import { createSite, deleteSites } from "@/test/site-fixtures";
+import { createSite, deleteSites, uniqueSiteSlug } from "@/test/site-fixtures";
 import { prisma } from "./prisma";
 
 const tag = randomUUID();
@@ -187,6 +187,8 @@ describe("checkStoredContent sites", () => {
     knownSlug: "",
     orphan: "",
     orphanSlug: "",
+    badSettings: "",
+    badSettingsSlug: "",
     doc: "",
   };
 
@@ -198,6 +200,13 @@ describe("checkStoredContent sites", () => {
       knownSlug: known.slug,
       orphan: orphan.id,
       orphanSlug: orphan.slug,
+    });
+    const badSettings = await prisma.site.create({
+      data: { slug: uniqueSiteSlug(), settings: { email: 42 } },
+    });
+    Object.assign(made, {
+      badSettings: badSettings.id,
+      badSettingsSlug: badSettings.slug,
     });
     made.doc = (
       await prisma.document.create({
@@ -212,7 +221,7 @@ describe("checkStoredContent sites", () => {
   });
 
   afterAll(async () => {
-    await deleteSites([made.known, made.orphan]);
+    await deleteSites([made.known, made.orphan, made.badSettings]);
   });
 
   const check = () =>
@@ -222,6 +231,12 @@ describe("checkStoredContent sites", () => {
           slug: made.knownSlug,
           name: "Known",
           collections: ["posts"],
+        }),
+        [made.badSettingsSlug]: defineSite({
+          slug: made.badSettingsSlug,
+          name: "Bad settings",
+          collections: [],
+          settings: [{ name: "email", type: "text" }],
         }),
       },
     });
@@ -244,5 +259,15 @@ describe("checkStoredContent sites", () => {
       message: `Collection "categories" is not on site "${made.knownSlug}"`,
     });
     expect(problems.map((p) => p.id)).not.toContain(made.known);
+  });
+
+  // docs/BLOCK_LIBRARIES_PLAN.md §2.
+  it("reports a site whose stored settings fail its config", async () => {
+    expect(await check()).toContainEqual({
+      kind: "site",
+      id: made.badSettings,
+      slug: made.badSettingsSlug,
+      message: expect.stringMatching(/^Settings: email: /),
+    });
   });
 });
