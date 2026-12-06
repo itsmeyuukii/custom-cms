@@ -13,6 +13,7 @@ import { SiteNav, type SiteNavSite } from "./site-nav";
 const sites: SiteNavSite[] = Object.values(siteRegistry).map((site) => ({
   slug: site.slug,
   name: site.name,
+  hasSettings: site.settings !== undefined,
   collections: site.collections.map((slug) => {
     const config = collectionRegistry[slug];
     return { slug, label: config.labelPlural ?? `${config.label}s` };
@@ -25,11 +26,17 @@ export default async function AdminLayout({
   children: ReactNode;
 }) {
   const session = await auth();
-  const [canManageRoles, canManageUsers, canManageSites] = await Promise.all(
-    (["roles:manage", "users:manage", "sites:manage"] as const).map((key) =>
-      hasPermission(session?.user?.roleSlugs, key),
-    ),
-  );
+  const [canManageRoles, canManageUsers, canManageSites, canEditSiteDetails] =
+    await Promise.all(
+      (
+        [
+          "roles:manage",
+          "users:manage",
+          "sites:manage",
+          "sites:settings",
+        ] as const
+      ).map((key) => hasPermission(session?.user?.roleSlugs, key)),
+    );
 
   return (
     <SidebarLayout
@@ -40,7 +47,11 @@ export default async function AdminLayout({
           <SidebarSection>
             <SidebarItem href="/admin">Dashboard</SidebarItem>
           </SidebarSection>
-          <SiteNav sites={sites} canManageSites={canManageSites} />
+          <SiteNav
+            sites={sites}
+            canManageSites={canManageSites}
+            canEditSiteDetails={canEditSiteDetails}
+          />
           <SidebarSection>
             <SidebarItem href="/admin/media">Media</SidebarItem>
             {canManageRoles && (

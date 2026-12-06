@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import type { SiteConfig } from "./define";
 import { findPublishedPage, listPublishedPages } from "./pages";
 import { getSiteConfig, siteRegistry } from "./registry";
+import { readSiteSettings } from "./settings";
 import { findSiteId } from "./site";
 
 type Registries = {
@@ -187,4 +188,29 @@ export async function documentResponse(
     { collections },
   );
   return apiSuccess(json);
+}
+
+/**
+ * The site's own details (docs/BLOCK_LIBRARIES_PLAN.md §2): name, domain
+ * and settings, null until something is saved. Public, like every read:
+ * settings are declared as public in the site config.
+ */
+export async function siteResponse(
+  siteSlug: string,
+  { sites = siteRegistry }: Registries = {},
+) {
+  const site = getSiteConfig(siteSlug, sites);
+  if (!site) {
+    return apiError("SITE_NOT_FOUND", `Unknown site: "${siteSlug}"`, 404);
+  }
+  const row = await prisma.site.findUnique({
+    where: { slug: site.slug },
+    select: { domain: true },
+  });
+  return apiSuccess({
+    slug: site.slug,
+    name: site.name,
+    domain: row?.domain ?? null,
+    settings: await readSiteSettings(site.slug),
+  });
 }

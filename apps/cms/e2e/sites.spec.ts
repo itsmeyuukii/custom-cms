@@ -135,13 +135,13 @@ test.describe("site settings", () => {
     const domain = page.getByLabel("Domain");
 
     await domain.fill("http://e2e.example.dev");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
       "Domain must be an https:// address",
     );
 
     await domain.fill("https://e2e.example.dev/");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
     await page.reload();
     await expect(domain).toHaveValue("https://e2e.example.dev");
@@ -159,8 +159,36 @@ test.describe("site settings", () => {
     );
   });
 
-  test("an editor can't open the site settings", async ({ page }) => {
+  // docs/BLOCK_LIBRARIES_PLAN.md §2: site details (sites:settings) are an
+  // editor's to change; the domain (sites:manage) stays an admin's.
+  test("an editor edits the site details, not the domain", async ({ page }) => {
     await loginAndWait(page, "editor");
+    await page.goto(`${E2E}/pages`);
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: "Settings" })
+      .click();
+    await expect(page).toHaveURL(`${E2E}/settings`);
+    await expect(page.getByLabel("Domain")).toHaveCount(0);
+
+    const email = `e2e-${Date.now()}@example.dev`;
+    const details = page.locator('form:has(input[name="email"])');
+    await details
+      .getByRole("textbox", { name: "Name", exact: true })
+      .fill("E2E Person");
+    await details.getByRole("textbox", { name: "Email" }).fill(email);
+    await details.getByRole("button", { name: "Save details" }).click();
+    await expect(details.getByText("Saved.")).toBeVisible();
+
+    const api = await page.request.get("/api/v1/sites/e2e-site");
+    expect((await api.json()).data.settings).toEqual({
+      name: "E2E Person",
+      email,
+    });
+  });
+
+  test("a viewer can't open the site settings", async ({ page }) => {
+    await loginAndWait(page, "viewer");
     await page.goto(`${E2E}/pages`);
     await expect(
       page.getByRole("navigation").getByRole("link", { name: "Settings" }),

@@ -7,7 +7,47 @@ on the same page. The portfolio's projects become a collection and its
 nav/footer details become site-wide settings, so the frontend renders
 entirely from the CMS.
 
-**Status: phase 1 of 5 done. Phase 2 (site settings) not started.**
+**Status: phases 1 and 2 of 5 done. Phase 3 (projects and resolved page
+blocks) not started.**
+
+Phase 2 (2026-12-07): site settings.
+
+- **Data:** `Site.settings` (JSONB) and the `sites:settings` permission
+  ("Edit site details", admin and editor) arrive in one migration,
+  `20261206164117_site_settings`; the seed has the permission too.
+  `SiteConfig` gains `settings?: readonly Field[]`. `gerardyabut` declares
+  name, role, location, contact email, nav links and social links;
+  `e2e-site` declares name and email.
+- **Code:** `src/sites/settings.ts` has `validateSiteSettings` (the
+  collection validator, `fieldsToZod`), `readSiteSettings` (never writes)
+  and `saveSiteSettings` (upserts the row).
+- **Admin:** `/admin/sites/<site>/settings` shows the domain form to
+  `sites:manage` and a "Site details" form built with `FieldInput` to
+  `sites:settings`, when the site declares settings. Its action
+  (`updateSiteSettings`) checks the permission before anything else. The
+  sidebar's Settings link follows the same rule, so editors now see it.
+- **API:** `GET /api/v1/sites/<site>` (`siteResponse` in `src/sites/api.ts`)
+  answers `{ slug, name, domain, settings }`, with `settings: null` before
+  anything is saved.
+- **Content check:** `checkStoredContent` reports a site whose stored
+  settings fail its config (`kind: "site"`, `Settings: <path>: ...`).
+
+Tests written first and failing:
+
+- `src/sites/settings.test.ts` and `settings.int.test.ts`: missing module.
+- `api.int.test.ts` "site" and the content-check settings test: missing
+  column.
+
+The e2e tests changed in `e2e/sites.spec.ts` ("an editor edits the site
+details, not the domain", "a viewer can't open the site settings") were
+written before the code but not run against the old build.
+
+Real check on the dev database: `GET /api/v1/sites/gerardyabut` answered
+`{"slug":"gerardyabut","name":"Gerard Yabut","domain":null,"settings":null}`,
+an unknown site `SITE_NOT_FOUND`, and `check:content` passed.
+
+Results: unit 206 (3 new), integration 95 (8 new), e2e 45 passed. The admin's visual
+baselines change, since editors now see Settings.
 
 Phase 1 (2026-12-07): the blocks moved into workspace packages
 (`workspaces: ["apps/*", "packages/*"]`).

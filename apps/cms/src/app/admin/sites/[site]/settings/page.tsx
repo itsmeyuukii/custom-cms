@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
+import { mediaOptions } from "@/collections/options";
+import { FieldInput } from "@/fields/FieldInput";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,12 +13,14 @@ import {
   Label,
 } from "@/components/ui/fieldset";
 import { Input } from "@/components/ui/input";
+import { Text } from "@/components/ui/text";
 import { requireSite } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
-import { updateSiteDomain } from "./actions";
+import { updateSiteDomain, updateSiteSettings } from "./actions";
 
-// docs/MULTI_SITE_PLAN.md §4: a site's per-environment setting, its
-// domain, used for "View live" links.
+// A site's settings page: its domain, used for "View live" links
+// (docs/MULTI_SITE_PLAN.md §4, sites:manage), and the site-wide details
+// its frontend shows (docs/BLOCK_LIBRARIES_PLAN.md §2, sites:settings).
 export default async function SiteSettings({
   params,
 }: {
@@ -24,45 +28,90 @@ export default async function SiteSettings({
 }) {
   const site = requireSite((await params).site);
   const session = await auth();
-  if (!(await hasPermission(session?.user?.roleSlugs, "sites:manage"))) {
+  const [canManage, canEditDetails] = await Promise.all([
+    hasPermission(session?.user?.roleSlugs, "sites:manage"),
+    hasPermission(session?.user?.roleSlugs, "sites:settings"),
+  ]);
+  const showDetails = canEditDetails && site.settings !== undefined;
+  if (!canManage && !showDetails) {
     redirect(siteHref(site.slug, "pages"));
   }
 
   const row = await prisma.site.findUnique({
     where: { slug: site.slug },
-    select: { domain: true },
+    select: { domain: true, settings: true },
   });
+  const details =
+    row?.settings && typeof row.settings === "object"
+      ? (row.settings as Record<string, unknown>)
+      : {};
+  const media =
+    showDetails && site.settings
+      ? await mediaOptions(site.settings, details)
+      : [];
 
   return (
-    <div className="max-w-md">
+    <div className="max-w-2xl">
       <h1 className="text-2xl font-semibold text-zinc-900">
         {site.name} settings
       </h1>
-      <ActionForm
-        action={updateSiteDomain.bind(null, site.slug)}
-        successMessage="Saved."
-        className="mt-6"
-      >
-        <FieldGroup>
-          <Field>
-            <Label htmlFor="domain">Domain</Label>
-            <Description>
-              Where this site&apos;s frontend is deployed, e.g.
-              https://example.dev. Used for &quot;View live&quot; links. Leave
-              empty to clear.
-            </Description>
-            <Input
-              id="domain"
-              name="domain"
-              defaultValue={row?.domain ?? ""}
-              placeholder="https://example.dev"
-            />
-          </Field>
-        </FieldGroup>
-        <Button type="submit" className="mt-6">
-          Save
-        </Button>
-      </ActionForm>
+
+      {canManage && (
+        <ActionForm
+          action={updateSiteDomain.bind(null, site.slug)}
+          successMessage="Saved."
+          className="mt-6 max-w-md"
+        >
+          <FieldGroup>
+            <Field>
+              <Label htmlFor="domain">Domain</Label>
+              <Description>
+                Where this site&apos;s frontend is deployed, e.g.
+                https://example.dev. Used for &quot;View live&quot; links. Leave
+                empty to clear.
+              </Description>
+              <Input
+                id="domain"
+                name="domain"
+                defaultValue={row?.domain ?? ""}
+                placeholder="https://example.dev"
+              />
+            </Field>
+          </FieldGroup>
+          <Button type="submit" className="mt-6">
+            Save
+          </Button>
+        </ActionForm>
+      )}
+
+      {showDetails && site.settings && (
+        <section className="mt-10">
+          <h2 className="font-semibold text-zinc-900">Site details</h2>
+          <Text>
+            Shown on every page of the site (nav, footer), and public through
+            the API.
+          </Text>
+          <ActionForm
+            action={updateSiteSettings.bind(null, site.slug)}
+            successMessage="Saved."
+            className="mt-4"
+          >
+            <FieldGroup>
+              {site.settings.map((field) => (
+                <FieldInput
+                  key={field.name}
+                  field={field}
+                  defaultValue={details[field.name]}
+                  media={media}
+                />
+              ))}
+            </FieldGroup>
+            <Button type="submit" className="mt-6">
+              Save details
+            </Button>
+          </ActionForm>
+        </section>
+      )}
     </div>
   );
 }
