@@ -19,6 +19,8 @@ restructuring into a monorepo — the CMS moves to `apps/cms/`, plus one
 or more separate frontend "site" apps consuming its REST API, run
 together locally via Turborepo), [COLLECTIONS_PLAN.md](COLLECTIONS_PLAN.md)
 (design for the Payload-style Collections system),
+[BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md) (block libraries as
+workspace packages, the portfolio sections as CMS blocks),
 [MEDIA_PLAN.md](MEDIA_PLAN.md) (design for the media upload flow,
 Vercel Blob-backed),
 [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md) (design for a shared admin
@@ -230,6 +232,15 @@ default sequence, not a locked contract.
     `apps/gerardyabut` as its own Vercel project. Comes before the
     portfolio's own content types and new design, which get their own
     plan, scoped to `my-portfolio` from the start.
+17. **Block libraries** — design in [BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md).
+    Depends on item 16 (blocks are allowed per site) and is the
+    CMS-wiring follow-up that [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md)
+    names (P3 item 11 below). Blocks move into
+    workspace packages, one per library (`blocks-core` for Hero/Card
+    Grid, `blocks-gerardyabut` for the portfolio sections), which a site
+    mixes in its config. Adds site-wide settings, a `projects`
+    collection, and page blocks with resolved references in the API, so
+    `apps/gerardyabut` renders entirely from the CMS.
 
 Reasoning for that order, and everything after it, follows.
 
