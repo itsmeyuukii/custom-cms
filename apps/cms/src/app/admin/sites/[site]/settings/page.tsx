@@ -17,6 +17,7 @@ import { Text } from "@/components/ui/text";
 import { requireSite } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
 import { updateSiteDomain, updateSiteSettings } from "./actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 // A site's settings page: its domain, used for "View live" links
 // (docs/MULTI_SITE_PLAN.md §4, sites:manage), and the site-wide details
@@ -52,6 +53,12 @@ export default async function SiteSettings({
 
   return (
     <div className="max-w-2xl">
+      <Breadcrumbs
+        items={[
+          { label: site.name, href: siteHref(site.slug, "pages") },
+          { label: "Settings" },
+        ]}
+      />
       <h1 className="text-2xl font-semibold text-fg">{site.name} settings</h1>
 
       {canManage && (

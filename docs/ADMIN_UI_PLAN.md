@@ -6,10 +6,48 @@ A page is edited as one form, with its blocks inline, saved as a draft
 or published. The layout is modelled on Payload CMS's admin, in light
 and dark.
 
-**Status: phase 1 of 5 done. Phase 2 (shell, dashboard and list views)
-not started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
+**Status: phases 1 and 2 of 5 done. Phase 3 (field controls and admin
+hints) not started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
 (done): its components in `src/components/ui/` stay, restyled through
 theme tokens.
+
+Phase 2 (2026-12-07): shell, dashboard and list views.
+
+- `src/sites/admin-list.ts`:
+  - `parseAdminList` and `listHref` handle `?q=&status=&page=`.
+  - `listPages` and `listDocuments` (20 per page, newest edit first)
+    search the title or slug, ignoring case. A document's title field
+    is JSON, so searching it is case-sensitive.
+- `components/admin/ListView.tsx` is used by Pages and every
+  collection. It has search, a status filter, results count, table and
+  pagination, as a plain GET form. Collection lists now show each
+  document's title, not its slug.
+- **Navigation:**
+  - `components/ui/breadcrumbs.tsx` is on every admin page.
+  - `components/ui/sidebar-group.tsx` gives collapsible groups (Sites
+    or Content, Site, Library, Admin), remembered in `localStorage` via
+    `useSyncExternalStore`. The sidebar `<nav>` is labelled "Sidebar".
+- **Dashboard:** one card per site section (Pages, then each
+  collection), with count, last three edits and "+ Create new" when
+  permitted.
+- **Deviations:**
+  - `SidebarLayout` had no mobile drawer (the plan assumed one), so
+    phase 2 adds it.
+  - The sidebar doesn't collapse to icons, as there's no icon set yet.
+  - Breadcrumbs sit at the top of each page rather than in the top bar.
+    That's simpler, since each page knows its own trail.
+  - A `scrim` token was added for the drawer's backdrop.
+- **Tests written first and failing:**
+  - `sites/admin-list.test.ts` (6) and `sites/admin-list.int.test.ts`
+    (5) (missing module);
+  - `breadcrumbs.test.tsx`, `ListView.test.tsx` and
+    `sidebar-group.test.tsx` (6, missing modules).
+- **E2E:**
+  - New `e2e/admin-shell.spec.ts`: filters in the URL, breadcrumbs, a
+    collapsed group staying collapsed, the drawer, dashboard cards.
+  - `pages`, `posts` and `sites` specs now search for the row they
+    created instead of assuming page 1, and target the sidebar by name.
+  - The full chromium suite passed locally: 54, plus 1 skipped.
 
 Phase 1 (2026-12-07): theme tokens and dark mode.
 

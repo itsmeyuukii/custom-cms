@@ -29,12 +29,12 @@ test.describe("sites in the admin", () => {
       ids.push(page.url().split("/").pop()!);
     }
 
-    await page.goto(`${PORTFOLIO}/pages`);
+    await page.goto(`${PORTFOLIO}/pages?q=${slug}`);
     const rows = page.getByRole("row").filter({ hasText: `/${slug}` });
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(`Portfolio ${slug}`);
 
-    await page.goto(`${E2E}/pages`);
+    await page.goto(`${E2E}/pages?q=${slug}`);
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(`E2E site ${slug}`);
 
@@ -58,7 +58,7 @@ test.describe("sites in the admin", () => {
   }) => {
     await loginAndWait(page, "editor");
     await page.goto(`${PORTFOLIO}/c/posts`);
-    const nav = page.getByRole("navigation");
+    const nav = page.getByRole("navigation", { name: "Sidebar" });
     await expect(nav.getByRole("link", { name: "Categories" })).toBeVisible();
 
     await nav.getByRole("button", { name: /Gerard Yabut/ }).click();
@@ -165,7 +165,7 @@ test.describe("site settings", () => {
     await loginAndWait(page, "editor");
     await page.goto(`${E2E}/pages`);
     await page
-      .getByRole("navigation")
+      .getByRole("navigation", { name: "Sidebar" })
       .getByRole("link", { name: "Settings" })
       .click();
     await expect(page).toHaveURL(`${E2E}/settings`);
@@ -191,7 +191,9 @@ test.describe("site settings", () => {
     await loginAndWait(page, "viewer");
     await page.goto(`${E2E}/pages`);
     await expect(
-      page.getByRole("navigation").getByRole("link", { name: "Settings" }),
+      page
+        .getByRole("navigation", { name: "Sidebar" })
+        .getByRole("link", { name: "Settings" }),
     ).toHaveCount(0);
     await page.goto(`${E2E}/settings`);
     await expect(page).toHaveURL(`${E2E}/pages`);

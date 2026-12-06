@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/rbac";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { Navbar } from "@/components/ui/navbar";
 import { Sidebar, SidebarItem, SidebarSection } from "@/components/ui/sidebar";
+import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { SidebarLayout } from "@/components/ui/sidebar-layout";
 import { collectionRegistry } from "@/collections/registry";
 import { siteRegistry } from "@/sites/registry";
@@ -55,15 +56,20 @@ export default async function AdminLayout({
             canManageSites={canManageSites}
             canEditSiteDetails={canEditSiteDetails}
           />
-          <SidebarSection>
+          {/* Grouped like Payload's sidebar (docs/ADMIN_UI_PLAN.md §2). */}
+          <SidebarGroup title="Library">
             <SidebarItem href="/admin/media">Media</SidebarItem>
-            {canManageRoles && (
-              <SidebarItem href="/admin/roles">Roles</SidebarItem>
-            )}
-            {canManageUsers && (
-              <SidebarItem href="/admin/users">Users</SidebarItem>
-            )}
-          </SidebarSection>
+          </SidebarGroup>
+          {(canManageRoles || canManageUsers) && (
+            <SidebarGroup title="Admin">
+              {canManageUsers && (
+                <SidebarItem href="/admin/users">Users</SidebarItem>
+              )}
+              {canManageRoles && (
+                <SidebarItem href="/admin/roles">Roles</SidebarItem>
+              )}
+            </SidebarGroup>
+          )}
         </Sidebar>
       }
     >

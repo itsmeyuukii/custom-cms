@@ -14,6 +14,7 @@ import { FieldGroup } from "@/components/ui/fieldset";
 import { Badge } from "@/components/ui/badge";
 import { Text, TextLink } from "@/components/ui/text";
 import { addBlock, setPageStatus } from "../actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 const statusColors = {
   DRAFT: "yellow",
@@ -72,6 +73,13 @@ export default async function EditPage({
 
   return (
     <div className="max-w-2xl">
+      <Breadcrumbs
+        items={[
+          { label: site.name, href: siteHref(site.slug, "pages") },
+          { label: "Pages", href: siteHref(site.slug, "pages") },
+          { label: page.title },
+        ]}
+      />
       <div>
         <h1 className="text-2xl font-semibold text-fg">{page.title}</h1>
         <Text>

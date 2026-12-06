@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableCell,
 } from "@/components/ui/table";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function AdminUsersList() {
   const session = await auth();
@@ -27,6 +28,7 @@ export default async function AdminUsersList() {
 
   return (
     <div>
+      <Breadcrumbs items={[{ label: "Admin" }, { label: "Users" }]} />
       <h1 className="text-2xl font-semibold text-fg">Users</h1>
       <p className="mt-2 text-sm text-fg-muted">
         Assign or remove roles per user. Creating new users isn&apos;t built
