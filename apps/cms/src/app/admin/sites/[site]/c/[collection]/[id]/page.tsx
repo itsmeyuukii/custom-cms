@@ -16,6 +16,9 @@ import {
   deleteDocumentAction,
   setDocumentStatusAction,
 } from "../actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { siteHref } from "@/sites/nav";
+import { documentTitle } from "@/collections/title";
 
 const statusColors = {
   DRAFT: "yellow",
@@ -65,6 +68,16 @@ export default async function EditDocument({
 
   return (
     <div className="max-w-2xl">
+      <Breadcrumbs
+        items={[
+          { label: site.name, href: siteHref(site.slug, "pages") },
+          {
+            label: config.labelPlural ?? `${config.label}s`,
+            href: siteHref(site.slug, "c", slug),
+          },
+          { label: documentTitle(config, document) },
+        ]}
+      />
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-fg">

@@ -8,6 +8,7 @@ import { useParams, usePathname } from "next/navigation";
 import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
 import { Link } from "@/components/ui/link";
 import { SidebarItem, SidebarSection } from "@/components/ui/sidebar";
+import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { siteHref, switchSiteHref } from "@/sites/nav";
 
 export type SiteNavSite = {
@@ -33,14 +34,13 @@ export function SiteNav({
 
   if (!current) {
     return (
-      <SidebarSection>
-        <div className="px-3 pt-2 text-xs font-medium text-fg-muted">Sites</div>
+      <SidebarGroup title="Sites">
         {sites.map((site) => (
           <SidebarItem key={site.slug} href={siteHref(site.slug, "pages")}>
             {site.name}
           </SidebarItem>
         ))}
-      </SidebarSection>
+      </SidebarGroup>
     );
   }
 
@@ -72,19 +72,23 @@ export function SiteNav({
           </DropdownItem>
         ))}
       </Dropdown>
-      <SidebarItem href={siteHref(current.slug, "pages")}>Pages</SidebarItem>
-      {current.collections.map((collection) => (
-        <SidebarItem
-          key={collection.slug}
-          href={siteHref(current.slug, "c", collection.slug)}
-        >
-          {collection.label}
-        </SidebarItem>
-      ))}
+      <SidebarGroup title="Content">
+        <SidebarItem href={siteHref(current.slug, "pages")}>Pages</SidebarItem>
+        {current.collections.map((collection) => (
+          <SidebarItem
+            key={collection.slug}
+            href={siteHref(current.slug, "c", collection.slug)}
+          >
+            {collection.label}
+          </SidebarItem>
+        ))}
+      </SidebarGroup>
       {(canManageSites || (canEditSiteDetails && current.hasSettings)) && (
-        <SidebarItem href={siteHref(current.slug, "settings")}>
-          Settings
-        </SidebarItem>
+        <SidebarGroup title="Site">
+          <SidebarItem href={siteHref(current.slug, "settings")}>
+            Settings
+          </SidebarItem>
+        </SidebarGroup>
       )}
     </SidebarSection>
   );

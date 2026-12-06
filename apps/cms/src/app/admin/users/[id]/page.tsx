@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Text } from "@/components/ui/text";
 import { updateUserRoles } from "../actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function EditUser({
   params,
@@ -36,6 +37,12 @@ export default async function EditUser({
 
   return (
     <div className="max-w-2xl">
+      <Breadcrumbs
+        items={[
+          { label: "Users", href: "/admin/users" },
+          { label: user.name ?? user.email },
+        ]}
+      />
       <div>
         <h1 className="text-2xl font-semibold text-fg">
           {user.name ?? user.email}

@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableCell,
 } from "@/components/ui/table";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function AdminRolesList() {
   const session = await auth();
@@ -28,6 +29,7 @@ export default async function AdminRolesList() {
 
   return (
     <div>
+      <Breadcrumbs items={[{ label: "Admin" }, { label: "Roles" }]} />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-fg">Roles</h1>

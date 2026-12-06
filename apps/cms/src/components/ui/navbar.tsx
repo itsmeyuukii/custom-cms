@@ -31,7 +31,7 @@ const itemClass =
 
 export function Navbar({ userName, theme }: NavbarProps) {
   return (
-    <div className="flex h-14 shrink-0 items-center justify-end border-b border-line bg-surface px-4">
+    <div className="flex h-14 shrink-0 items-center justify-end px-4">
       <Dropdown button={<Avatar initials={initialsFor(userName)} />}>
         <div className="px-3 pt-1.5 pb-1 text-xs font-medium text-fg-muted">
           Theme

@@ -11,6 +11,7 @@ import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 import { updateRole } from "../actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function EditRole({
   params,
@@ -51,6 +52,9 @@ export default async function EditRole({
 
   return (
     <div className="max-w-2xl">
+      <Breadcrumbs
+        items={[{ label: "Roles", href: "/admin/roles" }, { label: role.name }]}
+      />
       <div>
         <h1 className="text-2xl font-semibold text-fg">
           {role.name}

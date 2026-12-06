@@ -33,11 +33,12 @@ test.describe("posts (collection)", () => {
     await page.reload();
     await expect(page.getByLabel("Title")).toHaveValue(`${title} (edited)`);
 
-    // Listed in the admin index (which shows slugs, not titles).
-    await page.goto("/admin/sites/gerardyabut/c/posts");
-    await expect(page.getByRole("row").filter({ hasText: slug })).toContainText(
-      "DRAFT",
-    );
+    // Listed in the admin index by title, found by searching its slug
+    // (the list is paginated: docs/ADMIN_UI_PLAN.md §6).
+    await page.goto(`/admin/sites/gerardyabut/c/posts?q=${slug}`);
+    const row = page.getByRole("row").filter({ hasText: slug });
+    await expect(row).toContainText(`${title} (edited)`);
+    await expect(row).toContainText("Draft");
 
     // A second post with the same slug is rejected with the reason, and
     // the form keeps what was typed.

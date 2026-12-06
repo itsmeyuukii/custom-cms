@@ -8,6 +8,7 @@ import { Field, FieldGroup, Label } from "@/components/ui/fieldset";
 import { requireSite } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
 import { createPage } from "../actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function NewPage({
   params,
@@ -21,6 +22,13 @@ export default async function NewPage({
 
   return (
     <div className="max-w-md">
+      <Breadcrumbs
+        items={[
+          { label: site.name, href: siteHref(site.slug, "pages") },
+          { label: "Pages", href: siteHref(site.slug, "pages") },
+          { label: "New Page" },
+        ]}
+      />
       <h1 className="text-2xl font-semibold text-fg">New Page</h1>
       <ActionForm action={createPage.bind(null, site.slug)} className="mt-6">
         <FieldGroup>

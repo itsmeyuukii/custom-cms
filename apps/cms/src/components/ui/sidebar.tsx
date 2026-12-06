@@ -6,7 +6,11 @@ import type { ReactNode } from "react";
 import { Link } from "./link";
 
 export function Sidebar({ children }: { children: ReactNode }) {
-  return <nav className="flex flex-col gap-4 p-4">{children}</nav>;
+  return (
+    <nav aria-label="Sidebar" className="flex flex-col gap-4 p-4">
+      {children}
+    </nav>
+  );
 }
 
 export function SidebarSection({ children }: { children: ReactNode }) {

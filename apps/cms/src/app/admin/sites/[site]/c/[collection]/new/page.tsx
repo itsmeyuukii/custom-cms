@@ -10,6 +10,7 @@ import { requireSiteCollection } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
 import { findSiteId } from "@/sites/site";
 import { createDocumentAction } from "../actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function NewDocument({
   params,
@@ -38,6 +39,16 @@ export default async function NewDocument({
 
   return (
     <div className="max-w-2xl">
+      <Breadcrumbs
+        items={[
+          { label: site.name, href: siteHref(site.slug, "pages") },
+          {
+            label: config.labelPlural ?? `${config.label}s`,
+            href: siteHref(site.slug, "c", slug),
+          },
+          { label: `New ${config.label}` },
+        ]}
+      />
       <h1 className="text-2xl font-semibold text-fg">New {config.label}</h1>
       <ActionForm action={createThisDocument} className="mt-6">
         <FieldGroup>

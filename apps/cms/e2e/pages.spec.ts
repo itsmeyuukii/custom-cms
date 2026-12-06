@@ -52,9 +52,10 @@ test.describe("pages", () => {
     expect(await live.text()).toContain(heading);
 
     // Listed in the admin index with its status
-    await page.goto("/admin/sites/gerardyabut/pages");
+    // (searched, since the list is paginated: docs/ADMIN_UI_PLAN.md §6)
+    await page.goto(`/admin/sites/gerardyabut/pages?q=${slug}`);
     const row = page.getByRole("row").filter({ hasText: `/${slug}` });
-    await expect(row).toContainText("PUBLISHED");
+    await expect(row).toContainText("Published");
 
     // Archive: pulled from the public site again
     await row.getByRole("link", { name: title }).click();

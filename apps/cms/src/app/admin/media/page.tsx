@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, Label } from "@/components/ui/fieldset";
 import { Text } from "@/components/ui/text";
 import { uploadMedia, deleteMedia } from "./actions";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 export default async function AdminMediaLibrary() {
   const [media, session] = await Promise.all([
@@ -21,6 +22,7 @@ export default async function AdminMediaLibrary() {
 
   return (
     <div>
+      <Breadcrumbs items={[{ label: "Library" }, { label: "Media" }]} />
       <h1 className="text-2xl font-semibold text-fg">Media</h1>
 
       {canUpload && (
