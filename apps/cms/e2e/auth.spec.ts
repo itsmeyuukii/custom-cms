@@ -7,7 +7,7 @@ test.describe("auth", () => {
   }) => {
     for (const path of [
       "/admin",
-      "/admin/sites/my-portfolio/pages",
+      "/admin/sites/gerardyabut/pages",
       "/admin/media",
     ]) {
       await page.goto(path);
@@ -35,7 +35,7 @@ test.describe("auth", () => {
     await loginAndWait(page, "editor");
     await logout(page);
 
-    await page.goto("/admin/sites/my-portfolio/pages");
+    await page.goto("/admin/sites/gerardyabut/pages");
     await expect(page).toHaveURL(/\/login$/);
   });
 
@@ -57,7 +57,7 @@ test.describe("auth", () => {
     await logout(page);
     await context.addCookies(before);
 
-    await page.goto("/admin/sites/my-portfolio/pages");
+    await page.goto("/admin/sites/gerardyabut/pages");
     await expect(page).toHaveURL(/\/login$/);
   });
 });

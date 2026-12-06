@@ -5,12 +5,12 @@ import { loginAndWait } from "./fixtures";
 // a post can point at one, picked from a select (phase 4).
 
 async function createCategory(page: Page, name: string, slug: string) {
-  await page.goto("/admin/sites/my-portfolio/c/categories/new");
+  await page.goto("/admin/sites/gerardyabut/c/categories/new");
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Slug").fill(slug);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(
-    /\/admin\/sites\/my-portfolio\/c\/categories\/(?!new$)[^/]+$/,
+    /\/admin\/sites\/gerardyabut\/c\/categories\/(?!new$)[^/]+$/,
   );
   return page.url();
 }
@@ -28,7 +28,7 @@ test.describe("categories (collection)", () => {
     );
     const categoryId = new URL(categoryUrl).pathname.split("/").pop()!;
 
-    await page.goto("/admin/sites/my-portfolio/c/posts/new");
+    await page.goto("/admin/sites/gerardyabut/c/posts/new");
     await page.getByLabel("Title").fill(`E2E Post ${stamp}`);
     await page.getByLabel("Slug").fill(`e2e-post-category-${stamp}`);
     await page.getByLabel("Body").fill("Filed under a category.");
@@ -38,7 +38,7 @@ test.describe("categories (collection)", () => {
     await category.selectOption({ label: `${name} (Draft)` });
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/c\/posts\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
     );
 
     await page.reload();
@@ -62,7 +62,7 @@ test.describe("categories (collection)", () => {
     await loginAndWait(page, "admin");
     const categoryUrl = await createCategory(page, name, `e2e-used-${stamp}`);
 
-    await page.goto("/admin/sites/my-portfolio/c/posts/new");
+    await page.goto("/admin/sites/gerardyabut/c/posts/new");
     await page.getByLabel("Title").fill(postTitle);
     await page.getByLabel("Slug").fill(`e2e-uses-category-${stamp}`);
     await page.getByLabel("Body").fill("Holds on to its category.");
@@ -71,7 +71,7 @@ test.describe("categories (collection)", () => {
       .selectOption({ label: `${name} (Draft)` });
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/c\/posts\/(?!new$)[^/]+$/,
+      /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
     );
     const postUrl = page.url();
 
@@ -99,15 +99,13 @@ test.describe("categories (collection)", () => {
 
     await page.goto(categoryUrl);
     await page.getByRole("button", { name: "Delete" }).click();
-    await expect(page).toHaveURL(
-      /\/admin\/sites\/my-portfolio\/c\/categories$/,
-    );
+    await expect(page).toHaveURL(/\/admin\/sites\/gerardyabut\/c\/categories$/);
   });
 
   test("viewer sees Categories but can't create one", async ({ page }) => {
     await loginAndWait(page, "viewer");
 
-    await page.goto("/admin/sites/my-portfolio/c/categories");
+    await page.goto("/admin/sites/gerardyabut/c/categories");
     await expect(
       page.getByRole("heading", { name: "Categories" }),
     ).toBeVisible();

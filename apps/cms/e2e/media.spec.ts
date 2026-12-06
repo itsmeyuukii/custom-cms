@@ -116,14 +116,14 @@ test.describe("media in use", () => {
 
     {
       await loginAndWait(page, "admin");
-      await page.goto("/admin/sites/my-portfolio/c/posts/new");
+      await page.goto("/admin/sites/gerardyabut/c/posts/new");
       await page.getByLabel("Title").fill(postTitle);
       await page.getByLabel("Slug").fill(postSlug);
       await page.getByLabel("Body").fill("Has a cover.");
       await page.getByRole("radio", { name: filename }).check();
       await page.getByRole("button", { name: "Create" }).click();
       await expect(page).toHaveURL(
-        /\/admin\/sites\/my-portfolio\/c\/posts\/(?!new$)[^/]+$/,
+        /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
       );
       const postUrl = page.url();
 
@@ -173,7 +173,7 @@ test.describe("media picker", () => {
 
     {
       await loginAndWait(page, "editor");
-      await page.goto("/admin/sites/my-portfolio/c/posts/new");
+      await page.goto("/admin/sites/gerardyabut/c/posts/new");
       await page.getByLabel("Title").fill(`E2E Picked Cover ${stamp}`);
       await page.getByLabel("Slug").fill(postSlug);
       await page.getByLabel("Body").fill("Has a picked cover.");
@@ -185,7 +185,7 @@ test.describe("media picker", () => {
       await cover.getByRole("radio", { name: filename }).check();
       await page.getByRole("button", { name: "Create" }).click();
       await expect(page).toHaveURL(
-        /\/admin\/sites\/my-portfolio\/c\/posts\/(?!new$)[^/]+$/,
+        /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
       );
 
       await page.reload();

@@ -53,25 +53,25 @@ test.describe("visual: content", () => {
   });
 
   test("pages list, empty", async ({ page }) => {
-    await page.goto("/admin/sites/my-portfolio/pages");
+    await page.goto("/admin/sites/gerardyabut/pages");
     await expect(page.getByText("No pages yet.")).toBeVisible();
     await expectPageScreenshot(page, "pages.png");
   });
 
   test("new page form", async ({ page }) => {
-    await page.goto("/admin/sites/my-portfolio/pages/new");
+    await page.goto("/admin/sites/gerardyabut/pages/new");
     await expect(page.getByLabel("Title")).toBeVisible();
     await expectPageScreenshot(page, "page-new.png");
   });
 
   test("posts list, empty", async ({ page }) => {
-    await page.goto("/admin/sites/my-portfolio/c/posts");
+    await page.goto("/admin/sites/gerardyabut/c/posts");
     await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
     await expectPageScreenshot(page, "posts.png");
   });
 
   test("new post form", async ({ page }) => {
-    await page.goto("/admin/sites/my-portfolio/c/posts/new");
+    await page.goto("/admin/sites/gerardyabut/c/posts/new");
     await expect(page.getByLabel("Title")).toBeVisible();
     await expectPageScreenshot(page, "post-new.png");
   });

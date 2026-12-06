@@ -197,7 +197,7 @@ For each frontend project:
 - **Environment variables:** `CMS_API_URL`, the CMS's canonical domain
   (copy it from the CMS deployment's Domains section, never guess a
   `vercel.app` name, see PROJECT_PLAN.md §7), and `CMS_SITE`, the
-  site's slug (e.g. `my-portfolio`). The app reads only
+  site's slug (e.g. `gerardyabut` for `apps/my-portfolio`). The app reads only
   `${CMS_API_URL}/api/v1/sites/${CMS_SITE}/...` and throws if either is
   missing. Locally, copy `.env.example` to `.env.local`.
 - **Deployment Protection:** off for Production, or every visitor gets

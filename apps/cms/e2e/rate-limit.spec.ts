@@ -55,7 +55,7 @@ test.describe("rate limit: public API", () => {
   }) => {
     let ip = randomTestIp();
     const get = (fromIp: string) =>
-      request.get("/api/v1/sites/my-portfolio/pages", {
+      request.get("/api/v1/sites/gerardyabut/pages", {
         headers: { "x-forwarded-for": fromIp },
       });
 
