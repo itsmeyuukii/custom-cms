@@ -26,6 +26,9 @@ Vercel Blob-backed),
 [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md) (design for a shared admin
 component library/theme, styled after Catalyst without redistributing
 its licensed source),
+[ADMIN_UI_PLAN.md](ADMIN_UI_PLAN.md) (design for a Payload-style admin:
+real field controls, one edit form per page, drafts and versions, light
+and dark),
 [E2E_TESTING_PLAN.md](E2E_TESTING_PLAN.md) (design for Playwright
 e2e + visual regression testing),
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) (design for breaking
@@ -241,6 +244,12 @@ default sequence, not a locked contract.
     mixes in its config. Adds site-wide settings, a `projects`
     collection, and page blocks with resolved references in the API, so
     `apps/gerardyabut` renders entirely from the CMS.
+18. **Admin UI** — design in [ADMIN_UI_PLAN.md](ADMIN_UI_PLAN.md).
+    Builds on the finished [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
+    components. Replaces the JSON textareas with real field controls,
+    edits a page's blocks inline in one form, and adds drafts and
+    versions (a new `Version` table; the public API is unchanged), in a
+    Payload-style layout with light and dark themes.
 
 Reasoning for that order, and everything after it, follows.
 
