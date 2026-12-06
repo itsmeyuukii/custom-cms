@@ -21,7 +21,7 @@ export function Label({
 }: ComponentPropsWithoutRef<"label">) {
   return (
     <label
-      className={clsx("block text-sm font-medium text-zinc-900", className)}
+      className={clsx("block text-sm font-medium text-fg", className)}
       {...props}
     />
   );
@@ -31,12 +31,12 @@ export function Description({
   className,
   ...props
 }: ComponentPropsWithoutRef<"p">) {
-  return <p className={clsx("text-sm text-zinc-500", className)} {...props} />;
+  return <p className={clsx("text-sm text-fg-muted", className)} {...props} />;
 }
 
 export function ErrorMessage({
   className,
   ...props
 }: ComponentPropsWithoutRef<"p">) {
-  return <p className={clsx("text-sm text-red-600", className)} {...props} />;
+  return <p className={clsx("text-sm text-danger", className)} {...props} />;
 }

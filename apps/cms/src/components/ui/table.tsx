@@ -32,7 +32,7 @@ export function TableRow({
     <tr
       className={clsx(
         "border-b",
-        header ? "border-zinc-200 text-zinc-500" : "border-zinc-100",
+        header ? "border-line text-fg-muted" : "border-line",
         className,
       )}
       {...props}

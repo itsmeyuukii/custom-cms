@@ -30,8 +30,8 @@ export default async function AdminRolesList() {
     <div>
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-zinc-900">Roles</h1>
-          <p className="mt-2 text-sm text-zinc-500">
+          <h1 className="text-2xl font-semibold text-fg">Roles</h1>
+          <p className="mt-2 text-sm text-fg-muted">
             Named bundles of permissions.
           </p>
         </div>
@@ -60,20 +60,23 @@ export default async function AdminRolesList() {
                   </Badge>
                 )}
               </TableCell>
-              <TableCell className="text-zinc-500">
+              <TableCell className="text-fg-muted">
                 {role.description ?? "—"}
               </TableCell>
-              <TableCell className="text-zinc-500">
+              <TableCell className="text-fg-muted">
                 {role._count.permissions}
               </TableCell>
-              <TableCell className="text-zinc-500">
+              <TableCell className="text-fg-muted">
                 {role._count.users}
               </TableCell>
             </TableRow>
           ))}
           {roles.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4} className="py-6 text-center text-zinc-400">
+              <TableCell
+                colSpan={4}
+                className="py-6 text-center text-fg-subtle"
+              >
                 No roles yet.
               </TableCell>
             </TableRow>

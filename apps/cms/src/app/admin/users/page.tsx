@@ -27,8 +27,8 @@ export default async function AdminUsersList() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-zinc-900">Users</h1>
-      <p className="mt-2 text-sm text-zinc-500">
+      <h1 className="text-2xl font-semibold text-fg">Users</h1>
+      <p className="mt-2 text-sm text-fg-muted">
         Assign or remove roles per user. Creating new users isn&apos;t built
         here yet.
       </p>
@@ -49,7 +49,7 @@ export default async function AdminUsersList() {
                   {user.name ?? "—"}
                 </TextLink>
               </TableCell>
-              <TableCell className="text-zinc-500">{user.email}</TableCell>
+              <TableCell className="text-fg-muted">{user.email}</TableCell>
               <TableCell>
                 {user.roles.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
@@ -60,14 +60,17 @@ export default async function AdminUsersList() {
                     ))}
                   </div>
                 ) : (
-                  <span className="text-zinc-500">—</span>
+                  <span className="text-fg-muted">—</span>
                 )}
               </TableCell>
             </TableRow>
           ))}
           {users.length === 0 && (
             <TableRow>
-              <TableCell colSpan={3} className="py-6 text-center text-zinc-400">
+              <TableCell
+                colSpan={3}
+                className="py-6 text-center text-fg-subtle"
+              >
                 No users yet.
               </TableCell>
             </TableRow>

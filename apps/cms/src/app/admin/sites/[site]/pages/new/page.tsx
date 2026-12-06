@@ -21,7 +21,7 @@ export default async function NewPage({
 
   return (
     <div className="max-w-md">
-      <h1 className="text-2xl font-semibold text-zinc-900">New Page</h1>
+      <h1 className="text-2xl font-semibold text-fg">New Page</h1>
       <ActionForm action={createPage.bind(null, site.slug)} className="mt-6">
         <FieldGroup>
           <Field>

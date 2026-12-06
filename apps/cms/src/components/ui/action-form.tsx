@@ -66,7 +66,7 @@ export function ActionForm({
         </ErrorMessage>
       )}
       {successMessage && state !== initialState && state.error === null && (
-        <p role="status" className="mt-4 text-sm text-green-700">
+        <p role="status" className="mt-4 text-sm text-success-soft-fg">
           {successMessage}
         </p>
       )}

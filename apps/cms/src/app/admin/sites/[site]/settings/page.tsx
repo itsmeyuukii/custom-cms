@@ -52,9 +52,7 @@ export default async function SiteSettings({
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-semibold text-zinc-900">
-        {site.name} settings
-      </h1>
+      <h1 className="text-2xl font-semibold text-fg">{site.name} settings</h1>
 
       {canManage && (
         <ActionForm
@@ -86,7 +84,7 @@ export default async function SiteSettings({
 
       {showDetails && site.settings && (
         <section className="mt-10">
-          <h2 className="font-semibold text-zinc-900">Site details</h2>
+          <h2 className="font-semibold text-fg">Site details</h2>
           <Text>
             Shown on every page of the site (nav, footer), and public through
             the API.

@@ -48,7 +48,7 @@ export default async function CollectionList({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-zinc-900">{labelPlural}</h1>
+        <h1 className="text-2xl font-semibold text-fg">{labelPlural}</h1>
         {canCreate && (
           <ButtonLink href={siteHref(site.slug, "c", slug, "new")}>
             New {config.label}
@@ -77,14 +77,17 @@ export default async function CollectionList({
                   {document.status}
                 </Badge>
               </TableCell>
-              <TableCell className="text-zinc-500">
+              <TableCell className="text-fg-muted">
                 {document.updatedAt.toLocaleDateString()}
               </TableCell>
             </TableRow>
           ))}
           {documents.length === 0 && (
             <TableRow>
-              <TableCell colSpan={3} className="py-6 text-center text-zinc-400">
+              <TableCell
+                colSpan={3}
+                className="py-6 text-center text-fg-subtle"
+              >
                 No {labelPlural.toLowerCase()} yet.
               </TableCell>
             </TableRow>

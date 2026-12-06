@@ -5,10 +5,11 @@ import { Link } from "./link";
 
 const variants = {
   primary:
-    "bg-indigo-600 text-white hover:bg-indigo-500 focus-visible:ring-indigo-500",
+    "bg-accent text-accent-fg hover:bg-accent-hover focus-visible:ring-accent",
   secondary:
-    "bg-white text-zinc-900 ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50 focus-visible:ring-indigo-500",
-  danger: "bg-red-600 text-white hover:bg-red-500 focus-visible:ring-red-500",
+    "bg-surface text-fg ring-1 ring-inset ring-line-strong hover:bg-elevation-1 focus-visible:ring-accent",
+  danger:
+    "bg-danger text-danger-fg hover:bg-danger-hover focus-visible:ring-danger",
 } as const;
 
 type ButtonVariant = keyof typeof variants;

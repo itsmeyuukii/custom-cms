@@ -34,7 +34,7 @@ export function SiteNav({
   if (!current) {
     return (
       <SidebarSection>
-        <div className="px-3 pt-2 text-xs font-medium text-zinc-500">Sites</div>
+        <div className="px-3 pt-2 text-xs font-medium text-fg-muted">Sites</div>
         {sites.map((site) => (
           <SidebarItem key={site.slug} href={siteHref(site.slug, "pages")}>
             {site.name}
@@ -49,9 +49,9 @@ export function SiteNav({
       <Dropdown
         anchor="bottom start"
         button={
-          <span className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-zinc-900 hover:bg-zinc-50">
+          <span className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-fg hover:bg-elevation-1">
             {current.name}
-            <span aria-hidden="true" className="text-zinc-400">
+            <span aria-hidden="true" className="text-fg-subtle">
               ▾
             </span>
           </span>
@@ -65,7 +65,7 @@ export function SiteNav({
                 collections: site.collections.map((c) => c.slug),
               })}
               aria-current={site.slug === current.slug ? "true" : undefined}
-              className="block px-3 py-1.5 text-sm text-zinc-700 data-focus:bg-zinc-50"
+              className="block px-3 py-1.5 text-sm text-fg-soft data-focus:bg-elevation-1"
             >
               {site.name}
             </Link>

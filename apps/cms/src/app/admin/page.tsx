@@ -12,7 +12,7 @@ export default async function AdminDashboard() {
       <h1 className="text-2xl font-semibold">
         Welcome{session?.user?.name ? `, ${session.user.name}` : ""}
       </h1>
-      <p className="mt-2 text-zinc-600">
+      <p className="mt-2 text-fg-soft">
         Roles:{" "}
         {session?.user?.roleSlugs?.length
           ? session.user.roleSlugs.join(", ")
@@ -20,12 +20,12 @@ export default async function AdminDashboard() {
       </p>
 
       {/* One card per site (docs/MULTI_SITE_PLAN.md §4). */}
-      <h2 className="mt-8 font-semibold text-zinc-900">Sites</h2>
+      <h2 className="mt-8 font-semibold text-fg">Sites</h2>
       <ul className="mt-2 grid gap-4 sm:grid-cols-2">
         {Object.values(siteRegistry).map((site) => (
           <li
             key={site.slug}
-            className="rounded-lg border border-zinc-200 p-4 text-sm"
+            className="rounded-lg border border-line p-4 text-sm"
           >
             <TextLink
               href={siteHref(site.slug, "pages")}
@@ -33,7 +33,7 @@ export default async function AdminDashboard() {
             >
               {site.name}
             </TextLink>
-            <p className="mt-1 text-zinc-500">
+            <p className="mt-1 text-fg-muted">
               Pages
               {site.collections.map((slug) => {
                 const config = collectionRegistry[slug];

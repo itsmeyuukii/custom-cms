@@ -67,7 +67,7 @@ export default async function EditDocument({
     <div className="max-w-2xl">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-zinc-900">
+          <h1 className="text-2xl font-semibold text-fg">
             {document.slug ?? document.id}
           </h1>
           <Text>
