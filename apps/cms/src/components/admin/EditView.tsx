@@ -8,6 +8,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/components/ui/link";
 import { Tabs } from "@/components/ui/tabs";
 import { groupFields } from "@/fields/layout";
 import type { Field } from "@/fields/types";
@@ -61,23 +62,20 @@ export function EditHeader({
   );
 }
 
-/** What each status button does, from the current status. */
+/**
+ * What each status button does, from the current status. Publishing is
+ * the form's "Publish changes" (docs/ADMIN_UI_PLAN.md §5), not a status.
+ */
 const statusActions: Record<
   ContentStatus,
   { status: ContentStatus; label: string }[]
 > = {
-  DRAFT: [
-    { status: "PUBLISHED", label: "Publish" },
-    { status: "ARCHIVED", label: "Archive" },
-  ],
+  DRAFT: [{ status: "ARCHIVED", label: "Archive" }],
   PUBLISHED: [
     { status: "DRAFT", label: "Unpublish" },
     { status: "ARCHIVED", label: "Archive" },
   ],
-  ARCHIVED: [
-    { status: "DRAFT", label: "Restore as draft" },
-    { status: "PUBLISHED", label: "Publish" },
-  ],
+  ARCHIVED: [{ status: "DRAFT", label: "Restore as draft" }],
 };
 
 /**
@@ -104,9 +102,12 @@ export function StatusActions({
 export function FieldLayout({
   fields,
   render,
+  extraTabs = [],
 }: {
   fields: readonly Field[];
   render: (field: Field) => ReactNode;
+  /** Tabs after the fields' own, such as Versions. */
+  extraTabs?: { label: string; content: ReactNode }[];
 }) {
   const { tabs, sidebar } = groupFields(fields);
   const column = (list: readonly Field[]) => (
@@ -125,13 +126,16 @@ export function FieldLayout({
     </div>
   );
   const main =
-    tabs.length > 1 ? (
+    tabs.length + extraTabs.length > 1 ? (
       <Tabs
         label="Sections"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          content: column(tab.fields),
-        }))}
+        tabs={[
+          ...tabs.map((tab) => ({
+            label: tab.label,
+            content: column(tab.fields),
+          })),
+          ...extraTabs,
+        ]}
       />
     ) : (
       column(tabs[0]?.fields ?? [])
@@ -153,3 +157,112 @@ export function FieldLayout({
     </div>
   );
 }
+
+/**
+ * Says the form holds a draft or an old version, not what's live
+ * (docs/ADMIN_UI_PLAN.md §5), with the way back.
+ */
+export function VersionBanner({
+  kind,
+  savedAt,
+  authorName,
+  discard,
+  backHref,
+}: {
+  kind: "draft" | "version";
+  savedAt: Date;
+  authorName: string | null;
+  /** Draft only: deletes the drafts since the last publish. */
+  discard?: () => Promise<void>;
+  /** Version only: back to the current draft or live content. */
+  backHref?: string;
+}) {
+  const by = authorName ? ` by ${authorName}` : "";
+  return (
+    <div
+      role="status"
+      className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning-soft-fg"
+    >
+      <p className="min-w-0 flex-1">
+        {kind === "draft" ? (
+          <>
+            <strong>Draft.</strong> Saved {relativeTime(savedAt)}
+            {by}. What&apos;s live is unchanged until you publish.
+          </>
+        ) : (
+          <>
+            <strong>An earlier version</strong>, saved {relativeTime(savedAt)}
+            {by}. Save it as a draft or publish it to restore it.
+          </>
+        )}
+      </p>
+      {discard && (
+        <form action={discard}>
+          <Button type="submit" variant="secondary">
+            Discard draft
+          </Button>
+        </form>
+      )}
+      {backHref && (
+        <Link href={backHref} className="font-medium underline">
+          Back to current
+        </Link>
+      )}
+    </div>
+  );
+}
+
+export type VersionRow = {
+  id: string;
+  kind: "DRAFT" | "PUBLISHED";
+  createdAt: Date;
+  authorName: string | null;
+};
+
+/** The Versions tab: every save, newest first, each opened to restore. */
+export function VersionList({
+  versions,
+  hrefFor,
+}: {
+  versions: readonly VersionRow[];
+  hrefFor: (id: string) => string;
+}) {
+  if (versions.length === 0) {
+    return <p className="text-sm text-fg-muted">No versions yet.</p>;
+  }
+  return (
+    <ul className="divide-y divide-line rounded-lg ring-1 ring-line">
+      {versions.map((version) => (
+        <li
+          key={version.id}
+          className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm"
+        >
+          <Badge color={version.kind === "PUBLISHED" ? "green" : "yellow"}>
+            {version.kind === "PUBLISHED" ? "Published" : "Draft"}
+          </Badge>
+          <span className="flex-1 text-fg-soft">
+            <time dateTime={version.createdAt.toISOString()}>
+              {dateTimeFormat.format(version.createdAt)}
+            </time>
+            {version.authorName && ` · ${version.authorName}`}
+          </span>
+          <Link
+            href={hrefFor(version.id)}
+            aria-label={`Open the version from ${dateTimeFormat.format(version.createdAt)}`}
+            className="font-medium text-accent hover:text-accent-hover"
+          >
+            Open
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const dateTimeFormat = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});

@@ -18,17 +18,28 @@ async function addBlock(page: Page, name: string) {
   await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
 }
 
-/** Saves the page's form and waits for it to land. */
-async function save(page: Page) {
-  // "Saved." stays up from an earlier save: wait for this one's request.
+/**
+ * Saves the page's form as a draft or publishes it (docs/ADMIN_UI_PLAN.md
+ * §5), and waits for it to land.
+ */
+async function save(page: Page, intent: "draft" | "publish" = "publish") {
+  // The message stays up from an earlier save: wait for this one's request.
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
-      response.url().endsWith(new URL(page.url()).pathname),
+      new URL(response.url()).pathname === new URL(page.url()).pathname,
   );
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: intent === "draft" ? "Save draft" : "Publish changes",
+    })
+    .click();
   expect((await saved).ok()).toBe(true);
-  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await expect(
+    page.getByText(intent === "draft" ? "Draft saved." : "Published.", {
+      exact: true,
+    }),
+  ).toBeVisible();
 }
 
 async function liveHeadings(page: Page, slug: string) {
@@ -65,14 +76,24 @@ test.describe("pages", () => {
       .fill(heading);
     await page.getByLabel("CTA label").fill("Read more");
     await page.getByLabel("CTA link").fill("/about");
-    await save(page);
+    await save(page, "draft");
     await page.reload();
     await expect(
       page.getByRole("heading", { level: 3, name: `Hero: ${heading}` }),
     ).toBeVisible();
+    await expect(page.getByText("What's live is unchanged")).toBeVisible();
+
+    // A draft isn't public, but its editor can preview it.
+    expect(
+      (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
+    ).toBe(404);
+    const preview = await page.request.get(
+      `/sites/gerardyabut/${slug}?draft=1`,
+    );
+    expect(await preview.text()).toContain(heading);
 
     // Publish: status flips, the public route now renders the block
-    await page.getByRole("button", { name: "Publish" }).click();
+    await save(page, "publish");
     await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
     await expect(page.getByRole("link", { name: "View live" })).toBeVisible();
 
@@ -122,7 +143,6 @@ test.describe("pages", () => {
         .fill(heading);
     }
     await save(page);
-    await page.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
     expect(await liveHeadings(page, slug)).toEqual([
       "First",
@@ -144,6 +164,57 @@ test.describe("pages", () => {
     expect(await liveHeadings(page, slug)).toEqual(["First", "Third"]);
   });
 
+  // docs/ADMIN_UI_PLAN.md §5: a draft of a live page leaves the site as it
+  // is until it's published, can be discarded, and every save is a
+  // version that can be opened again.
+  test("editor drafts changes to a live page, then publishes or discards them", async ({
+    page,
+  }) => {
+    const slug = `e2e-drafts-${Date.now()}`;
+    await loginAndWait(page, "editor");
+    await createPage(page, slug);
+    await addBlock(page, "Hero");
+    const heading = page.getByRole("textbox", { name: "Heading", exact: true });
+    await heading.fill("Live");
+    await save(page);
+    expect(await liveHeadings(page, slug)).toEqual(["Live"]);
+
+    // A draft: the site doesn't change, the preview does.
+    await heading.fill("Drafted");
+    await save(page, "draft");
+    expect(await liveHeadings(page, slug)).toEqual(["Live"]);
+    const preview = await page.request.get(
+      `/sites/gerardyabut/${slug}?draft=1`,
+    );
+    expect(await preview.text()).toContain("Drafted");
+    // Reopened, the editor shows the draft.
+    await page.reload();
+    await expect(heading).toHaveValue("Drafted");
+
+    // Publishing it changes the site.
+    await save(page);
+    expect(await liveHeadings(page, slug)).toEqual(["Drafted"]);
+
+    // Discarding a draft brings back what's live.
+    await heading.fill("Thrown away");
+    await save(page, "draft");
+    await page.getByRole("button", { name: "Discard draft" }).click();
+    await expect(heading).toHaveValue("Drafted");
+    expect(await liveHeadings(page, slug)).toEqual(["Drafted"]);
+
+    // The first published version opens from the Versions tab, and
+    // publishing it restores it.
+    await page.getByRole("tab", { name: "Versions" }).click();
+    await page
+      .getByRole("link", { name: /^Open the version from/ })
+      .last()
+      .click();
+    await expect(page.getByText("An earlier version")).toBeVisible();
+    await expect(heading).toHaveValue("Live");
+    await save(page);
+    expect(await liveHeadings(page, slug)).toEqual(["Live"]);
+  });
+
   test("a Card Grid whose cards don't match its fields is not saved", async ({
     page,
   }) => {
@@ -157,7 +228,7 @@ test.describe("pages", () => {
     await page.getByRole("button", { name: "Add Cards" }).click();
     const description = page.getByRole("textbox", { name: "Description" });
     await description.fill("no title");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Publish changes" }).click();
 
     // The editor sees why, and keeps what they typed to fix it.
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
@@ -186,7 +257,8 @@ test.describe("pages", () => {
       .fill("Hi");
     await page.getByLabel("CTA label").fill("Click");
     await page.getByLabel("CTA link").fill("javascript:alert(1)");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    // Drafts relax required fields only: an unsafe link is refused too.
+    await page.getByRole("button", { name: "Save draft" }).click();
 
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
       `Block 1 (Hero): ctaHref: must be a path on this site (/...), a #anchor, or an http, https or mailto URL`,
@@ -249,7 +321,12 @@ test.describe("pages", () => {
     await expect(
       viewer.getByRole("heading", { name: `E2E ${slug}` }),
     ).toBeVisible();
-    for (const name of ["Publish", "Archive", "Save", "Add block"]) {
+    for (const name of [
+      "Publish changes",
+      "Save draft",
+      "Archive",
+      "Add block",
+    ]) {
       await expect(viewer.getByRole("button", { name })).toHaveCount(0);
     }
     await expect(viewer.getByRole("textbox", { name: "Title" })).toBeDisabled();

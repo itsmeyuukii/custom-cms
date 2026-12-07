@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { siteHref } from "@/sites/nav";
 import { getSiteConfig, siteBlocks } from "@/sites/registry";
 import { parsePageForm } from "@/sites/page-form";
-import { savePageContent } from "@/sites/page-save";
+import { publishPage, savePageDraft } from "@/sites/page-save";
+import { discardDraft } from "@/lib/versions";
 import { ensureSite } from "@/sites/site";
 
 /**
@@ -45,17 +46,22 @@ export async function createPage(
 }
 
 /**
- * Saves a page's edit form (docs/ADMIN_UI_PLAN.md §6): its fields and
- * every block, in one go. Saves go live, as status changes do.
+ * Saves a page's edit form (docs/ADMIN_UI_PLAN.md §5, §6). The submit
+ * button's `_intent` picks: "draft" (pages:edit) stores a version and
+ * leaves the live page alone; "publish" (pages:publish) writes it live.
+ * Ctrl/Cmd+S submits with no button, so saves a draft.
  */
 export async function savePage(
   pageId: string,
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requirePermission("pages:edit");
+  const publish = formData.get("_intent") === "publish";
+  const session = await requirePermission(
+    publish ? "pages:publish" : "pages:edit",
+  );
 
-  return toFormState(async () => {
+  const state = await toFormState(async () => {
     const input = parsePageForm(formData);
     const page = await prisma.page.findUniqueOrThrow({
       where: { id: pageId },
@@ -63,35 +69,55 @@ export async function savePage(
     });
     const site = getSiteConfig(page.site.slug);
     if (!site) throw new Error(`Unknown site: "${page.site.slug}"`);
-
-    await savePageContent(pageId, input, {
+    const options = {
       allowedBlocks: siteBlocks(site).map((block) => block.key),
-    });
+      authorId: session.user.id,
+    };
+
+    if (publish) await publishPage(pageId, input, options);
+    else await savePageDraft(pageId, input, options);
 
     revalidatePath(siteHref(site.slug, "pages", pageId));
     revalidatePath(siteHref(site.slug, "pages"));
-    revalidatePath(`/sites/${site.slug}/${page.slug}`);
-    revalidatePath(`/sites/${site.slug}/${input.slug}`);
+    if (publish) {
+      revalidatePath(`/sites/${site.slug}/${page.slug}`);
+      revalidatePath(`/sites/${site.slug}/${input.slug}`);
+    }
   });
+  return state.error === null
+    ? { error: null, message: publish ? "Published." : "Draft saved." }
+    : state;
+}
+
+/** Drops the drafts saved since the page was last published. */
+export async function discardPageDraft(pageId: string) {
+  await requirePermission("pages:edit");
+  const page = await prisma.page.findUniqueOrThrow({
+    where: { id: pageId },
+    select: { site: { select: { slug: true } } },
+  });
+  await discardDraft({ pageId });
+  revalidatePath(siteHref(page.site.slug, "pages", pageId));
 }
 
 export async function setPageStatus(
   pageId: string,
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED",
 ) {
-  // Gated on pages:edit rather than pages:publish so this matches today's
-  // behavior exactly (WRITE_ROLES let an editor set any status) — the
-  // seeded Editor role doesn't hold pages:publish yet, and giving this
-  // one action a stricter check than the rest of the write surface would
-  // be a silent capability regression, not a mechanical migration.
-  await requirePermission("pages:edit");
+  // Publishing as-is needs pages:publish (docs/ADMIN_UI_PLAN.md §5, which
+  // also gave the Editor role that key); unpublishing and archiving need
+  // pages:edit.
+  await requirePermission(
+    status === "PUBLISHED" ? "pages:publish" : "pages:edit",
+  );
 
   const page = await prisma.page.update({
     where: { id: pageId },
     data: { status },
-    select: { site: { select: { slug: true } } },
+    select: { slug: true, site: { select: { slug: true } } },
   });
 
   revalidatePath(siteHref(page.site.slug, "pages", pageId));
   revalidatePath(siteHref(page.site.slug, "pages"));
+  revalidatePath(`/sites/${page.site.slug}/${page.slug}`);
 }

@@ -19,7 +19,8 @@ test.describe("posts (collection)", () => {
     );
     await expect(page.getByLabel("Title")).toHaveValue(title);
 
-    // Edit: goes through updateDocument, then survives a reload.
+    // Edit: published with publishDocument (docs/ADMIN_UI_PLAN.md §5),
+    // then survives a reload.
     // The input already shows the typed value, so wait for the server
     // action's response itself before reloading, or the reload races it.
     await page.getByLabel("Title").fill(`${title} (edited)`);
@@ -28,7 +29,7 @@ test.describe("posts (collection)", () => {
         response.request().method() === "POST" &&
         response.url().endsWith(new URL(page.url()).pathname),
     );
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Publish changes" }).click();
     expect((await saved).ok()).toBe(true);
     await page.reload();
     await expect(page.getByLabel("Title")).toHaveValue(`${title} (edited)`);
@@ -38,7 +39,7 @@ test.describe("posts (collection)", () => {
     await page.goto(`/admin/sites/gerardyabut/c/posts?q=${slug}`);
     const row = page.getByRole("row").filter({ hasText: slug });
     await expect(row).toContainText(`${title} (edited)`);
-    await expect(row).toContainText("Draft");
+    await expect(row).toContainText("Published");
 
     // A second post with the same slug is rejected with the reason, and
     // the form keeps what was typed.

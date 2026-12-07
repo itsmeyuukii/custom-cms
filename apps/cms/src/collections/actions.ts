@@ -11,6 +11,7 @@ import type { ContentStatus, Prisma } from "@prisma/client";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
 import { assertNotReferenced, assertReferencesExist } from "@/lib/references";
+import { discardDraft, saveVersion } from "@/lib/versions";
 import { siteCollection } from "@/sites/registry";
 import { ensureSite } from "@/sites/site";
 import { validateDocumentData } from "./validation";
@@ -124,14 +125,79 @@ export async function updateDocument(id: string, input: unknown) {
 }
 
 /**
- * Gated on access.update rather than a separate publish permission,
- * matching setPageStatus's precedent (src/app/admin/sites/[site]/pages/actions.ts) —
- * no collection has a real distinction between "edit" and "publish" yet.
+ * Stores the form as a draft version (docs/ADMIN_UI_PLAN.md §5): checked
+ * with `required` relaxed, and the document itself is unchanged.
+ */
+export async function saveDocumentDraft(id: string, input: unknown) {
+  const existing = await prisma.document.findUniqueOrThrow({ where: { id } });
+  const config = getCollectionConfig(existing.collection);
+  const session = await requireCollectionAccess(config, "update");
+
+  const result = validateDocumentData(config, input, { draft: true });
+  if (!result.ok) {
+    throw new UserError(
+      `Invalid data for collection "${config.slug}": ${result.message}`,
+    );
+  }
+  await saveVersion(
+    prisma,
+    { documentId: id },
+    "DRAFT",
+    result.data as Prisma.InputJsonObject,
+    session.user.id,
+  );
+}
+
+/**
+ * Publishes the form (docs/ADMIN_UI_PLAN.md §5): full validation, then
+ * the data, status PUBLISHED and a PUBLISHED version in one transaction.
+ * Needs the collection's publish access (its update access by default).
+ */
+export async function publishDocument(id: string, input: unknown) {
+  const existing = await prisma.document.findUniqueOrThrow({ where: { id } });
+  const config = getCollectionConfig(existing.collection);
+  const session = await requireCollectionAccess(config, "publish");
+
+  const data = parseDocumentData(config, input);
+  await assertUniqueFields(config, existing.siteId, data, id);
+
+  return prisma.$transaction(async (tx) => {
+    await assertReferencesExist(tx, config.fields, data, existing.siteId);
+    await saveVersion(
+      tx,
+      { documentId: id },
+      "PUBLISHED",
+      data,
+      session.user.id,
+    );
+    return tx.document.update({
+      where: { id },
+      data: { slug: slugFromData(config, data), data, status: "PUBLISHED" },
+    });
+  });
+}
+
+/** Drops the drafts saved since the document was last published. */
+export async function discardDocumentDraft(id: string) {
+  const existing = await prisma.document.findUniqueOrThrow({ where: { id } });
+  await requireCollectionAccess(
+    getCollectionConfig(existing.collection),
+    "update",
+  );
+  await discardDraft({ documentId: id });
+}
+
+/**
+ * Publishing as-is needs publish access (docs/ADMIN_UI_PLAN.md §5);
+ * unpublishing, archiving and restoring need update access.
  */
 export async function setDocumentStatus(id: string, status: ContentStatus) {
   const existing = await prisma.document.findUniqueOrThrow({ where: { id } });
   const config = getCollectionConfig(existing.collection);
-  await requireCollectionAccess(config, "update");
+  await requireCollectionAccess(
+    config,
+    status === "PUBLISHED" ? "publish" : "update",
+  );
 
   return prisma.document.update({ where: { id }, data: { status } });
 }

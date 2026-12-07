@@ -9,7 +9,11 @@ import { Prisma } from "@prisma/client";
 /** An error caused by the editor's input, safe to show them as-is. */
 export class UserError extends Error {}
 
-export type FormState = { error: string | null };
+export type FormState = {
+  error: string | null;
+  /** After a success, what happened ("Draft saved."), shown by ActionForm. */
+  message?: string;
+};
 
 /**
  * With @prisma/adapter-pg, a unique violation (P2002) carries no

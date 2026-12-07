@@ -9,7 +9,9 @@ import { type FormState, toFormState } from "@/lib/form-errors";
 import { siteHref } from "@/sites/nav";
 import {
   createDocument,
-  updateDocument,
+  discardDocumentDraft,
+  publishDocument,
+  saveDocumentDraft,
   deleteDocument,
   setDocumentStatus,
 } from "@/collections/actions";
@@ -51,13 +53,31 @@ export async function updateDocumentAction(
 ): Promise<FormState> {
   const config = requireConfig(collectionSlug);
 
-  return toFormState(async () => {
+  // The submit button's `_intent` (docs/ADMIN_UI_PLAN.md §5): "publish"
+  // writes it live; anything else (Save draft, Ctrl/Cmd+S) is a draft.
+  const publish = formData.get("_intent") === "publish";
+
+  const state = await toFormState(async () => {
     const input = parseDocumentFormData(config, formData);
-    await updateDocument(id, input);
+    if (publish) await publishDocument(id, input);
+    else await saveDocumentDraft(id, input);
 
     revalidatePath(siteHref(siteSlug, "c", collectionSlug));
     revalidatePath(siteHref(siteSlug, "c", collectionSlug, id));
   });
+  return state.error === null
+    ? { error: null, message: publish ? "Published." : "Draft saved." }
+    : state;
+}
+
+/** Drops the drafts saved since the document was last published. */
+export async function discardDocumentDraftAction(
+  siteSlug: string,
+  collectionSlug: string,
+  id: string,
+) {
+  await discardDocumentDraft(id);
+  revalidatePath(siteHref(siteSlug, "c", collectionSlug, id));
 }
 
 export async function setDocumentStatusAction(

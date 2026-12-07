@@ -26,7 +26,14 @@ export type ContentProblem =
       message: string;
     }
   | { kind: "document"; id: string; collection: string; message: string }
-  | { kind: "site"; id: string; slug: string; message: string };
+  | { kind: "site"; id: string; slug: string; message: string }
+  | {
+      kind: "draft";
+      id: string;
+      message: string;
+      pageId?: string;
+      documentId?: string;
+    };
 
 const BATCH_SIZE = 500;
 
@@ -53,6 +60,99 @@ function documentProblem(
   return result.ok ? undefined : result.message;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A page snapshot's first failing block, checked with draft rules. */
+function pageDraftProblem(snapshot: unknown): string | undefined {
+  const blocks = isObject(snapshot) ? snapshot.blocks : undefined;
+  if (!Array.isArray(blocks)) return "Snapshot has no blocks list";
+  for (const [index, block] of blocks.entries()) {
+    const key = isObject(block) ? block.component : undefined;
+    if (typeof key !== "string") return `Block ${index + 1}: no component`;
+    if (!isBlockKey(key)) {
+      return `Block ${index + 1}: Unknown component "${key}"`;
+    }
+    const result = validateBlockData(blockConfigs[key], block.data, {
+      draft: true,
+    });
+    if (!result.ok) return `Block ${index + 1} (${key}): ${result.message}`;
+  }
+  return undefined;
+}
+
+function documentDraftProblem(collection: string, snapshot: unknown) {
+  if (!Object.hasOwn(collectionRegistry, collection)) {
+    return `Unknown collection "${collection}"`;
+  }
+  const result = validateDocumentData(
+    collectionRegistry[collection],
+    snapshot,
+    { draft: true },
+  );
+  return result.ok ? undefined : result.message;
+}
+
+/**
+ * The newest version of each page and document, when it's a draft
+ * (docs/ADMIN_UI_PLAN.md §5): the one the editor opens and publishes.
+ */
+async function draftProblems(): Promise<ContentProblem[]> {
+  const newest = await prisma.version.findMany({
+    distinct: ["pageId", "documentId"],
+    orderBy: [
+      { pageId: "asc" },
+      { documentId: "asc" },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ],
+    select: { id: true, kind: true },
+  });
+  const ids = newest.filter((v) => v.kind === "DRAFT").map((v) => v.id);
+  const problems: ContentProblem[] = [];
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const drafts = await prisma.version.findMany({
+      where: { id: { in: ids.slice(i, i + BATCH_SIZE) } },
+      select: {
+        id: true,
+        snapshot: true,
+        pageId: true,
+        documentId: true,
+        document: { select: { collection: true } },
+      },
+      orderBy: { id: "asc" },
+    });
+    for (const draft of drafts) {
+      if (draft.pageId) {
+        const message = pageDraftProblem(draft.snapshot);
+        if (message) {
+          problems.push({
+            kind: "draft",
+            id: draft.id,
+            pageId: draft.pageId,
+            message,
+          });
+        }
+      } else if (draft.documentId && draft.document) {
+        const message = documentDraftProblem(
+          draft.document.collection,
+          draft.snapshot,
+        );
+        if (message) {
+          problems.push({
+            kind: "draft",
+            id: draft.id,
+            documentId: draft.documentId,
+            message,
+          });
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 type ProblemTarget =
   | Omit<Extract<ContentProblem, { kind: "block" }>, "message">
   | Omit<Extract<ContentProblem, { kind: "document" }>, "message">;
@@ -63,7 +163,8 @@ type ProblemTarget =
  * §6). References are only checked on rows that pass validation. Also
  * every Site row whose site is no longer in code, and every document in a
  * collection its site doesn't have (docs/MULTI_SITE_PLAN.md §6), and
- * every site's stored settings (docs/BLOCK_LIBRARIES_PLAN.md §2).
+ * every site's stored settings (docs/BLOCK_LIBRARIES_PLAN.md §2), and
+ * the newest draft of each page and document, with draft rules.
  */
 export async function checkStoredContent({
   sites = siteRegistry,
@@ -171,6 +272,8 @@ export async function checkStoredContent({
   for (const [target, messages] of missing) {
     problems.push({ ...target, message: messages.join("; ") });
   }
+
+  problems.push(...(await draftProblems()));
 
   return problems;
 }

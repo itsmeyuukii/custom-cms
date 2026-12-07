@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
 import { createSite, deleteSites } from "@/test/site-fixtures";
-import { savePageContent } from "./page-save";
+import { currentDraft, listVersions } from "@/lib/versions";
+import { publishPage, savePageContent, savePageDraft } from "./page-save";
 
 const tag = randomUUID().slice(0, 8);
 let site: Site;
@@ -166,7 +167,9 @@ describe("savePageContent", () => {
     );
   });
 
-  it("refuses another page's block id", async () => {
+  // An id that isn't this page's (a restored version's block deleted
+  // since, or another page's) is a new block: never another page's row.
+  it("treats a block id that isn't this page's as a new block", async () => {
     const other = await pageWithBlocks(`p-${tag}-4`, ["Theirs"]);
     const page = await pageWithBlocks(`p-${tag}-5`, []);
     await expect(
@@ -188,10 +191,13 @@ describe("savePageContent", () => {
         },
         { allowedBlocks: allowed },
       ),
-    ).rejects.toThrow(UserError);
+    ).resolves.toBeUndefined();
     expect((await blocksOf(other.id)).map((b) => b.data)).toEqual([
       { heading: "Theirs" },
     ]);
+    const mine = await blocksOf(page.id);
+    expect(mine.map((b) => b.data)).toEqual([{ heading: "Mine" }]);
+    expect(mine[0].id).not.toBe(other.blocks[0].id);
   });
 
   it("says so when the slug is taken on the site", async () => {
@@ -212,5 +218,108 @@ describe("savePageContent", () => {
     ).rejects.toThrow(
       new UserError(`A page with the slug "${taken.slug}" already exists`),
     );
+  });
+});
+
+// docs/ADMIN_UI_PLAN.md §5: a draft is stored as a version and leaves the
+// live rows alone; publishing writes the rows, the status and a version.
+describe("drafts and publishing", () => {
+  const input = (slug: string, heading: string | undefined) => ({
+    title: "Draft title",
+    slug,
+    seoTitle: null,
+    seoDesc: null,
+    blocks: [
+      {
+        component: "hero",
+        data: heading === undefined ? {} : { heading },
+        hidden: false,
+      },
+    ],
+  });
+
+  it("saves a draft without touching the page, required fields relaxed", async () => {
+    const page = await pageWithBlocks(`p-${tag}-d1`, ["Live"]);
+    await savePageDraft(page.id, input(page.slug, undefined), {
+      allowedBlocks: allowed,
+      authorId,
+    });
+
+    const draft = await currentDraft({ pageId: page.id });
+    expect(draft?.snapshot).toMatchObject({
+      title: "Draft title",
+      blocks: [{ component: "hero", data: {} }],
+    });
+    expect(
+      (await prisma.page.findUniqueOrThrow({ where: { id: page.id } })).title,
+    ).toBe(page.slug);
+    expect((await blocksOf(page.id)).map((b) => b.data)).toEqual([
+      { heading: "Live" },
+    ]);
+  });
+
+  it("still checks a draft's blocks for everything but required", async () => {
+    const page = await pageWithBlocks(`p-${tag}-d2`, []);
+    await expect(
+      savePageDraft(
+        page.id,
+        {
+          ...input(page.slug, "Hi"),
+          blocks: [
+            {
+              component: "hero",
+              data: { ctaHref: "javascript:alert(1)" },
+              hidden: false,
+            },
+          ],
+        },
+        { allowedBlocks: allowed, authorId },
+      ),
+    ).rejects.toThrow("Block 1 (Hero): ctaHref");
+    await expect(
+      savePageDraft(page.id, input(page.slug, "Hi"), {
+        allowedBlocks: ["card-grid"],
+        authorId,
+      }),
+    ).rejects.toThrow(`"Hero" blocks aren't used on this site`);
+    expect(await listVersions({ pageId: page.id })).toEqual([]);
+  });
+
+  it("publishes: rows, status and a version, and the draft is done", async () => {
+    const page = await pageWithBlocks(`p-${tag}-d3`, ["Old"]);
+    await savePageDraft(page.id, input(page.slug, "New"), {
+      allowedBlocks: allowed,
+      authorId,
+    });
+    await publishPage(page.id, input(page.slug, "New"), {
+      allowedBlocks: allowed,
+      authorId,
+    });
+
+    const saved = await prisma.page.findUniqueOrThrow({
+      where: { id: page.id },
+    });
+    expect(saved).toMatchObject({ title: "Draft title", status: "PUBLISHED" });
+    expect((await blocksOf(page.id)).map((b) => b.data)).toEqual([
+      { heading: "New" },
+    ]);
+    expect(await currentDraft({ pageId: page.id })).toBeNull();
+    expect(
+      (await listVersions({ pageId: page.id })).map((v) => v.kind),
+    ).toEqual(["PUBLISHED", "DRAFT"]);
+  });
+
+  it("refuses to publish what a draft may leave unfinished", async () => {
+    const page = await pageWithBlocks(`p-${tag}-d4`, []);
+    await expect(
+      publishPage(page.id, input(page.slug, undefined), {
+        allowedBlocks: allowed,
+        authorId,
+      }),
+    ).rejects.toThrow(/Block 1 \(Hero\).*heading/);
+    expect(
+      (await prisma.page.findUniqueOrThrow({ where: { id: page.id } })).status,
+    ).toBe("DRAFT");
+    expect(await listVersions({ pageId: page.id })).toEqual([]);
   });
 });

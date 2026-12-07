@@ -159,7 +159,7 @@ test.describe("media in use", () => {
           response.request().method() === "POST" &&
           response.url().endsWith(new URL(postUrl).pathname),
       );
-      await page.getByRole("button", { name: "Save" }).click();
+      await page.getByRole("button", { name: "Publish changes" }).click();
       expect((await saved).ok()).toBe(true);
 
       await page.goto("/admin/media");

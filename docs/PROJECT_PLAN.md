@@ -244,7 +244,7 @@ default sequence, not a locked contract.
     mixes in its config. Adds site-wide settings, a `projects`
     collection, and page blocks with resolved references in the API, so
     `apps/gerardyabut` renders entirely from the CMS.
-18. **Admin UI** — design in [ADMIN_UI_PLAN.md](ADMIN_UI_PLAN.md).
+18. ~~Admin UI~~ — done, 2026-12-07 (#101-#105). Design in [ADMIN_UI_PLAN.md](ADMIN_UI_PLAN.md).
     Builds on the finished [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
     components. Replaces the JSON textareas with real field controls,
     edits a page's blocks inline in one form, and adds drafts and

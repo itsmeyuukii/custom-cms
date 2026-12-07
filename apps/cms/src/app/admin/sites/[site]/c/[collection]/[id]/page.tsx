@@ -4,7 +4,10 @@ import {
   EditHeader,
   FieldLayout,
   StatusActions,
+  VersionBanner,
+  VersionList,
 } from "@/components/admin/EditView";
+import { listVersions } from "@/lib/versions";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { requireSiteCollection } from "@/sites/admin";
@@ -17,18 +20,25 @@ import { Button } from "@/components/ui/button";
 import {
   updateDocumentAction,
   deleteDocumentAction,
+  discardDocumentDraftAction,
   setDocumentStatusAction,
 } from "../actions";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { siteHref } from "@/sites/nav";
 import { documentTitle } from "@/collections/title";
 
+// A collection document's edit view (docs/ADMIN_UI_PLAN.md §5, §6):
+// drafts, publishing and versions, as for pages.
+
 export default async function EditDocument({
   params,
+  searchParams,
 }: {
   params: Promise<{ site: string; collection: string; id: string }>;
+  searchParams: Promise<{ version?: string | string[] }>;
 }) {
   const { site: siteSlug, collection: slug, id } = await params;
+  const { version: versionParam } = await searchParams;
   const { site, config } = requireSiteCollection(siteSlug, slug);
 
   const [document, session] = await Promise.all([
@@ -40,12 +50,27 @@ export default async function EditDocument({
   ]);
   if (!document) notFound();
 
-  const [canUpdate, canDelete] = await Promise.all([
-    hasCollectionAccess(session?.user?.roleSlugs, config, "update"),
-    hasCollectionAccess(session?.user?.roleSlugs, config, "delete"),
+  const roleSlugs = session?.user?.roleSlugs;
+  const [canUpdate, canPublish, canDelete, versions] = await Promise.all([
+    hasCollectionAccess(roleSlugs, config, "update"),
+    hasCollectionAccess(roleSlugs, config, "publish"),
+    hasCollectionAccess(roleSlugs, config, "delete"),
+    listVersions({ documentId: document.id }),
   ]);
+  const draft = versions[0]?.kind === "DRAFT" ? versions[0] : null;
+  const opened =
+    typeof versionParam === "string"
+      ? versions.find((version) => version.id === versionParam)
+      : undefined;
+  const shown = opened ?? draft;
 
-  const data: Record<string, unknown> = documentData(config, document);
+  const data: Record<string, unknown> =
+    shown &&
+    typeof shown.snapshot === "object" &&
+    shown.snapshot !== null &&
+    !Array.isArray(shown.snapshot)
+      ? (shown.snapshot as Record<string, unknown>)
+      : documentData(config, document);
   const editor = await loadEditor(
     config.fields,
     document.siteId,
@@ -66,6 +91,7 @@ export default async function EditDocument({
   );
 
   const formId = `document-${document.id}`;
+  const documentHref = siteHref(site.slug, "c", slug, id);
   const title = documentTitle(config, document);
 
   return (
@@ -83,7 +109,7 @@ export default async function EditDocument({
       <EditHeader
         title={title}
         status={document.status}
-        updatedAt={document.updatedAt}
+        updatedAt={versions[0]?.createdAt ?? document.updatedAt}
         createdAt={document.createdAt}
       >
         {canUpdate && (
@@ -102,11 +128,44 @@ export default async function EditDocument({
           </ActionForm>
         )}
         {canUpdate && (
-          <Button type="submit" form={formId}>
-            Save
+          <Button
+            type="submit"
+            form={formId}
+            name="_intent"
+            value="draft"
+            variant="secondary"
+          >
+            Save draft
+          </Button>
+        )}
+        {canPublish && (
+          <Button type="submit" form={formId} name="_intent" value="publish">
+            Publish changes
           </Button>
         )}
       </EditHeader>
+
+      {opened ? (
+        <VersionBanner
+          kind="version"
+          savedAt={opened.createdAt}
+          authorName={opened.authorName}
+          backHref={documentHref}
+        />
+      ) : (
+        draft && (
+          <VersionBanner
+            kind="draft"
+            savedAt={draft.createdAt}
+            authorName={draft.authorName}
+            discard={
+              canUpdate
+                ? discardDocumentDraftAction.bind(null, site.slug, slug, id)
+                : undefined
+            }
+          />
+        )
+      )}
 
       <ActionForm
         id={formId}
@@ -114,7 +173,9 @@ export default async function EditDocument({
         successMessage="Saved."
         guardUnsaved={canUpdate}
       >
-        <div key={document.updatedAt.toISOString()}>
+        <div
+          key={`${document.updatedAt.toISOString()}:${versions[0]?.id}:${opened?.id}`}
+        >
           <FieldLayout
             fields={config.fields}
             render={(field) => (
@@ -130,6 +191,19 @@ export default async function EditDocument({
                 disabled={!canUpdate}
               />
             )}
+            extraTabs={[
+              {
+                label: "Versions",
+                content: (
+                  <VersionList
+                    versions={versions}
+                    hrefFor={(versionId) =>
+                      `${documentHref}?version=${versionId}`
+                    }
+                  />
+                ),
+              },
+            ]}
           />
         </div>
       </ActionForm>

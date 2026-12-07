@@ -26,6 +26,11 @@ export interface CollectionConfig {
     read?: "public" | readonly string[];
     create?: readonly string[];
     update?: readonly string[];
+    /**
+     * Publishing changes (docs/ADMIN_UI_PLAN.md §5). Defaults to the
+     * `update` list; saving a draft needs `update`.
+     */
+    publish?: readonly string[];
     delete?: readonly string[];
   };
 }

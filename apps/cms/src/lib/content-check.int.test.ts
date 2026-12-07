@@ -271,3 +271,95 @@ describe("checkStoredContent sites", () => {
     });
   });
 });
+
+// docs/ADMIN_UI_PLAN.md §6: a draft is a Version snapshot, published by
+// whoever opens it next, so the newest draft of each page and document
+// is checked too, with draft rules (required fields may be empty).
+describe("checkStoredContent drafts", () => {
+  const made = { page: "", doc: "", badDraft: "", okDraft: "", oldDraft: "" };
+
+  beforeAll(async () => {
+    const page = await prisma.page.create({
+      data: {
+        siteId: ids.site,
+        title: "Drafts",
+        slug: `test-drafts-${tag}`,
+        authorId: ids.user,
+      },
+    });
+    made.page = page.id;
+    const doc = await prisma.document.create({
+      data: {
+        siteId: ids.site,
+        collection: "posts",
+        slug: `test-drafts-${tag}`,
+        data: { title: "Hi", slug: "hi", body: "x" },
+      },
+    });
+    made.doc = doc.id;
+    const version = (
+      target: { pageId: string } | { documentId: string },
+      kind: "DRAFT" | "PUBLISHED",
+      snapshot: object,
+      createdAt: Date,
+    ) =>
+      prisma.version.create({ data: { ...target, kind, snapshot, createdAt } });
+
+    // An older draft, already superseded by a published version.
+    made.oldDraft = (
+      await version(
+        { pageId: page.id },
+        "DRAFT",
+        { blocks: [{ component: "hero", data: { href: "/old" } }] },
+        new Date("2026-01-01"),
+      )
+    ).id;
+    await version(
+      { pageId: page.id },
+      "PUBLISHED",
+      { blocks: [] },
+      new Date("2026-01-02"),
+    );
+    // The newest draft: a renamed prop, and a missing required heading.
+    made.badDraft = (
+      await version(
+        { pageId: page.id },
+        "DRAFT",
+        {
+          blocks: [
+            { component: "hero", data: {} },
+            { component: "hero", data: { heading: "Hi", href: "/go" } },
+          ],
+        },
+        new Date("2026-01-03"),
+      )
+    ).id;
+    // A document draft with its required body left empty.
+    made.okDraft = (
+      await version(
+        { documentId: doc.id },
+        "DRAFT",
+        { title: "Hi", slug: "hi" },
+        new Date("2026-01-03"),
+      )
+    ).id;
+  });
+
+  it("reports the newest draft when it fails its config", async () => {
+    const problems = await checkStoredContent();
+
+    expect(problems).toContainEqual({
+      kind: "draft",
+      id: made.badDraft,
+      pageId: made.page,
+      message: "Block 2 (hero): href: is not an allowed property",
+    });
+  });
+
+  it("checks drafts with draft rules, and skips older drafts", async () => {
+    const reported = (await checkStoredContent()).map((p) => p.id);
+
+    expect(reported).not.toContain(made.okDraft);
+    expect(reported).not.toContain(made.oldDraft);
+  });
+});

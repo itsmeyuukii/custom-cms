@@ -6,10 +6,72 @@ A page is edited as one form, with its blocks inline, saved as a draft
 or published. The layout is modelled on Payload CMS's admin, in light
 and dark.
 
-**Status: phases 1 to 4 of 5 done. Phase 5 (drafts and versions) not
-started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
-(done): its components in `src/components/ui/` stay, restyled through
-theme tokens.
+**Status: done (2026-12-07). All 5 phases complete.** Builds on
+[ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md) (done): its components in
+`src/components/ui/` stay, restyled through theme tokens.
+
+Phase 5 (2026-12-07): drafts and versions.
+
+- **Model:** `Version` and `VersionKind` as in §5 (migration
+  `versions`). `src/lib/versions.ts` saves, lists, finds and discards
+  versions. Every save prunes the target's history to the newest 100.
+- **Validation:** `fieldsToZod`, `validateBlockData` and
+  `validateDocumentData` take `{ draft: true }`, which relaxes
+  `required` only. Size limits, URL checks and unknown properties stay
+  strict.
+- **Pages** (`src/sites/page-save.ts`): `savePageDraft` validates with
+  draft rules and stores a `DRAFT` version. `publishPage` is phase 4's
+  `savePageContent`, plus the `PUBLISHED` status and a `PUBLISHED`
+  version in the same transaction. `savePage` picks one from the
+  clicked button's `_intent`. Ctrl/Cmd+S has no submit button, so it
+  saves a draft.
+- **Collections** (`src/collections/actions.ts`): `saveDocumentDraft`,
+  `publishDocument` and `discardDocumentDraft`. Collections get an
+  `access.publish` list that falls back to `update`, and publishing
+  through the status buttons needs it too.
+- **Permissions:** migration `editor_publish` grants `pages:publish` to
+  the Editor role, as the seed does now. The role's description says
+  so.
+- **Edit view:** "Save draft" and "Publish changes" in the header. A
+  draft banner has "Discard draft". The Versions tab lists every save,
+  and each one opens with `?version=`. The form keeps the last message
+  from the action ("Draft saved.", "Published."): `FormState` gained
+  `message`, and `ActionForm` sends the clicked button's name and
+  value.
+- **Preview:** `/sites/<site>/<slug>?draft=1` renders the newest draft
+  for anyone with `pages:edit`, from its snapshot
+  (`src/sites/preview.ts`), without its hidden blocks and with a
+  "Draft preview" notice. Anyone else gets the live page. The editor's
+  Preview button links there.
+- **`check:content`** reports each page's or document's newest version
+  when it's a draft that fails its config with draft rules. CLAUDE.md's
+  data migration note now covers `Version.snapshot`.
+- **Deviations:**
+  - A draft never writes rows, even on a page that was never published.
+    The editor and the preview read the draft, so nothing needed them.
+  - A block id the page doesn't own (a stale snapshot, or another
+    page's id) becomes a new block on publish instead of being refused,
+    so an old version can always be restored.
+  - Publishing happens only through "Publish changes". The status
+    buttons are Unpublish, Archive and "Restore as draft".
+  - "Restore" is opening a version: it loads into the form and nothing
+    is written until it's saved or published. No separate read-only
+    view.
+  - There's no ⋯ menu with confirm dialogs. Delete keeps its own
+    button, as before.
+  - The list views don't show "Draft pending" yet.
+- **Tests written first and failing:** `draft-validation.test.ts`,
+  `versions.int.test.ts` (5), `page-save.int.test.ts` (drafts and
+  publishing, 4), `preview.test.ts` (3), `content-check.int.test.ts`
+  (drafts, 2: the bad draft wasn't reported), and the `ActionForm`
+  submitter test. `drafts.int.test.ts` (13) and the publish access tests
+  in `access.int.test.ts` were written before the code, but couldn't
+  be run failing first (the shell was unavailable at the time).
+- **E2E:** `pages.spec.ts` saves drafts and publishes through the new
+  buttons. A new test drafts a live page's block, checks that the API
+  is unchanged and the preview isn't, publishes it, discards a second
+  draft, and restores the first version from the Versions tab. The
+  collection specs use "Publish changes".
 
 Phase 4 (2026-12-07): the edit view.
 

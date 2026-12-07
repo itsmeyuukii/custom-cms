@@ -17,6 +17,7 @@ model User {
   accounts  Account[]
   sessions  Session[]
   pages     Page[]
+  versions  Version[]
   media     Media[]
   roles     UserRole[]
   documents Document[]
@@ -158,7 +159,8 @@ model Page {
   seoTitle String?
   seoDesc  String?
 
-  blocks Block[]
+  blocks   Block[]
+  versions Version[]
 
   siteId String
   site   Site   @relation(fields: [siteId], references: [id])
@@ -239,6 +241,7 @@ model Document {
   slug       String? // only set if the collection has a slug-like field
   status     ContentStatus @default(DRAFT)
   data       Json
+  versions   Version[]
 
   siteId String
   site   Site   @relation(fields: [siteId], references: [id])
@@ -267,4 +270,31 @@ model RateLimit {
 
   @@id([key, windowStart])
   @@index([windowStart])
+}
+
+// A saved state of a page's or document's edit form (docs/ADMIN_UI_PLAN.md
+// §5): a draft (only here, the live rows unchanged) or what was published.
+model Version {
+  id       String      @id @default(cuid())
+  kind     VersionKind
+  /// A page's { title, slug, seoTitle, seoDesc, blocks: [{ id?, component,
+  /// data, hidden }] }, or a document's data.
+  snapshot Json
+
+  pageId     String?
+  page       Page?     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([pageId, createdAt])
+  @@index([documentId, createdAt])
+}
+
+enum VersionKind {
+  DRAFT
+  PUBLISHED
 }

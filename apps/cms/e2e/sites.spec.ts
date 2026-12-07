@@ -82,7 +82,7 @@ test.describe("sites in the public API and render", () => {
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish changes" }).click();
     await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
 
     const api = await page.request.get(`/api/v1/sites/e2e-site/pages/${slug}`);
@@ -150,7 +150,7 @@ test.describe("site settings", () => {
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish changes" }).click();
     await expect(page.getByRole("link", { name: "View live" })).toHaveAttribute(
       "href",
       `https://e2e.example.dev/${slug}`,
@@ -278,10 +278,8 @@ test.describe("block libraries", () => {
       .getByRole("group", { name: "Services" })
       .getByRole("textbox", { name: "Title" })
       .fill("System design");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("status")).toHaveText("Saved.");
-
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish changes" }).click();
+    await expect(page.getByText("Published.", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
 
     const api = await page.request.get(
