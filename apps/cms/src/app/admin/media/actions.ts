@@ -7,6 +7,8 @@ import { requirePermission } from "@/lib/rbac";
 import { deleteMediaRow } from "@/lib/media";
 import { isBlobUrl } from "@/lib/url-safety";
 import { prisma } from "@/lib/prisma";
+import type { UploadResult } from "@/fields/editor/types";
+import type { MediaOption } from "@/fields/types";
 
 const ALLOWED_MIME_TYPES = [
   "image/png",
@@ -16,45 +18,70 @@ const ALLOWED_MIME_TYPES = [
 ];
 const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB, see docs/MEDIA_PLAN.md §2
 
+/** Checks and stores an uploaded image; UserError for a bad file. */
+async function storeUpload(
+  formData: FormData,
+  uploaderId: string,
+): Promise<MediaOption> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0)
+    throw new UserError("No file provided");
+
+  if (!ALLOWED_MIME_TYPES.includes(file.type))
+    throw new UserError(
+      `Unsupported file type "${file.type}". Allowed: ${ALLOWED_MIME_TYPES.join(", ")}`,
+    );
+
+  if (file.size > MAX_FILE_SIZE_BYTES)
+    throw new UserError(
+      `File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB.`,
+    );
+
+  const blob = await put(file.name, file, {
+    access: "public",
+    addRandomSuffix: true,
+  });
+
+  const media = await prisma.media.create({
+    data: {
+      filename: file.name,
+      url: blob.url,
+      mimeType: file.type,
+      size: file.size,
+      alt: String(formData.get("alt") ?? "").trim() || null,
+      uploaderId,
+    },
+    select: { id: true, url: true, filename: true, alt: true },
+  });
+  revalidatePath("/admin/media");
+  return media;
+}
+
 export async function uploadMedia(
   _prevState: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const session = await requirePermission("media:upload");
-
   return toFormState(async () => {
-    const file = formData.get("file");
-    if (!(file instanceof File) || file.size === 0)
-      throw new UserError("No file provided");
-
-    if (!ALLOWED_MIME_TYPES.includes(file.type))
-      throw new UserError(
-        `Unsupported file type "${file.type}". Allowed: ${ALLOWED_MIME_TYPES.join(", ")}`,
-      );
-
-    if (file.size > MAX_FILE_SIZE_BYTES)
-      throw new UserError(
-        `File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is ${MAX_FILE_SIZE_BYTES / 1024 / 1024} MB.`,
-      );
-
-    const blob = await put(file.name, file, {
-      access: "public",
-      addRandomSuffix: true,
-    });
-
-    await prisma.media.create({
-      data: {
-        filename: file.name,
-        url: blob.url,
-        mimeType: file.type,
-        size: file.size,
-        alt: String(formData.get("alt") ?? "").trim() || null,
-        uploaderId: session.user.id,
-      },
-    });
-
-    revalidatePath("/admin/media");
+    await storeUpload(formData, session.user.id);
   });
+}
+
+/**
+ * "Upload new" in a form's image picker (docs/ADMIN_UI_PLAN.md §4):
+ * the same checks as the Media page, returning the new image so the
+ * picker can select it.
+ */
+export async function uploadFromPicker(
+  formData: FormData,
+): Promise<UploadResult> {
+  const session = await requirePermission("media:upload");
+  try {
+    return { media: await storeUpload(formData, session.user.id) };
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    throw error;
+  }
 }
 
 /**

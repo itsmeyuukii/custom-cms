@@ -6,7 +6,6 @@
 // skipped: validation reports those.
 
 import { blockConfigs } from "@/components/blocks/configs";
-import type { BlockConfig } from "@/components/blocks/define";
 import type { Field } from "./types";
 
 /** What a reference points at: a collection's document, or a Media row. */
@@ -30,7 +29,8 @@ function sameTarget(a: ReferenceTarget, b: ReferenceTarget): boolean {
     : b.kind === "document" && a.collection === b.collection;
 }
 
-type Blocks = Readonly<Record<string, BlockConfig>>;
+/** The fields of each block, by key: all a walk over blocks needs. */
+type Blocks = Readonly<Record<string, { readonly fields: readonly Field[] }>>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
-import { mediaOptions, relationshipOptions } from "@/collections/options";
+import { loadEditor } from "@/fields/editor/load";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/fieldset";
@@ -30,10 +30,12 @@ export default async function NewDocument({
 
   // Targets on this site only; none before its first write.
   const siteId = await findSiteId(site.slug);
-  const [options, media] = await Promise.all([
-    relationshipOptions(config.fields, siteId),
-    mediaOptions(config.fields),
-  ]);
+  const editor = await loadEditor(
+    config.fields,
+    siteId,
+    {},
+    session?.user?.roleSlugs,
+  );
   // The site is bound here, never read from the form (MULTI_SITE_PLAN §3).
   const createThisDocument = createDocumentAction.bind(null, site.slug, slug);
 
@@ -56,8 +58,10 @@ export default async function NewDocument({
             <FieldInput
               key={field.name}
               field={field}
-              options={options[field.name]}
-              media={media}
+              {...editor}
+              slugFrom={
+                field.name === config.slugField ? config.titleField : undefined
+              }
             />
           ))}
         </FieldGroup>

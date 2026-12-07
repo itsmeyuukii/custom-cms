@@ -6,10 +6,71 @@ A page is edited as one form, with its blocks inline, saved as a draft
 or published. The layout is modelled on Payload CMS's admin, in light
 and dark.
 
-**Status: phases 1 and 2 of 5 done. Phase 3 (field controls and admin
-hints) not started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
+**Status: phases 1 to 3 of 5 done. Phase 4 (the edit view) not
+started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
 (done): its components in `src/components/ui/` stay, restyled through
 theme tokens.
+
+Phase 3 (2026-12-07): field controls and admin hints.
+
+- **Admin hints:** `BaseField.admin` (`AdminHints`: description,
+  placeholder, position, tab, width) in `packages/blocks/src/fields.ts`.
+  Phase 3 renders `description` and `placeholder`. Position, tab and
+  width wait for phase 4's edit view.
+  - `fieldDescription` (`src/fields/editor/labels.ts`) falls back to
+    what a `link-url` or `image-url` field allows, so link fields
+    explain themselves without every config repeating it.
+  - Descriptions were added to the portfolio's anchor, its Projects
+    block's projects, and the posts and projects slugs.
+- **Controls** (`src/fields/editor/`, client):
+  - `FieldEditor.tsx`: array rows and blocks as collapsible panels
+    titled by the first text value. Each has move up and down,
+    duplicate and remove. "Add block" lists the allowed blocks by name
+    and description. A block no longer registered stays, marked
+    unknown, so saving reports it.
+  - Many-relationships are chips, in order, with an "Add…" select of
+    the rest.
+  - Uploads show a thumbnail with "Choose" and "Remove". "Choose" opens
+    a dialog with search and, for `media:upload`, "Upload new"
+    (`uploadFromPicker` in `app/admin/media/actions.ts`, which shares
+    the Media page's checks).
+  - `SlugInput.tsx`: an empty slug follows the title until edited. A
+    saved one is locked behind "Unlock".
+  - `EditorField` keeps the typed value and submits hidden inputs in
+    the shape `parseFormData` already reads (JSON for array and blocks,
+    repeated inputs for many-relationships). So the Server Actions and
+    validation are unchanged. A form reset (after "Add block" saves)
+    restores the stored value.
+- **Options:** `editorOptions` (`src/collections/options.ts`) loads
+  relationship choices by target collection and images for fields at
+  any depth, including ids nested data already holds. `loadEditor`
+  (`src/fields/editor/load.ts`) adds "Upload new" only for
+  `media:upload`. The four forms use it: new and edit document, add
+  block and site settings.
+- **Deviations:**
+  - Scalar fields and single relationships stay plain named inputs,
+    rendered on the server, so they still work without JavaScript. A
+    single relationship is a native select (type-ahead search), not a
+    custom combobox.
+  - "+" to create a related document in a dialog is not built. It's
+    left for later, as it needs a nested form and its own action.
+  - Errors keyed by path, shown on the field with a summary, move to
+    phase 4. Until there's one form per page, the existing message
+    already names the path (`cards.0: must have required property
+'title'`).
+- **Tests written first and failing:**
+  - `fields.test.ts` (the `admin` type).
+  - `values.test.ts` (cleaning, row labels, moves).
+  - `editor-options.int.test.ts` (nested relationships by collection,
+    nested stored images).
+  - `editor.test.tsx` (array add, move, duplicate, remove and collapse;
+    blocks' allowed list; chips; the image dialog choosing, uploading,
+    upload error, no upload without permission; missing ids kept;
+    descriptions; form reset).
+  - `SlugInput.test.tsx` and `labels.test.ts`.
+- **E2E updated:** the media, pages and sites specs pick images through
+  the dialog, add Services rows and Card Grid cards through the
+  controls. Full chromium run: 54 passed, 1 skipped.
 
 Phase 2 (2026-12-07): shell, dashboard and list views.
 

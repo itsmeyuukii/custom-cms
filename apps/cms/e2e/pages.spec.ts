@@ -83,17 +83,19 @@ test.describe("pages", () => {
     );
     const pageUrl = page.url();
 
-    // A card needs a `title`, and `onClick` isn't one of its fields.
-    const invalid = JSON.stringify([{ description: "no title", onClick: "x" }]);
+    // A card needs a `title`: the server says so, not the browser.
     await page.getByRole("link", { name: "Add Card Grid" }).click();
-    await page.getByLabel("Cards").fill(invalid);
+    await expect(page).toHaveURL(/[?]add=card-grid$/);
+    await page.getByRole("button", { name: "Add Cards" }).click();
+    const description = page.getByRole("textbox", { name: "Description" });
+    await description.fill("no title");
     await page.getByRole("button", { name: "Add Block" }).click();
 
     // The editor sees why, and keeps what they typed to fix it.
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      `Invalid data for "card-grid": cards.0.onClick: is not an allowed property; cards.0: must have required property 'title'`,
+      `Invalid data for "card-grid": cards.0: must have required property 'title'`,
     );
-    await expect(page.getByLabel("Cards")).toHaveValue(invalid);
+    await expect(description).toHaveValue("no title");
 
     await page.goto(pageUrl);
     await expect(page.getByText("No blocks yet.")).toBeVisible();

@@ -1,80 +1,107 @@
 // Renders one form control per FieldType (docs/COLLECTIONS_PLAN.md §4
 // phase 5), built on the shared UI kit in src/components/ui/. Collection
-// forms and, since docs/TYPED_CONFIG_PLAN.md phase 5, the page editor's
-// block forms use it. `array`/`blocks` render as JSON textareas rather
-// than a dynamic add/remove UI, until a real editor exists for either.
-// Relationships are selects of the target documents, whose options the
-// page loads (src/collections/options.ts, docs/RELATIONSHIPS_PLAN.md §4).
+// forms, site settings and the page editor's block forms use it. Scalar
+// fields and single relationships are plain named inputs, so they work
+// without JavaScript. Array, blocks, many-relationship and upload fields
+// are the field editor's client controls (src/fields/editor/,
+// docs/ADMIN_UI_PLAN.md §4), which submit the same form values.
+// Relationship and upload choices come from editorOptions
+// (src/collections/options.ts).
 
-import type {
-  Field,
-  MediaOption,
-  RelationshipOption,
-  UploadField,
-} from "./types";
-import { fieldLabel } from "./label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select } from "@/components/ui/select";
+import { blockConfigs } from "@/components/blocks/configs";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
-import { Field as FormField, Label } from "@/components/ui/fieldset";
-import { TextLink } from "@/components/ui/text";
+import {
+  Description,
+  Field as FormField,
+  Label,
+} from "@/components/ui/fieldset";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { EditorField } from "./editor/FieldEditor";
+import { fieldDescription, optionLabel } from "./editor/labels";
+import { SlugInput } from "./editor/SlugInput";
+import type {
+  BlockChoices,
+  EditorContext,
+  EditorOptions,
+  UploadAction,
+} from "./editor/types";
+import { fieldLabel } from "./label";
+import type { Field } from "./types";
 
 function toDateInputValue(value: unknown): string {
   return typeof value === "string" ? value.slice(0, 10) : "";
 }
 
-const monoClass = "font-mono text-xs";
+const noOptions: EditorOptions = { relationships: {}, media: [] };
 
-const statusSuffix = {
-  DRAFT: " (Draft)",
-  PUBLISHED: "",
-  ARCHIVED: " (Archived)",
-} as const;
-
-function optionLabel(option: RelationshipOption): string {
-  return option.title + statusSuffix[option.status];
-}
+/** Every registered block, as the blocks control lists them. */
+export const allBlockChoices: BlockChoices = Object.fromEntries(
+  Object.entries(blockConfigs).map(([key, block]) => [
+    key,
+    {
+      name: block.name,
+      ...(block.description && { description: block.description }),
+      fields: block.fields,
+    },
+  ]),
+);
 
 export function FieldInput({
   field,
   defaultValue,
   disabled = false,
-  options = [],
-  media = [],
+  options = noOptions,
+  blocks = allBlockChoices,
+  upload,
+  slugFrom,
 }: {
   field: Field;
   defaultValue?: unknown;
   disabled?: boolean;
-  /** A relationship field's choices (src/collections/options.ts). */
-  options?: readonly RelationshipOption[];
-  /** The images an upload field offers (src/collections/options.ts). */
-  media?: readonly MediaOption[];
+  /** Relationship and upload choices (src/collections/options.ts). */
+  options?: EditorOptions;
+  /** The blocks a blocks field can add; every registered one by default. */
+  blocks?: BlockChoices;
+  /** Uploads from the image picker; absent without media:upload. */
+  upload?: UploadAction;
+  /** For the slug field: the name of the field the slug follows. */
+  slugFrom?: string;
 }) {
-  const label = fieldLabel(field);
-
-  if (field.type === "upload") {
-    return (
-      <MediaPicker
-        field={field}
-        label={label}
-        defaultValue={defaultValue}
-        disabled={disabled}
-        media={media}
-      />
-    );
+  if (
+    field.type === "array" ||
+    field.type === "blocks" ||
+    field.type === "upload" ||
+    (field.type === "relationship" && field.many)
+  ) {
+    const ctx: EditorContext = { options, blocks, upload, disabled };
+    return <EditorField field={field} defaultValue={defaultValue} ctx={ctx} />;
   }
+
+  const label = fieldLabel(field);
+  const description = fieldDescription(field);
+  const descriptionId = description ? `${field.name}-description` : undefined;
+  const help = description && (
+    <Description id={descriptionId} className="text-xs">
+      {description}
+    </Description>
+  );
 
   if (field.type === "boolean") {
     return (
-      <CheckboxField>
-        <Checkbox
-          name={field.name}
-          defaultChecked={defaultValue === true}
-          disabled={disabled}
-        />
-        {label}
-      </CheckboxField>
+      <FormField>
+        <CheckboxField>
+          <Checkbox
+            name={field.name}
+            defaultChecked={defaultValue === true}
+            disabled={disabled}
+            aria-describedby={descriptionId}
+          />
+          {label}
+        </CheckboxField>
+        {help}
+      </FormField>
     );
   }
 
@@ -90,12 +117,27 @@ export function FieldInput({
           </span>
         )}
       </Label>
-      <FieldControl
-        field={field}
-        defaultValue={defaultValue}
-        disabled={disabled}
-        options={options}
-      />
+      {field.type === "text" && slugFrom ? (
+        <SlugInput
+          id={field.name}
+          name={field.name}
+          follow={slugFrom}
+          defaultValue={typeof defaultValue === "string" ? defaultValue : ""}
+          required={field.required}
+          disabled={disabled}
+          placeholder={field.admin?.placeholder}
+          describedBy={descriptionId}
+        />
+      ) : (
+        <FieldControl
+          field={field}
+          defaultValue={defaultValue}
+          disabled={disabled}
+          describedBy={descriptionId}
+          options={options}
+        />
+      )}
+      {help}
     </FormField>
   );
 }
@@ -104,72 +146,73 @@ function FieldControl({
   field,
   defaultValue,
   disabled,
+  describedBy,
   options,
 }: {
-  field: Exclude<Field, { type: "boolean" | "upload" }>;
+  field: Exclude<Field, { type: "boolean" | "upload" | "array" | "blocks" }>;
   defaultValue: unknown;
   disabled: boolean;
-  options: readonly RelationshipOption[];
+  describedBy?: string;
+  options: EditorOptions;
 }) {
+  const common = {
+    id: field.name,
+    name: field.name,
+    disabled,
+    "aria-describedby": describedBy,
+  };
   switch (field.type) {
     case "text":
       return (
         <Input
-          id={field.name}
+          {...common}
           type="text"
-          name={field.name}
           defaultValue={typeof defaultValue === "string" ? defaultValue : ""}
           required={field.required}
-          disabled={disabled}
+          placeholder={field.admin?.placeholder}
         />
       );
     case "textarea":
     case "richText":
       return (
         <Textarea
-          id={field.name}
-          name={field.name}
+          {...common}
           defaultValue={typeof defaultValue === "string" ? defaultValue : ""}
           required={field.required}
-          disabled={disabled}
+          placeholder={field.admin?.placeholder}
           rows={field.type === "richText" ? 8 : 3}
         />
       );
     case "number":
       return (
         <Input
-          id={field.name}
+          {...common}
           type="number"
-          name={field.name}
           defaultValue={typeof defaultValue === "number" ? defaultValue : ""}
           required={field.required}
-          disabled={disabled}
           min={field.min}
           max={field.max}
+          placeholder={field.admin?.placeholder}
         />
       );
     case "date":
       return (
         <Input
-          id={field.name}
+          {...common}
           type="date"
-          name={field.name}
           defaultValue={toDateInputValue(defaultValue)}
           required={field.required}
-          disabled={disabled}
         />
       );
     case "select":
       if (field.many) {
         return (
           <Select
-            id={field.name}
-            name={field.name}
+            {...common}
             multiple
             defaultValue={
               Array.isArray(defaultValue) ? (defaultValue as string[]) : []
             }
-            disabled={disabled}
           >
             {field.options.map((option) => (
               <option key={option.value} value={option.value}>
@@ -181,11 +224,9 @@ function FieldControl({
       }
       return (
         <Select
-          id={field.name}
-          name={field.name}
+          {...common}
           defaultValue={typeof defaultValue === "string" ? defaultValue : ""}
           required={field.required}
-          disabled={disabled}
         >
           <option value="" disabled>
             Select…
@@ -200,46 +241,14 @@ function FieldControl({
     case "relationship": {
       // docs/RELATIONSHIPS_PLAN.md §4. A stored id with no document
       // stays selected as "Missing", so saving the form unchanged
-      // reports it instead of quietly dropping it.
-      const stored = (
-        Array.isArray(defaultValue) ? defaultValue : [defaultValue]
-      ).filter((id): id is string => typeof id === "string");
-      const known = new Set(options.map((option) => option.id));
-      const choices = [
-        ...options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {optionLabel(option)}
-          </option>
-        )),
-        ...stored
-          .filter((id) => !known.has(id))
-          .map((id) => (
-            <option key={id} value={id}>
-              Missing (&quot;{id}&quot;)
-            </option>
-          )),
-      ];
-      if (field.many) {
-        return (
-          <Select
-            id={field.name}
-            name={field.name}
-            multiple
-            defaultValue={stored}
-            disabled={disabled}
-          >
-            {choices}
-          </Select>
-        );
-      }
+      // reports it instead of quietly dropping it. (`many` is a client
+      // control: see FieldInput.)
+      const choices = options.relationships[field.to] ?? [];
+      const stored = typeof defaultValue === "string" ? defaultValue : "";
+      const missing =
+        stored !== "" && !choices.some((option) => option.id === stored);
       return (
-        <Select
-          id={field.name}
-          name={field.name}
-          defaultValue={stored[0] ?? ""}
-          required={field.required}
-          disabled={disabled}
-        >
+        <Select {...common} defaultValue={stored} required={field.required}>
           {field.required ? (
             <option value="" disabled>
               Select…
@@ -247,123 +256,20 @@ function FieldControl({
           ) : (
             <option value="">None</option>
           )}
-          {choices}
+          {choices.map((option) => (
+            <option key={option.id} value={option.id}>
+              {optionLabel(option)}
+            </option>
+          ))}
+          {missing && (
+            <option value={stored}>Missing (&quot;{stored}&quot;)</option>
+          )}
         </Select>
       );
     }
-    case "array":
-    case "blocks":
-      return (
-        <Textarea
-          id={field.name}
-          name={field.name}
-          defaultValue={
-            defaultValue !== undefined
-              ? JSON.stringify(defaultValue, null, 2)
-              : ""
-          }
-          placeholder={
-            field.type === "array"
-              ? "[]"
-              : '[{ "component": "hero", "data": {} }]'
-          }
-          disabled={disabled}
-          rows={6}
-          className={monoClass}
-        />
-      );
     default: {
       const _exhaustive: never = field;
       throw new Error(`Unhandled field type: ${(_exhaustive as Field).type}`);
     }
   }
-}
-
-/**
- * An upload field as a grid of thumbnails (docs/UPLOAD_REFERENCES_PLAN.md
- * §4): one radio per image, named by its filename (the thumbnail is
- * decoration), "None" first unless the field is required. A stored id
- * with no image stays as a checked "Missing" choice, so saving the form
- * unchanged reports it instead of quietly dropping it. Plain radios, so
- * it needs no client JavaScript and submits one value, like a text box.
- */
-function MediaPicker({
-  field,
-  label,
-  defaultValue,
-  disabled,
-  media,
-}: {
-  field: UploadField;
-  label: string;
-  defaultValue: unknown;
-  disabled: boolean;
-  media: readonly MediaOption[];
-}) {
-  const stored = typeof defaultValue === "string" ? defaultValue : "";
-  const missing =
-    stored !== "" && !media.some((image) => image.id === stored)
-      ? stored
-      : null;
-  const choiceClass =
-    "relative flex cursor-pointer flex-col gap-1 rounded-lg p-2 text-xs text-fg-soft ring-1 ring-line has-[:checked]:ring-2 has-[:checked]:ring-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60";
-  const radio = (value: string) => ({
-    type: "radio" as const,
-    name: field.name,
-    value,
-    defaultChecked: stored === value,
-    required: field.required,
-    disabled,
-    // Transparent over the whole tile: clicking anywhere picks it.
-    className:
-      "absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed",
-  });
-
-  return (
-    <fieldset>
-      <legend className="text-sm font-medium text-fg">
-        {label}
-        {field.required && (
-          <span aria-hidden="true" className="text-danger">
-            {" "}
-            *
-          </span>
-        )}
-      </legend>
-      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
-        {!field.required && (
-          <label className={choiceClass}>
-            <input {...radio("")} />
-            <span className="flex h-16 items-center justify-center rounded-md bg-elevation-2 text-fg-muted">
-              None
-            </span>
-          </label>
-        )}
-        {media.map((image) => (
-          <label key={image.id} className={choiceClass}>
-            <input {...radio(image.id)} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={image.url}
-              alt=""
-              className="h-16 w-full rounded-md object-cover"
-            />
-            <span className="truncate">{image.filename}</span>
-          </label>
-        ))}
-        {missing !== null && (
-          <label className={choiceClass}>
-            <input {...radio(missing)} />
-            <span className="flex h-16 items-center justify-center rounded-md bg-danger-soft text-danger-soft-fg">
-              Missing (&quot;{missing}&quot;)
-            </span>
-          </label>
-        )}
-      </div>
-      <p className="mt-2 text-xs text-fg-muted">
-        Upload images on the <TextLink href="/admin/media">Media page</TextLink>{" "}
-        (unsaved changes here are lost).
-      </p>
-    </fieldset>
-  );
 }

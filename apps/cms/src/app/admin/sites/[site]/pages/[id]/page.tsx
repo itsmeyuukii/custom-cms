@@ -2,8 +2,7 @@ import { requireSite } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
 import { siteBlocks } from "@/sites/registry";
 import { FieldInput } from "@/fields/FieldInput";
-import { mediaOptions, relationshipOptions } from "@/collections/options";
-import type { MediaOption, RelationshipOption } from "@/fields/types";
+import { loadEditor } from "@/fields/editor/load";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -58,12 +57,9 @@ export default async function EditPage({
 
   const addBlockToPage = addBlock.bind(null, page.id);
   const adding = blockTypes.find((type) => type.key === add) ?? null;
-  const [options, media] = adding
-    ? await Promise.all([
-        relationshipOptions(adding.fields, page.siteId),
-        mediaOptions(adding.fields),
-      ])
-    : [{} as Record<string, RelationshipOption[]>, [] as MediaOption[]];
+  const editor = adding
+    ? await loadEditor(adding.fields, page.siteId, {}, session?.user?.roleSlugs)
+    : null;
 
   // The site's own frontend once its domain is set (MULTI_SITE_PLAN §4),
   // until then the CMS's own render of it.
@@ -156,12 +152,7 @@ export default async function EditPage({
               <input type="hidden" name="_component" value={adding.key} />
               <FieldGroup className="mt-4">
                 {adding.fields.map((field) => (
-                  <FieldInput
-                    key={field.name}
-                    field={field}
-                    options={options[field.name]}
-                    media={media}
-                  />
+                  <FieldInput key={field.name} field={field} {...editor!} />
                 ))}
               </FieldGroup>
               <div className="mt-4 flex gap-2">
