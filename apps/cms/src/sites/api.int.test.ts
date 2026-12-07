@@ -301,6 +301,20 @@ describe("site", () => {
     });
   });
 
+  // docs/SEO_PLAN.md §2.
+  it("answers with the default share image resolved", async () => {
+    await prisma.site.update({
+      where: { id: b.id },
+      data: { settings: { seoDefaultImage: mediaId, seoDefaultDesc: "B" } },
+    });
+    expect(
+      (await body(await siteResponse(b.slug, { sites }))).json.data.settings,
+    ).toEqual({
+      seoDefaultDesc: "B",
+      seoDefaultImage: expect.objectContaining({ id: mediaId, alt: "Share" }),
+    });
+  });
+
   it("answers null settings for a site with no row", async () => {
     const slug = `unwritten-${tag}`;
     expect((await body(await siteResponse(slug, { sites }))).json.data).toEqual(

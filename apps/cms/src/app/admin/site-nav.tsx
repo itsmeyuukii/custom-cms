@@ -15,7 +15,6 @@ export type SiteNavSite = {
   slug: string;
   name: string;
   /** Declares settings fields, so sites:settings can open its Settings. */
-  hasSettings: boolean;
   collections: { slug: string; label: string }[];
 };
 
@@ -83,7 +82,7 @@ export function SiteNav({
           </SidebarItem>
         ))}
       </SidebarGroup>
-      {(canManageSites || (canEditSiteDetails && current.hasSettings)) && (
+      {(canManageSites || canEditSiteDetails) && (
         <SidebarGroup title="Site">
           <SidebarItem href={siteHref(current.slug, "settings")}>
             Settings

@@ -16,7 +16,6 @@ import { SiteNav, type SiteNavSite } from "./site-nav";
 const sites: SiteNavSite[] = Object.values(siteRegistry).map((site) => ({
   slug: site.slug,
   name: site.name,
-  hasSettings: site.settings !== undefined,
   collections: site.collections.map((slug) => {
     const config = collectionRegistry[slug];
     return { slug, label: config.labelPlural ?? `${config.label}s` };

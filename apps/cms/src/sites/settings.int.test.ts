@@ -52,6 +52,18 @@ describe("site settings", () => {
     expect((await readSiteSettings(slug))?.name).toBe("Ada");
   });
 
+  // docs/SEO_PLAN.md §2: the default share image is an upload, checked.
+  it("refuses a default share image that doesn't exist", async () => {
+    await expect(
+      saveSiteSettings(
+        slug,
+        { name: "Ada", seoDefaultImage: "gone-image" },
+        { sites },
+      ),
+    ).rejects.toThrow('seoDefaultImage: no Media with id "gone-image"');
+    expect(await readSiteSettings(slug)).not.toHaveProperty("seoDefaultImage");
+  });
+
   it("refuses an unknown site", async () => {
     await expect(
       saveSiteSettings("nope", { name: "x" }, { sites }),

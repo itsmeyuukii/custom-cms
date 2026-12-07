@@ -6,6 +6,7 @@ import { PreviewBar } from "@/components/PreviewBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import { getSite } from "@/lib/cms";
+import { siteMetadata, toSeoSite } from "@/lib/seo";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -33,15 +34,9 @@ async function getSettings(): Promise<SiteSettings> {
   return site.settings ?? { name: site.name };
 }
 
+// The title pattern, base URL and defaults (docs/SEO_PLAN.md §3).
 export async function generateMetadata(): Promise<Metadata> {
-  const { name, role } = await getSettings();
-  return {
-    title: {
-      default: role ? `${name}, ${role}` : name,
-      template: `%s | ${name}`,
-    },
-    description: role ? `${name}, ${role}.` : `${name}'s portfolio.`,
-  };
+  return siteMetadata(toSeoSite(await getSite()));
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

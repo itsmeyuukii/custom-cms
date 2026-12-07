@@ -21,6 +21,9 @@ import {
   type ReferenceTarget,
 } from "@/fields/references";
 import type { Field } from "@/fields/types";
+import type { SiteConfig } from "@/sites/define";
+import { siteRegistry } from "@/sites/registry";
+import { settingsFields } from "@/sites/settings-fields";
 import { UserError } from "./form-errors";
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -143,16 +146,21 @@ export type Referrer =
   | { kind: "document"; id: string; collection: string; title: string }
   | { kind: "block"; id: string; pageId: string; pageTitle: string }
   // A page's share image, a column of its own (docs/SEO_PLAN.md §1).
-  | { kind: "page"; id: string; pageTitle: string };
+  | { kind: "page"; id: string; pageTitle: string }
+  // A site's settings, e.g. its default share image (docs/SEO_PLAN.md §2).
+  | { kind: "site"; id: string; name: string };
 
 export type Configs = {
   collections: readonly CollectionConfig[];
   blocks: Readonly<Record<string, BlockConfig>>;
+  /** Sites whose settings can hold images (docs/SEO_PLAN.md §2). */
+  sites?: readonly SiteConfig[];
 };
 
 const defaultConfigs = (): Configs => ({
   collections: Object.values(collectionRegistry),
   blocks: blockConfigs,
+  sites: Object.values(siteRegistry),
 });
 
 /** `data @> p1 OR data @> p2 ...`, one pattern per place a reference can be. */
@@ -163,11 +171,14 @@ function containsAny(column: Prisma.Sql, patterns: unknown[]): Prisma.Sql {
   );
 }
 
-/** Documents and page blocks whose data references `target`. */
+/**
+ * Documents, page blocks, pages (their share image) and site settings
+ * that reference `target`.
+ */
 export async function findReferrers(
   tx: Prisma.TransactionClient,
   target: DeleteTarget,
-  { collections, blocks }: Configs = defaultConfigs(),
+  { collections, blocks, sites = [] }: Configs = defaultConfigs(),
 ): Promise<Referrer[]> {
   const referrers: Referrer[] = [];
   const to = referenceTarget(target);
@@ -222,6 +233,20 @@ export async function findReferrers(
     }
   }
 
+  for (const site of sites) {
+    const patterns = referencePaths(settingsFields(site), to, blocks).map(
+      (path) => containmentPattern(path, target.id),
+    );
+    if (patterns.length === 0) continue;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Site"
+      WHERE "slug" = ${site.slug} AND "settings" IS NOT NULL
+        AND (${containsAny(Prisma.sql`"settings"`, patterns)})`;
+    for (const row of rows) {
+      referrers.push({ kind: "site", id: row.id, name: site.name });
+    }
+  }
+
   return referrers;
 }
 
@@ -232,6 +257,7 @@ function describeReferrer(referrer: Referrer, configs: Configs): string {
   if (referrer.kind === "page") {
     return `Page "${referrer.pageTitle}" (share image)`;
   }
+  if (referrer.kind === "site") return `Site "${referrer.name}" settings`;
   const config = configs.collections.find(
     (c) => c.slug === referrer.collection,
   );
