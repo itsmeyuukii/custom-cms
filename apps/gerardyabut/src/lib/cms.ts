@@ -9,6 +9,7 @@
 import type { ResolvedImage } from "@custom-cms/blocks";
 import type { StoredBlock } from "@custom-cms/blocks/renderer";
 import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
+import type { SitemapPage } from "./sitemap";
 
 export type CmsSite = {
   slug: string;
@@ -109,4 +110,28 @@ export async function getPage(
     });
   }
   return cmsGet<CmsPage>(siteApiUrl(path));
+}
+
+/**
+ * Every published page, paging through the list 100 at a time (the API's
+ * cap), for the sitemap (docs/SEO_PLAN.md §3).
+ */
+export async function listPages(): Promise<SitemapPage[]> {
+  const pages: SitemapPage[] = [];
+  for (let page = 1; ; page++) {
+    const res = await fetch(siteApiUrl(`pages?page=${page}&pageSize=100`), {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) {
+      throw new Error(`CMS request failed: ${res.status} ${res.statusText}`);
+    }
+    const body = (await res.json()) as {
+      data: SitemapPage[];
+      meta: { total: number };
+    };
+    pages.push(...body.data);
+    if (body.data.length === 0 || pages.length >= body.meta.total) {
+      return pages;
+    }
+  }
 }

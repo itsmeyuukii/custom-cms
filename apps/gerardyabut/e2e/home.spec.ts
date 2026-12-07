@@ -48,3 +48,15 @@ test("/home redirects to the home page's one address", async ({ page }) => {
   await page.goto("/home");
   await expect(page).toHaveURL("http://localhost:4002/");
 });
+
+// docs/SEO_PLAN.md §3: built per request from the CMS. Outside Vercel the
+// site counts as production, so crawlers are let in.
+test("robots.txt and sitemap.xml are served", async ({ request }) => {
+  const robots = await request.get("/robots.txt");
+  expect(robots.status()).toBe(200);
+  expect(await robots.text()).toContain("Disallow: /api/");
+
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.status()).toBe(200);
+  expect(await sitemap.text()).toContain("<urlset");
+});

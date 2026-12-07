@@ -2,7 +2,7 @@
 // site's settings and pages from the public API, server to server.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPage, getSite } from "./cms";
+import { getPage, getSite, listPages } from "./cms";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -105,5 +105,34 @@ describe("getPage in Draft Mode", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       "https://cms.test/api/v1/sites/gerardyabut/pages/home",
     );
+  });
+});
+
+// docs/SEO_PLAN.md §3: the sitemap needs every published page.
+describe("listPages", () => {
+  it("pages through the list, 100 at a time", async () => {
+    const row = (slug: string) => ({
+      slug,
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      noindex: false,
+      canonical: null,
+    });
+    const first = Array.from({ length: 100 }, (_, i) => row(`p${i}`));
+    respond(200, {
+      data: first,
+      meta: { page: 1, pageSize: 100, total: 101 },
+    });
+    respond(200, {
+      data: [row("last")],
+      meta: { page: 2, pageSize: 100, total: 101 },
+    });
+
+    const pages = await listPages();
+    expect(pages).toHaveLength(101);
+    expect(pages[100]).toEqual(row("last"));
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "https://cms.test/api/v1/sites/gerardyabut/pages?page=1&pageSize=100",
+      "https://cms.test/api/v1/sites/gerardyabut/pages?page=2&pageSize=100",
+    ]);
   });
 });
