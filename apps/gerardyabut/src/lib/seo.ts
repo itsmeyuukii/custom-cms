@@ -4,6 +4,7 @@
 
 import type { ResolvedImage } from "@custom-cms/blocks";
 import type { Metadata } from "next";
+import { postPath } from "./blog";
 import type { CmsSite } from "./cms";
 
 /** The site, as far as metadata needs it. */
@@ -111,5 +112,42 @@ export function toSeoSite(site: CmsSite): SeoSite {
   return {
     domain: site.domain,
     settings: site.settings ?? { name: site.name },
+  };
+}
+
+/** A post, as far as its metadata needs it (docs/BLOG_PLAN.md §3). */
+export type SeoPost = SeoContent & {
+  slug: string;
+  excerpt?: string;
+  cover?: ResolvedImage | null;
+  publishedAt?: string;
+};
+
+/**
+ * A post's metadata: a page's, at /blog/<slug>, with the excerpt and cover
+ * standing in for a missing SEO description and share image, as an article.
+ */
+export function postMetadata(
+  post: SeoPost,
+  site: SeoSite,
+  { draft = false }: { draft?: boolean } = {},
+): Metadata {
+  const metadata = pageMetadata(
+    {
+      ...post,
+      seoDesc: post.seoDesc || post.excerpt,
+      seoImage: post.seoImage ?? post.cover,
+    },
+    site,
+    postPath(post.slug),
+    { draft },
+  );
+  return {
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      type: "article",
+      ...(post.publishedAt && { publishedTime: post.publishedAt }),
+    },
   };
 }

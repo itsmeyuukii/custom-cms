@@ -10,6 +10,7 @@ import type { ResolvedImage } from "@custom-cms/blocks";
 import { safePreviewPath } from "@custom-cms/preview";
 import type { StoredBlock } from "@custom-cms/blocks/renderer";
 import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
+import { POSTS_PER_PAGE } from "./blog";
 import type { SitemapPage } from "./sitemap";
 
 export type CmsSite = {
@@ -146,4 +147,91 @@ export async function getRedirect(path: string): Promise<string | null> {
     siteApiUrl(`redirects?path=${encodeURIComponent(path)}`),
   );
   return redirect && safePreviewPath(redirect.to) ? redirect.to : null;
+}
+
+/** A post's category (docs/BLOG_PLAN.md §2). */
+export type CmsCategory = {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string;
+};
+
+/** A published post, its category and images resolved. */
+export type CmsPost = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt?: string;
+  // Markdown (docs/BLOG_PLAN.md decision 1).
+  body?: string;
+  publishedAt?: string;
+  category?: CmsCategory | null;
+  cover?: ResolvedImage | null;
+  seoTitle?: string;
+  seoDesc?: string;
+  seoImage?: ResolvedImage | null;
+  noindex?: boolean;
+  canonical?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PostList = {
+  posts: CmsPost[];
+  page: number;
+  pageCount: number;
+  category: CmsCategory | null;
+};
+
+/**
+ * One page of published posts, newest published first, optionally in one
+ * category (by its slug). Null when that category doesn't exist.
+ */
+export async function listPosts({
+  page,
+  category,
+}: {
+  page: number;
+  category?: string;
+}): Promise<PostList | null> {
+  let found: CmsCategory | null = null;
+  if (category) {
+    found = await cmsGet<CmsCategory>(
+      siteApiUrl(`categories/${encodeURIComponent(category)}`),
+    );
+    if (!found) return null;
+  }
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(POSTS_PER_PAGE),
+    sort: "-publishedAt",
+    populate: "category,cover",
+  });
+  if (found) params.set("where[category]", found.id);
+
+  const res = await fetch(siteApiUrl(`posts?${params}`), {
+    next: { revalidate: 60 },
+  });
+  if (!res.ok) {
+    throw new Error(`CMS request failed: ${res.status} ${res.statusText}`);
+  }
+  const body = (await res.json()) as {
+    data: CmsPost[];
+    meta: { total: number };
+  };
+  return {
+    posts: body.data,
+    page,
+    pageCount: Math.max(1, Math.ceil(body.meta.total / POSTS_PER_PAGE)),
+    category: found,
+  };
+}
+
+/** A published post with its category and images, or null. */
+export async function getPost(slug: string): Promise<CmsPost | null> {
+  const params = new URLSearchParams({ populate: "category,cover,seoImage" });
+  return cmsGet<CmsPost>(
+    siteApiUrl(`posts/${encodeURIComponent(slug)}?${params}`),
+  );
 }

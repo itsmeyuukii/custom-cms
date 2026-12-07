@@ -2,7 +2,14 @@
 // site's settings and pages from the public API, server to server.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPage, getRedirect, getSite, listPages } from "./cms";
+import {
+  getPage,
+  getPost,
+  getRedirect,
+  getSite,
+  listPages,
+  listPosts,
+} from "./cms";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -153,5 +160,58 @@ describe("getRedirect", () => {
   it("never follows a target that isn't a path on this site", async () => {
     respond(200, { data: { to: "//evil.example" } });
     await expect(getRedirect("/old")).resolves.toBeNull();
+  });
+});
+
+// docs/BLOG_PLAN.md §2: the blog reads posts newest-published first.
+describe("listPosts", () => {
+  const meta = { page: 2, pageSize: 10, total: 11 };
+
+  it("asks for one page, newest first, with category and cover", async () => {
+    respond(200, { data: [{ slug: "a" }], meta });
+    await expect(listPosts({ page: 2 })).resolves.toEqual({
+      posts: [{ slug: "a" }],
+      page: 2,
+      pageCount: 2,
+      category: null,
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/posts?page=2&pageSize=10&sort=-publishedAt&populate=category%2Ccover",
+    );
+  });
+
+  it("filters by a category's slug, looked up to its id", async () => {
+    respond(200, { data: { id: "c1", slug: "notes", name: "Notes" } });
+    respond(200, { data: [], meta: { page: 1, pageSize: 10, total: 0 } });
+    const result = await listPosts({ page: 1, category: "notes" });
+    expect(result).toMatchObject({
+      posts: [],
+      pageCount: 1,
+      category: { id: "c1", name: "Notes" },
+    });
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "https://cms.test/api/v1/sites/gerardyabut/categories/notes",
+      "https://cms.test/api/v1/sites/gerardyabut/posts?page=1&pageSize=10&sort=-publishedAt&populate=category%2Ccover&where%5Bcategory%5D=c1",
+    ]);
+  });
+
+  it("is null for a category that doesn't exist", async () => {
+    respond(404, { error: { code: "NOT_FOUND", message: "x" } });
+    await expect(listPosts({ page: 1, category: "nope" })).resolves.toBeNull();
+  });
+});
+
+describe("getPost", () => {
+  it("is the published post with its category and images, or null", async () => {
+    respond(200, { data: { slug: "hello", title: "Hello" } });
+    await expect(getPost("hello")).resolves.toEqual({
+      slug: "hello",
+      title: "Hello",
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/posts/hello?populate=category%2Ccover%2CseoImage",
+    );
+    respond(404, { error: { code: "NOT_FOUND", message: "x" } });
+    await expect(getPost("gone")).resolves.toBeNull();
   });
 });
