@@ -5,8 +5,37 @@ its theme, nav and footer, instead of the CMS's raw render. It works
 for pages, and for collection documents that a site shows inside its
 pages (the portfolio's projects).
 
-**Status: phases 1 and 2 of 3 done. Phase 3 (the Preview button) not
-started.**
+**Status: done (2026-12-07). All 3 phases complete.**
+
+Phase 3 (2026-12-07): the Preview button.
+
+- `GET /admin/sites/<site>/preview?page=<id>` (or
+  `?collection=<slug>&id=<id>`), `src/sites/preview-route.ts`: checks
+  `pages:edit` or the collection's `update` access. It then redirects to
+  `<domain>/api/draft?token=...` with a link minted on the click
+  (`previewUrl`, `src/sites/preview-link.ts`, 10 minutes). For a page
+  on a site without a domain or a secret, it redirects to the CMS's own
+  `?draft=1` render instead.
+- Site configs gain `preview` (collection → path), and gerardyabut has
+  `{ projects: () => "/" }`. The document editor shows Preview (and
+  "Preview draft" in its banner) only for those collections, and only
+  when the site is ready (`sitePreviewReady`: a domain and a secret).
+  The page editor's Preview and "Preview draft" use the route.
+- Env: `.env.example` in both apps, and docs/INSTALLATION.md §11 for
+  the secrets on Vercel.
+- Tests written first and failing: `preview-link.test.ts` (3) and
+  `preview-route.int.test.ts` (6). An editor gets a verifiable link to
+  the page, home at /, and a project at its site path. A viewer gets 403. A collection the site doesn't preview, an unknown id or no target
+  gets 404, and no secret falls back to the CMS render. `pages.spec.ts`
+  "Preview draft" now goes through the route (no secret in e2e, so the
+  fallback).
+- Real check, in a browser: the CMS (test DB, local secret,
+  gerardyabut's domain temporarily `http://localhost:4002`) and the site.
+  An editor logged in and clicked "Preview draft" on a temporary page
+  with a newer draft. The site opened at the page with the drafted
+  heading and the preview bar, while a separate visitor saw the
+  published heading. "Exit preview" brought the published heading back.
+  The domain, page and scripts were removed afterwards.
 
 Phase 2 (2026-12-07): Draft Mode on the site (`apps/gerardyabut`).
 

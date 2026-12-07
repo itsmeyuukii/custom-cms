@@ -260,7 +260,7 @@ default sequence, not a locked contract.
     experience, project archive, open source, contact and a numbered
     section index, with a theme scoped to its own blocks so it mixes
     with the gerardyabut library on one page.
-20. **Site preview** — design in [SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md).
+20. ~~Site preview~~ — done, 2026-12-07 (#109-#112). Design in [SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md).
     Depends on item 18 (drafts). The admin's Preview opens the draft on
     the real site through Next.js Draft Mode: a signed short-lived link,
     a per-site secret, and a draft endpoint that fails closed.

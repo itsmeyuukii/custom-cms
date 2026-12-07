@@ -16,7 +16,7 @@ import { FieldInput } from "@/fields/FieldInput";
 import { loadEditor } from "@/fields/editor/load";
 import { documentData } from "@/collections/serialize";
 import { ActionForm } from "@/components/ui/action-form";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   updateDocumentAction,
   deleteDocumentAction,
@@ -25,6 +25,7 @@ import {
 } from "../actions";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { siteHref } from "@/sites/nav";
+import { sitePreviewReady } from "@/sites/preview-route";
 import { documentTitle } from "@/collections/title";
 
 // A collection document's edit view (docs/ADMIN_UI_PLAN.md §5, §6):
@@ -92,6 +93,11 @@ export default async function EditDocument({
 
   const formId = `document-${document.id}`;
   const documentHref = siteHref(site.slug, "c", slug, id);
+  // Only for collections the site shows (docs/SITE_PREVIEW_PLAN.md §4).
+  const previewUrl =
+    canUpdate && site.preview?.[slug] && (await sitePreviewReady(site.slug))
+      ? `${siteHref(site.slug, "preview")}?collection=${slug}&id=${id}`
+      : undefined;
   const title = documentTitle(config, document);
 
   return (
@@ -112,6 +118,11 @@ export default async function EditDocument({
         updatedAt={versions[0]?.createdAt ?? document.updatedAt}
         createdAt={document.createdAt}
       >
+        {previewUrl && (
+          <ButtonLink href={previewUrl} target="_blank" variant="secondary">
+            Preview
+          </ButtonLink>
+        )}
         {canUpdate && (
           <StatusActions
             status={document.status}
@@ -163,6 +174,7 @@ export default async function EditDocument({
                 ? discardDocumentDraftAction.bind(null, site.slug, slug, id)
                 : undefined
             }
+            previewHref={previewUrl}
           />
         )
       )}
