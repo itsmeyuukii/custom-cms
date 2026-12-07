@@ -10,7 +10,10 @@ import { listPosts } from "@/lib/cms";
 
 export const metadata: Metadata = {
   title: "Blog",
-  alternates: { canonical: "/blog" },
+  alternates: {
+    canonical: "/blog",
+    types: { "application/rss+xml": "/blog/rss.xml" },
+  },
 };
 
 export default async function BlogPage({ searchParams }: PageProps<"/blog">) {

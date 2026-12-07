@@ -114,28 +114,35 @@ export async function getPage(
   return cmsGet<CmsPage>(siteApiUrl(path));
 }
 
-/**
- * Every published page, paging through the list 100 at a time (the API's
- * cap), for the sitemap (docs/SEO_PLAN.md §3).
- */
-export async function listPages(): Promise<SitemapPage[]> {
-  const pages: SitemapPage[] = [];
+/** Every row of a list, paging through it 100 at a time (the API's cap). */
+async function listAll<T>(
+  collection: string,
+  query: Record<string, string> = {},
+): Promise<T[]> {
+  const rows: T[] = [];
   for (let page = 1; ; page++) {
-    const res = await fetch(siteApiUrl(`pages?page=${page}&pageSize=100`), {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: "100",
+      ...query,
+    });
+    const res = await fetch(siteApiUrl(`${collection}?${params}`), {
       next: { revalidate: 60 },
     });
     if (!res.ok) {
       throw new Error(`CMS request failed: ${res.status} ${res.statusText}`);
     }
-    const body = (await res.json()) as {
-      data: SitemapPage[];
-      meta: { total: number };
-    };
-    pages.push(...body.data);
-    if (body.data.length === 0 || pages.length >= body.meta.total) {
-      return pages;
+    const body = (await res.json()) as { data: T[]; meta: { total: number } };
+    rows.push(...body.data);
+    if (body.data.length === 0 || rows.length >= body.meta.total) {
+      return rows;
     }
   }
+}
+
+/** Every published page, for the sitemap (docs/SEO_PLAN.md §3). */
+export function listPages(): Promise<SitemapPage[]> {
+  return listAll<SitemapPage>("pages");
 }
 
 /**
@@ -191,9 +198,11 @@ export type PostList = {
 export async function listPosts({
   page,
   category,
+  pageSize = POSTS_PER_PAGE,
 }: {
   page: number;
   category?: string;
+  pageSize?: number;
 }): Promise<PostList | null> {
   let found: CmsCategory | null = null;
   if (category) {
@@ -204,7 +213,7 @@ export async function listPosts({
   }
   const params = new URLSearchParams({
     page: String(page),
-    pageSize: String(POSTS_PER_PAGE),
+    pageSize: String(pageSize),
     sort: "-publishedAt",
     populate: "category,cover",
   });
@@ -223,7 +232,7 @@ export async function listPosts({
   return {
     posts: body.data,
     page,
-    pageCount: Math.max(1, Math.ceil(body.meta.total / POSTS_PER_PAGE)),
+    pageCount: Math.max(1, Math.ceil(body.meta.total / pageSize)),
     category: found,
   };
 }
@@ -234,4 +243,12 @@ export async function getPost(slug: string): Promise<CmsPost | null> {
   return cmsGet<CmsPost>(
     siteApiUrl(`posts/${encodeURIComponent(slug)}?${params}`),
   );
+}
+
+/**
+ * Every published post, newest published first, for the sitemap
+ * (docs/BLOG_PLAN.md §3).
+ */
+export function listAllPosts(): Promise<CmsPost[]> {
+  return listAll<CmsPost>("posts", { sort: "-publishedAt" });
 }
