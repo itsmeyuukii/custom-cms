@@ -14,7 +14,7 @@ import { auth } from "@/lib/auth";
 import { parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import type { SiteConfig } from "./define";
-import { withSeoImage } from "./page-seo";
+import { withDefaultImage, withSeoImage } from "./page-seo";
 import { findPublishedPage, listPublishedPages } from "./pages";
 import { resolvePageBlocks } from "./resolve";
 import { getSiteConfig, siteRegistry } from "./registry";
@@ -230,6 +230,6 @@ export async function siteResponse(
     slug: site.slug,
     name: site.name,
     domain: row?.domain ?? null,
-    settings: await readSiteSettings(site.slug),
+    settings: await withDefaultImage(await readSiteSettings(site.slug)),
   });
 }

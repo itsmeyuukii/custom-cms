@@ -11,6 +11,7 @@ import { deleteMediaRow } from "./media";
 import { prisma } from "./prisma";
 import { assertReferencesExist, findReferrers } from "./references";
 import { createSite, deleteSites } from "@/test/site-fixtures";
+import { defineSite } from "@/sites/define";
 
 const tag = randomUUID().slice(0, 8);
 
@@ -121,7 +122,13 @@ describe("findReferrers for an image", () => {
     );
 
     expect(
-      referrers.map((r) => (r.kind === "document" ? r.title : r.pageTitle)),
+      referrers.map((r) =>
+        r.kind === "document"
+          ? r.title
+          : r.kind === "site"
+            ? r.name
+            : r.pageTitle,
+      ),
     ).toEqual(["Cover", "Inside", "Block", `Page ${tag}`]);
     expect(referrers[3]).toMatchObject({ kind: "block", id: block.id });
   });
@@ -159,6 +166,26 @@ describe("deleteMediaRow", () => {
     );
     expect(await prisma.media.count({ where: { id } })).toBe(1);
     await prisma.page.delete({ where: { id: page.id } });
+  });
+
+  // docs/SEO_PLAN.md §2: a site's default share image, in its settings.
+  it("refuses while a site's settings use the image, naming it", async () => {
+    const { id } = await image();
+    const site = await createSite();
+    await prisma.site.update({
+      where: { id: site.id },
+      data: { settings: { seoDefaultImage: id } },
+    });
+    const withSite = {
+      ...configs,
+      sites: [defineSite({ slug: site.slug, name: "Shop", collections: [] })],
+    };
+
+    await expect(deleteMediaRow(id, withSite)).rejects.toThrow(
+      `Can't delete: used by Site "Shop" settings. Remove those references first.`,
+    );
+    expect(await prisma.media.count({ where: { id } })).toBe(1);
+    await deleteSites([site.id]);
   });
 
   it("deletes an unused image and returns its file's URL", async () => {

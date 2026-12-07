@@ -5,7 +5,43 @@ it is (a title, a description, a share image), the site publishes a
 sitemap and a robots file, editors see how a page will look in search
 results, and a changed slug no longer breaks old links.
 
-**Status: phase 1 done (2026-12-07). Phases 2-5 not started.**
+**Status: phases 1 and 2 done (2026-12-07). Phases 3-5 not started.**
+
+Phase 2 (2026-12-07): site defaults and the site's metadata.
+
+- `src/sites/settings-fields.ts`: `siteSeoFields` (title pattern,
+  default description, default share image) and `settingsFields(site)`,
+  the site's own settings then these. In a module of their own so
+  `src/lib/references.ts` reads them without an import cycle. Every site
+  now has settings, so the settings page shows them to anyone with
+  `sites:settings`, under "Search and sharing" in the same form, and the
+  nav no longer needs `hasSettings`.
+- `validateSiteSettings` checks the title pattern holds `%s` exactly
+  once (a `superRefine`, since fields have no custom rules).
+  `saveSiteSettings` checks images exist inside its transaction.
+  `findReferrers` scans each site's settings, so an image used as a
+  site's default share image can't be deleted ("used by Site "x"
+  settings"). The site endpoint resolves `seoDefaultImage`.
+- `apps/gerardyabut/src/lib/seo.ts`: `siteMetadata` (base URL from the
+  domain, title pattern, default description) for the layout, and
+  `pageMetadata` for both page routes: title, description, canonical,
+  Open Graph, Twitter card and `noindex` (always in Draft Mode).
+  **Clarification of §3:** the home page uses its SEO title whole when
+  it has one, else the site's default title ("name, role"), never its
+  CMS title ("Home"). Canonical and `og:url` are left out without a
+  domain, since relative addresses need it as their base.
+- Tests written first and failing: `settings.test.ts` (fields on every
+  site, `%s` once), `settings.int.test.ts` (missing default image
+  refused), `media.int.test.ts` (site settings referrer),
+  `api.int.test.ts` (default image resolved), and in the site
+  `seo.test.ts` (10: fallbacks, canonical, cards, robots, home).
+- Checked for real: the CMS and the site against the test database, with
+  a temporary published page (description, share image, noindex) and
+  site defaults (pattern `%s · GY`). The page rendered `<title>SEO
+Check · GY</title>`, `robots noindex`, the canonical and `og:url` on
+  the domain, `og:image` with its alt and a large Twitter card; the home
+  page fell back to the site's default description. The data was
+  restored afterwards.
 
 Phase 1 (2026-12-07): the SEO fields.
 

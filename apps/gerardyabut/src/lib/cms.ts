@@ -6,6 +6,7 @@
 // Cached for 60 seconds (this Next.js doesn't cache fetch by default), so
 // an edit in the CMS shows up within a minute without a redeploy.
 
+import type { ResolvedImage } from "@custom-cms/blocks";
 import type { StoredBlock } from "@custom-cms/blocks/renderer";
 import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
 
@@ -14,7 +15,14 @@ export type CmsSite = {
   name: string;
   domain: string | null;
   // Null until someone saves the site's details in the CMS.
-  settings: SiteSettings | null;
+  settings: (SiteSettings & SiteSeoDefaults) | null;
+};
+
+/** The SEO defaults every site has (docs/SEO_PLAN.md §2). */
+export type SiteSeoDefaults = {
+  seoTitleTemplate?: string;
+  seoDefaultDesc?: string;
+  seoDefaultImage?: ResolvedImage | null;
 };
 
 export type CmsPage = {
@@ -24,6 +32,12 @@ export type CmsPage = {
   // Each block's references (projects, images) come resolved
   // (docs/BLOCK_LIBRARIES_PLAN.md §5).
   blocks: StoredBlock[];
+  // Its SEO fields (docs/SEO_PLAN.md §1), the share image resolved.
+  seoTitle: string | null;
+  seoDesc: string | null;
+  seoImage: ResolvedImage | null;
+  noindex: boolean;
+  canonical: string | null;
 };
 
 type ApiEnvelope<T> =

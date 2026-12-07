@@ -7,7 +7,7 @@ import { parseFormData } from "@/fields/formData";
 import { parseSiteDomain } from "@/sites/domain";
 import { siteHref } from "@/sites/nav";
 import { getSiteConfig } from "@/sites/registry";
-import { saveSiteSettings } from "@/sites/settings";
+import { saveSiteSettings, settingsFields } from "@/sites/settings";
 import { setSiteDomain } from "@/sites/site";
 
 /** docs/MULTI_SITE_PLAN.md §4. `siteSlug` is bound by the settings page. */
@@ -31,8 +31,9 @@ export async function updateSiteDomain(
 }
 
 /**
- * docs/BLOCK_LIBRARIES_PLAN.md §2: the site's details, built from its
- * config's `settings` fields. `siteSlug` is bound by the settings page.
+ * docs/BLOCK_LIBRARIES_PLAN.md §2, docs/SEO_PLAN.md §2: the site's details
+ * (its config's `settings` fields) and SEO defaults. `siteSlug` is bound
+ * by the settings page.
  */
 export async function updateSiteSettings(
   siteSlug: string,
@@ -41,8 +42,8 @@ export async function updateSiteSettings(
 ): Promise<FormState> {
   await requirePermission("sites:settings");
   const site = getSiteConfig(siteSlug);
-  if (!site?.settings) throw new Error(`Site "${siteSlug}" has no settings`);
-  const fields = site.settings;
+  if (!site) throw new Error(`Unknown site: "${siteSlug}"`);
+  const fields = settingsFields(site);
 
   return toFormState(async () => {
     await saveSiteSettings(siteSlug, parseFormData(fields, formData));

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { defineSite } from "./define";
-import { validateSiteSettings } from "./settings";
+import { settingsFields, validateSiteSettings } from "./settings";
 
 const site = defineSite({
   slug: "s",
@@ -43,11 +43,28 @@ describe("validateSiteSettings", () => {
     });
   });
 
-  it("refuses settings on a site that declares none", () => {
+  // docs/SEO_PLAN.md §2: every site has SEO settings, declared or not.
+  it("gives every site the SEO settings, after its own", () => {
     const bare = defineSite({ slug: "b", name: "B", collections: [] });
-    expect(validateSiteSettings(bare, {})).toEqual({
-      ok: false,
-      message: 'Site "b" has no settings',
-    });
+    const seo = ["seoTitleTemplate", "seoDefaultDesc", "seoDefaultImage"];
+    expect(settingsFields(bare).map((field) => field.name)).toEqual(seo);
+    expect(settingsFields(site).map((field) => field.name)).toEqual([
+      "name",
+      "email",
+      "socials",
+      ...seo,
+    ]);
+    const data = { seoTitleTemplate: "%s | B", seoDefaultDesc: "About B" };
+    expect(validateSiteSettings(bare, data)).toEqual({ ok: true, data });
+  });
+
+  it("needs the title pattern to hold %s once", () => {
+    const bare = defineSite({ slug: "b", name: "B", collections: [] });
+    for (const seoTitleTemplate of ["B", "%s | %s"]) {
+      expect(validateSiteSettings(bare, { seoTitleTemplate })).toEqual({
+        ok: false,
+        message: expect.stringMatching(/^seoTitleTemplate: .*%s/),
+      });
+    }
   });
 });

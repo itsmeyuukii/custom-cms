@@ -15,13 +15,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { requireSite } from "@/sites/admin";
+import { settingsFields, siteSeoFields } from "@/sites/settings";
 import { siteHref } from "@/sites/nav";
 import { updateSiteDomain, updateSiteSettings } from "./actions";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 
 // A site's settings page: its domain, used for "View live" links
 // (docs/MULTI_SITE_PLAN.md §4, sites:manage), and the site-wide details
-// its frontend shows (docs/BLOCK_LIBRARIES_PLAN.md §2, sites:settings).
+// its frontend shows (docs/BLOCK_LIBRARIES_PLAN.md §2, sites:settings),
+// with the SEO defaults every site has (docs/SEO_PLAN.md §2).
 export default async function SiteSettings({
   params,
 }: {
@@ -33,7 +35,7 @@ export default async function SiteSettings({
     hasPermission(session?.user?.roleSlugs, "sites:manage"),
     hasPermission(session?.user?.roleSlugs, "sites:settings"),
   ]);
-  const showDetails = canEditDetails && site.settings !== undefined;
+  const showDetails = canEditDetails;
   if (!canManage && !showDetails) {
     redirect(siteHref(site.slug, "pages"));
   }
@@ -46,15 +48,14 @@ export default async function SiteSettings({
     row?.settings && typeof row.settings === "object"
       ? (row.settings as Record<string, unknown>)
       : {};
-  const editor =
-    showDetails && site.settings
-      ? await loadEditor(
-          site.settings,
-          row?.id ?? null,
-          details,
-          session?.user?.roleSlugs,
-        )
-      : null;
+  const editor = showDetails
+    ? await loadEditor(
+        settingsFields(site),
+        row?.id ?? null,
+        details,
+        session?.user?.roleSlugs,
+      )
+    : null;
 
   return (
     <div className="max-w-2xl">
@@ -94,7 +95,7 @@ export default async function SiteSettings({
         </ActionForm>
       )}
 
-      {showDetails && site.settings && (
+      {showDetails && (
         <section className="mt-10">
           <h2 className="font-semibold text-fg">Site details</h2>
           <Text>
@@ -106,8 +107,26 @@ export default async function SiteSettings({
             successMessage="Saved."
             className="mt-4"
           >
-            <FieldGroup>
-              {site.settings.map((field) => (
+            {site.settings && (
+              <FieldGroup>
+                {site.settings.map((field) => (
+                  <FieldInput
+                    key={field.name}
+                    field={field}
+                    defaultValue={details[field.name]}
+                    {...editor}
+                  />
+                ))}
+              </FieldGroup>
+            )}
+            <h3 className="mt-8 text-sm font-semibold text-fg">
+              Search and sharing
+            </h3>
+            <Text>
+              Defaults for pages that don&apos;t set their own on their SEO tab.
+            </Text>
+            <FieldGroup className="mt-4">
+              {siteSeoFields.map((field) => (
                 <FieldInput
                   key={field.name}
                   field={field}
