@@ -7,6 +7,7 @@ import {
   getPost,
   getRedirect,
   getSite,
+  listAllPosts,
   listPages,
   listPosts,
 } from "./cms";
@@ -213,5 +214,35 @@ describe("getPost", () => {
     );
     respond(404, { error: { code: "NOT_FOUND", message: "x" } });
     await expect(getPost("gone")).resolves.toBeNull();
+  });
+});
+
+// docs/BLOG_PLAN.md §3: the sitemap lists every post, the feed the newest.
+describe("listAllPosts", () => {
+  it("pages through the posts, 100 at a time", async () => {
+    respond(200, {
+      data: Array.from({ length: 100 }, (_, i) => ({ slug: `p${i}` })),
+      meta: { page: 1, pageSize: 100, total: 101 },
+    });
+    respond(200, {
+      data: [{ slug: "last" }],
+      meta: { page: 2, pageSize: 100, total: 101 },
+    });
+    const posts = await listAllPosts();
+    expect(posts).toHaveLength(101);
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "https://cms.test/api/v1/sites/gerardyabut/posts?page=1&pageSize=100&sort=-publishedAt",
+      "https://cms.test/api/v1/sites/gerardyabut/posts?page=2&pageSize=100&sort=-publishedAt",
+    ]);
+  });
+});
+
+describe("listPosts with a page size", () => {
+  it("asks for that many", async () => {
+    respond(200, { data: [], meta: { page: 1, pageSize: 20, total: 0 } });
+    await listPosts({ page: 1, pageSize: 20 });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/posts?page=1&pageSize=20&sort=-publishedAt&populate=category%2Ccover",
+    );
   });
 });

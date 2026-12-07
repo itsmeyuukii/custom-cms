@@ -25,3 +25,10 @@ test("an unknown category or post is a 404", async ({ page }) => {
   );
   expect((await page.goto("/blog/no-such-post"))?.status()).toBe(404);
 });
+
+test("/blog/rss.xml is the blog's feed", async ({ request }) => {
+  const feed = await request.get("/blog/rss.xml");
+  expect(feed.status()).toBe(200);
+  expect(feed.headers()["content-type"]).toContain("application/rss+xml");
+  expect(await feed.text()).toContain('<rss version="2.0"');
+});

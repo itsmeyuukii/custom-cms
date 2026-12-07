@@ -5,7 +5,29 @@ at `/blog` and a page per post at `/blog/<slug>`, found by search
 engines, previewable as drafts on the real site, and keeping their old
 addresses working when a slug changes.
 
-**Status: phases 1 and 2 done (2026-12-07). Phases 3-5 not started.**
+**Status: phases 1-3 done (2026-12-07). Phases 4 and 5 not started.**
+
+Phase 3 (2026-12-07): sitemap and RSS.
+
+- `blogSitemapEntries` (`src/lib/sitemap.ts`): `/blog` (as new as its
+  newest post) and every post, with the pages' rules (no `noindex`, no
+  canonical elsewhere). `listAllPosts` pages through the posts 100 at a
+  time, sharing `listAll` with `listPages`.
+- `/blog/rss.xml` (`src/app/blog/rss.xml/route.ts`, the XML from
+  `rssFeed` in `src/lib/rss.ts`): the 20 newest posts (`listPosts`
+  gained `pageSize`), everything the CMS wrote escaped. Links use the
+  site's domain, else the request's origin, since a feed needs absolute
+  links. Hidden posts stay in the feed: `noindex` is about search
+  engines. `/blog` links the feed in its metadata.
+- Tests written first and failing: `sitemap.test.ts` (3),
+  `cms.test.ts` (2: `listAllPosts`, `pageSize`), `rss.test.ts` (3:
+  the channel and items, escaping, missing excerpt and date); site e2e
+  for the feed.
+- Checked for real: with a temporary domain and two temporary posts on
+  the test database, `/sitemap.xml` listed `/blog` and the post but not
+  the `noindex` one; `/blog/rss.xml` answered `application/rss+xml`
+  with `Tom &amp; &quot;Jerry&quot; &lt;b&gt;` escaped; `/blog` carried
+  the feed's `<link rel="alternate">`. Posts deleted, domain restored.
 
 Phase 2 (2026-12-07): the blog on the portfolio.
 
