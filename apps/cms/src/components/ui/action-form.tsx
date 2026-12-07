@@ -101,7 +101,9 @@ export function ActionForm({
   // the progressive-enhancement fields a plain POST can submit.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    // With the clicked button's name and value (Save draft or Publish).
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const formData = new FormData(event.currentTarget, submitter);
     submitting.current = snapshot(event.currentTarget);
     startTransition(() => formAction(formData));
   }
@@ -120,11 +122,13 @@ export function ActionForm({
           {state.error}
         </ErrorMessage>
       )}
-      {successMessage && state !== initialState && state.error === null && (
-        <p role="status" className="mt-4 text-sm text-success-soft-fg">
-          {successMessage}
-        </p>
-      )}
+      {(state.message ?? successMessage) &&
+        state !== initialState &&
+        state.error === null && (
+          <p role="status" className="mt-4 text-sm text-success-soft-fg">
+            {state.message ?? successMessage}
+          </p>
+        )}
     </form>
   );
 }

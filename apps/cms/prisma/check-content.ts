@@ -26,7 +26,9 @@ async function main() {
         ? `Block ${problem.id} (page ${problem.pageId}, ${problem.component})`
         : problem.kind === "site"
           ? `Site ${problem.id} (${problem.slug})`
-          : `Document ${problem.id} (${problem.collection})`;
+          : problem.kind === "draft"
+            ? `Draft version ${problem.id} (${problem.pageId ? `page ${problem.pageId}` : `document ${problem.documentId}`})`
+            : `Document ${problem.id} (${problem.collection})`;
     console.error(`- ${where}: ${problem.message}`);
   }
   console.error(

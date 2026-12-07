@@ -7,7 +7,7 @@ import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import type { CollectionConfig } from "./types";
 
-export type DocumentAction = "create" | "update" | "delete";
+export type DocumentAction = "create" | "update" | "publish" | "delete";
 
 /**
  * `access.<action>` is a list of permission keys that each independently
@@ -21,7 +21,11 @@ export async function hasCollectionAccess(
   config: CollectionConfig,
   action: DocumentAction,
 ): Promise<boolean> {
-  const keys = config.access?.[action];
+  // `publish` falls back to `update` (docs/ADMIN_UI_PLAN.md §5).
+  const keys =
+    action === "publish"
+      ? (config.access?.publish ?? config.access?.update)
+      : config.access?.[action];
   if (!keys || keys.length === 0) return false;
 
   for (const key of keys) {

@@ -73,6 +73,22 @@ describe("hasCollectionAccess", () => {
   });
 });
 
+// docs/ADMIN_UI_PLAN.md §5: publishing has its own access list, and a
+// collection without one publishes with its update access.
+describe("publish access", () => {
+  it("uses access.publish when set", async () => {
+    const posts = config({ update: [editOwnKey], publish: [readKey] });
+    expect(await hasCollectionAccess([reader], posts, "publish")).toBe(true);
+    expect(await hasCollectionAccess([editor], posts, "publish")).toBe(false);
+  });
+
+  it("falls back to access.update", async () => {
+    const posts = config({ update: [editOwnKey] });
+    expect(await hasCollectionAccess([editor], posts, "publish")).toBe(true);
+    expect(await hasCollectionAccess([reader], posts, "publish")).toBe(false);
+  });
+});
+
 describe("hasReadAccess", () => {
   it('allows anyone, even with no roles, when read is "public"', async () => {
     expect(await hasReadAccess(undefined, config({ read: "public" }))).toBe(

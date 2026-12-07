@@ -37,6 +37,29 @@ describe("ActionForm", () => {
     expect(formData.get("title")).toBe("Hello");
   });
 
+  // docs/ADMIN_UI_PLAN.md §5: "Save draft" and "Publish changes" are two
+  // buttons on one form; the action reads which one was clicked.
+  it("sends the clicked button's name and value", async () => {
+    const user = userEvent.setup();
+    const action = vi
+      .fn<(state: FormState, formData: FormData) => Promise<FormState>>()
+      .mockResolvedValue({ error: null });
+    render(
+      <ActionForm action={action}>
+        <button type="submit" name="_intent" value="draft">
+          Save draft
+        </button>
+        <button type="submit" name="_intent" value="publish">
+          Publish
+        </button>
+      </ActionForm>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action.mock.calls[0][1].get("_intent")).toBe("publish");
+  });
+
   it("shows the returned error and keeps what was typed", async () => {
     renderForm(async () => ({ error: "That slug is already in use" }));
 

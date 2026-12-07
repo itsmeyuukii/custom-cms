@@ -22,10 +22,16 @@ export type FieldsToZodOptions = {
    * docs/TYPED_CONFIG_PLAN.md). Off by default: collections strip them.
    */
   closed?: boolean;
+  /**
+   * A draft (docs/ADMIN_UI_PLAN.md §5): `required` is relaxed at every
+   * depth, including blocks' data; every other rule still applies.
+   */
+  draft?: boolean;
 };
 
 function fieldToZod(field: Field, options: FieldsToZodOptions): z.ZodTypeAny {
   let schema: z.ZodTypeAny;
+  const required = field.required === true && !options.draft;
 
   switch (field.type) {
     case "text":
@@ -34,7 +40,7 @@ function fieldToZod(field: Field, options: FieldsToZodOptions): z.ZodTypeAny {
       let str = z.string();
       if (field.minLength !== undefined) str = str.min(field.minLength);
       if (field.maxLength !== undefined) str = str.max(field.maxLength);
-      if (field.required && field.minLength === undefined) str = str.min(1);
+      if (required && field.minLength === undefined) str = str.min(1);
       const format = field.format && URL_FORMATS[field.format];
       schema = format
         ? str.refine(format.validate, { message: format.message })
@@ -96,7 +102,9 @@ function fieldToZod(field: Field, options: FieldsToZodOptions): z.ZodTypeAny {
             });
             return;
           }
-          const result = validateBlockData(blockConfigs[key], data);
+          const result = validateBlockData(blockConfigs[key], data, {
+            draft: options.draft,
+          });
           if (!result.ok) {
             ctx.addIssue({
               code: "custom",
@@ -113,7 +121,7 @@ function fieldToZod(field: Field, options: FieldsToZodOptions): z.ZodTypeAny {
     }
   }
 
-  return field.required ? schema : schema.optional();
+  return required ? schema : schema.optional();
 }
 
 export function fieldsToZod(
@@ -141,11 +149,12 @@ export type BlockValidationResult =
 // Building a schema walks the config; blocks are fixed at build time.
 const blockSchemas = new Map<string, z.ZodType>();
 
-function blockSchema(config: BlockConfig): z.ZodType {
-  let schema = blockSchemas.get(config.key);
+function blockSchema(config: BlockConfig, draft: boolean): z.ZodType {
+  const cacheKey = `${config.key}:${draft ? "draft" : "full"}`;
+  let schema = blockSchemas.get(cacheKey);
   if (!schema) {
-    schema = fieldsToZod(config.fields, { closed: true });
-    blockSchemas.set(config.key, schema);
+    schema = fieldsToZod(config.fields, { closed: true, draft });
+    blockSchemas.set(cacheKey, schema);
   }
   return schema;
 }
@@ -196,6 +205,7 @@ function describeIssue(issue: z.core.$ZodIssue, data: unknown): string[] {
 export function validateBlockData(
   config: BlockConfig,
   data: unknown,
+  { draft = false }: { draft?: boolean } = {},
 ): BlockValidationResult {
   const bytes = Buffer.byteLength(JSON.stringify(data) ?? "");
   if (bytes > MAX_BLOCK_DATA_BYTES) {
@@ -205,7 +215,7 @@ export function validateBlockData(
     };
   }
 
-  const result = blockSchema(config).safeParse(data);
+  const result = blockSchema(config, draft).safeParse(data);
   if (result.success) return { ok: true };
 
   const message = result.error.issues

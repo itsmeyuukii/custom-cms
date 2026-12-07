@@ -28,7 +28,7 @@ test.describe("posts (collection)", () => {
         response.request().method() === "POST" &&
         response.url().endsWith(new URL(page.url()).pathname),
     );
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Publish changes" }).click();
     expect((await saved).ok()).toBe(true);
     await page.reload();
     await expect(page.getByLabel("Title")).toHaveValue(`${title} (edited)`);

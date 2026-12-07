@@ -5,8 +5,11 @@ import { fieldsToZod } from "@/fields/validation";
 import type { CollectionConfig } from "./types";
 
 /** Builds the Zod schema that every write to a collection's Documents validates against. */
-export function collectionToZod(config: CollectionConfig) {
-  return fieldsToZod(config.fields);
+export function collectionToZod(
+  config: CollectionConfig,
+  { draft = false }: { draft?: boolean } = {},
+) {
+  return fieldsToZod(config.fields, { draft });
 }
 
 export type DocumentValidationResult =
@@ -20,8 +23,10 @@ export type DocumentValidationResult =
 export function validateDocumentData(
   config: CollectionConfig,
   data: unknown,
+  /** A draft: `required` relaxed (docs/ADMIN_UI_PLAN.md §5). */
+  options: { draft?: boolean } = {},
 ): DocumentValidationResult {
-  const result = collectionToZod(config).safeParse(data);
+  const result = collectionToZod(config, options).safeParse(data);
   if (result.success) return { ok: true, data: result.data };
   const message = result.error.issues
     .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)

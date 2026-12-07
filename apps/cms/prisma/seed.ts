@@ -140,10 +140,11 @@ async function main() {
   const editorRole = await upsertSystemRole(
     "editor",
     "Editor",
-    "Can create and edit pages/posts and upload media.",
+    "Can create, edit and publish pages, edit posts and upload media.",
     [
       "pages:create",
       "pages:edit",
+      "pages:publish",
       "posts:create",
       "posts:edit",
       "categories:create",

@@ -124,7 +124,12 @@ app. `packages/` holds the block library packages both apps import
   block, or a stricter rule needs a data migration **in the same PR**
   as the config change: a Prisma migration that rewrites `Block.data`
   (and `blocks` items inside `Document.data`, or the collection's own
-  `Document.data`). `prisma migrate deploy` applies it in the Vercel
+  `Document.data`) and, since drafts and versions
+  (`docs/ADMIN_UI_PLAN.md` §5), `Version.snapshot` too: a page snapshot
+  holds `blocks` items, a document snapshot is its data. Only the
+  newest draft of each page or document is checked, but an old version
+  opened from the Versions tab loads into the form as stored, so
+  rewrite them all. `prisma migrate deploy` applies it in the Vercel
   build, so data and code switch together; during the build the old
   code renders the new data (a missing prop renders as missing, no
   crash). If that gap matters, ship a fallback (`href ?? ctaHref`)
@@ -132,7 +137,7 @@ app. `packages/` holds the block library packages both apps import
   `npm run check:content` (`src/lib/content-check.ts`): it runs in the
   build script after `migrate deploy` (so in CI's e2e job and on every
   Vercel deploy) and fails the build, listing ids, when any stored
-  block or document doesn't match its config. Run it locally against
+  block, document or newest draft doesn't match its config. Run it locally against
   the dev database before opening such a PR.
 - Seed script (`prisma/seed.ts`) is idempotent (`upsert`, never
   `create` alone) and reads `SEED_USER_PASSWORD` from the environment
