@@ -206,6 +206,16 @@ For each frontend project:
   set the same address as the site's domain in the CMS admin
   (`/admin/sites/<site>/settings`, admins only), so "View live" links
   point at it.
+- **Previews on the site** ([SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md)),
+  optional. Generate one random secret per site
+  (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`)
+  and set it twice: as `PREVIEW_SECRET_<SITE>` on the CMS project
+  (`PREVIEW_SECRET_GERARDYABUT`, the slug uppercased with dashes as
+  underscores) and as `CMS_PREVIEW_SECRET` on the site's project. Set
+  both for Production and Preview, and redeploy both. The site also
+  needs its domain in the CMS (above): the Preview button links there.
+  Without all three, Preview falls back to the CMS's own render of the
+  draft.
 
 ---
 

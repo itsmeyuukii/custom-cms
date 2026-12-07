@@ -20,6 +20,12 @@ export type SiteConfig = {
    * Served publicly by GET /api/v1/sites/<site>: nothing private here.
    */
   settings?: readonly Field[];
+  /**
+   * The collections whose documents its frontend shows, and the path that
+   * shows a document (docs/SITE_PREVIEW_PLAN.md §4). Only these get a
+   * Preview button on the site.
+   */
+  preview?: Readonly<Record<string, (data: Record<string, unknown>) => string>>;
 };
 
 export function defineSite<const C extends SiteConfig>(config: C): C {

@@ -20,4 +20,6 @@ export const gerardyabut = defineSite({
   // The nav and footer (docs/BLOCK_LIBRARIES_PLAN.md §2), declared in the
   // library so the frontend shares their type. Public.
   settings: gerardyabutSettings,
+  // Projects show on the home page (docs/SITE_PREVIEW_PLAN.md §4).
+  preview: { projects: () => "/" },
 });

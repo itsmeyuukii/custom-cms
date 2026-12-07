@@ -100,8 +100,9 @@ export default async function EditPage({
     : `/sites/${site.slug}/${page.slug}`;
   const pageHref = siteHref(site.slug, "pages", page.id);
   const formId = `page-${page.id}`;
-  // The newest draft, rendered by the CMS (docs/ADMIN_UI_PLAN.md §5).
-  const previewUrl = `/sites/${site.slug}/${page.slug}?draft=1`;
+  // The newest draft on the site itself, or the CMS's own render when the
+  // site has no preview set up (docs/SITE_PREVIEW_PLAN.md §4).
+  const previewUrl = `${siteHref(site.slug, "preview")}?page=${page.id}`;
 
   return (
     <div className="max-w-6xl">
