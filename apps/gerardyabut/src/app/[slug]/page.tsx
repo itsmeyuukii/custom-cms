@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { draftMode } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getPage, getSite } from "@/lib/cms";
+import { getPage, getRedirect, getSite } from "@/lib/cms";
 import { PageBlocks } from "@/lib/blocks";
 import { pageMetadata, toSeoSite } from "@/lib/seo";
 
@@ -28,6 +28,9 @@ export default async function CmsPage({ params }: PageProps<"/[slug]">) {
   const { isEnabled: draft } = await draftMode();
   const page = await getPage(slug, { draft });
   if (!page) {
+    // An old address of a page that moved (docs/SEO_PLAN.md §5).
+    const to = await getRedirect(`/${slug}`);
+    if (to) permanentRedirect(to);
     notFound();
   }
   return <PageBlocks page={page} />;

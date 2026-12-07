@@ -5,7 +5,40 @@ it is (a title, a description, a share image), the site publishes a
 sitemap and a robots file, editors see how a page will look in search
 results, and a changed slug no longer breaks old links.
 
-**Status: phases 1-4 done (2026-12-07). Phase 5 (redirects) not started.**
+**Status: done (2026-12-07). All 5 phases complete.**
+
+Phase 5 (2026-12-07): redirects.
+
+- Migration `redirects`: the `Redirect` model as in §5, deleted with its
+  site (`onDelete: Cascade`; only tests delete Site rows).
+- `src/sites/redirects.ts`: `recordPublish` runs inside
+  `savePageContent`'s transaction when publishing. A published page's
+  address never redirects away, and a page that was live under another
+  slug leaves a redirect from the old address. Chains are collapsed
+  (whatever led to the old address now leads to the new one), and a
+  rename back to an old slug removes the redirect from it. Changes to or
+  from `home` leave none, since home lives at `/`. `parseRedirectPath`
+  takes plain paths only (no scheme, `//`, query or fragment; a trailing
+  slash is dropped).
+- Admin: a Redirects page under each site (`sites:settings`, linked in
+  the nav's Site group, kept when switching sites) lists them, adds one
+  by hand (refused if a published page lives at its "from") and deletes
+  them.
+- `GET /api/v1/sites/<site>/redirects?path=` answers `{ to }`, 404 or
+  400 for a bad path. The portfolio asks it only when a page isn't
+  found, and follows the answer only if it's a plain path
+  (`getRedirect`), with `permanentRedirect` (308).
+- Tests written first and failing: `redirects.test.ts` (2),
+  `redirects.int.test.ts` (4: chains collapse and the page wins; none for
+  a never-live page or home; by hand with refusals; the endpoint's 200,
+  404 and 400), `nav.test.ts` (switching keeps Redirects) and the site's
+  `cms.test.ts` `getRedirect` (2, including an off-site target ignored).
+  `e2e/redirects.spec.ts` (2) renames a live page in the editor and
+  reads the redirect from the API and the Redirects page, then adds an
+  off-site one (refused), a good one, and deletes it.
+- Checked for real: with the CMS and the portfolio against the test
+  database, the portfolio answered an e2e-renamed page's old address
+  with `308` to its new one, and an unknown address with `404`.
 
 Phase 4 (2026-12-07): the search-result preview.
 

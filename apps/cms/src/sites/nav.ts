@@ -15,7 +15,9 @@ export function siteHref(site: string, ...segments: string[]): string {
 export function switchSiteHref(pathname: string, to: SiteConfig): string {
   const [, admin, sites, , section, collection] = pathname.split("/");
   if (admin === "admin" && sites === "sites") {
-    if (section === "settings") return siteHref(to.slug, "settings");
+    if (section === "settings" || section === "redirects") {
+      return siteHref(to.slug, section);
+    }
     if (section === "c" && collection && to.collections.includes(collection)) {
       return siteHref(to.slug, "c", collection);
     }

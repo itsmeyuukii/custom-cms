@@ -7,6 +7,7 @@
 // an edit in the CMS shows up within a minute without a redeploy.
 
 import type { ResolvedImage } from "@custom-cms/blocks";
+import { safePreviewPath } from "@custom-cms/preview";
 import type { StoredBlock } from "@custom-cms/blocks/renderer";
 import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
 import type { SitemapPage } from "./sitemap";
@@ -134,4 +135,15 @@ export async function listPages(): Promise<SitemapPage[]> {
       return pages;
     }
   }
+}
+
+/**
+ * Where an old address of this site leads now (docs/SEO_PLAN.md §5), or
+ * null. Only a plain path on this site is followed, whatever the CMS says.
+ */
+export async function getRedirect(path: string): Promise<string | null> {
+  const redirect = await cmsGet<{ to: string }>(
+    siteApiUrl(`redirects?path=${encodeURIComponent(path)}`),
+  );
+  return redirect && safePreviewPath(redirect.to) ? redirect.to : null;
 }
