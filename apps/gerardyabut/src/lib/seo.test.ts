@@ -3,7 +3,7 @@
 
 import type { ResolvedImage } from "@custom-cms/blocks";
 import { describe, expect, it } from "vitest";
-import { pageMetadata, siteMetadata, type SeoSite } from "./seo";
+import { pageMetadata, postMetadata, siteMetadata, type SeoSite } from "./seo";
 
 const image = (id: string): ResolvedImage => ({
   id,
@@ -136,5 +136,47 @@ describe("pageMetadata", () => {
         home: true,
       }).title,
     ).toEqual({ absolute: "Gerard Yabut" });
+  });
+});
+
+// docs/BLOG_PLAN.md §3: a post is an article; its excerpt and cover stand
+// in for a missing SEO description and share image.
+describe("postMetadata", () => {
+  const post = {
+    title: "Hello",
+    slug: "hello",
+    excerpt: "The excerpt.",
+    cover: image("cover"),
+    publishedAt: "2026-12-01",
+  };
+
+  it("falls back to the excerpt and cover", () => {
+    const metadata = postMetadata(post, site());
+    expect(metadata.title).toBe("Hello");
+    expect(metadata.description).toBe("The excerpt.");
+    expect(metadata.alternates).toEqual({ canonical: "/blog/hello" });
+    expect(metadata.openGraph).toMatchObject({
+      type: "article",
+      publishedTime: "2026-12-01",
+      url: "/blog/hello",
+      images: [{ url: "https://cdn.example/cover.png" }],
+    });
+  });
+
+  it("prefers the post's own SEO fields", () => {
+    const metadata = postMetadata(
+      { ...post, seoDesc: "Search.", seoImage: image("seo") },
+      site(),
+    );
+    expect(metadata.description).toBe("Search.");
+    expect(metadata.openGraph).toMatchObject({
+      images: [{ url: "https://cdn.example/seo.png" }],
+    });
+  });
+
+  it("keeps drafts out of search engines", () => {
+    expect(postMetadata(post, site(), { draft: true }).robots).toEqual({
+      index: false,
+    });
   });
 });

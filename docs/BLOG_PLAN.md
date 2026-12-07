@@ -5,7 +5,31 @@ at `/blog` and a page per post at `/blog/<slug>`, found by search
 engines, previewable as drafts on the real site, and keeping their old
 addresses working when a slug changes.
 
-**Status: phase 1 done (2026-12-07). Phases 2-5 not started.**
+**Status: phases 1 and 2 done (2026-12-07). Phases 3-5 not started.**
+
+Phase 2 (2026-12-07): the blog on the portfolio.
+
+- `apps/gerardyabut`: `listPosts`/`getPost` (`src/lib/cms.ts`), the
+  pure helpers in `src/lib/blog.ts` (addresses, `?page=` parsing, UTC
+  dates, the `BlogPosting` JSON-LD), `postMetadata` (`src/lib/seo.ts`),
+  `PostBody` (`react-markdown`) and `PostCard`, and the routes `/blog`
+  and `/blog/[slug]`. A bad `?page=`, a page past the end, an unknown
+  category or an unknown post is a 404; the post route asks
+  `getRedirect` first.
+- Deviation: posts join gerardyabut's site preview map in phase 4, not
+  here. Nothing reads the map for posts until then, and adding it now
+  would show a Preview button that can't show drafts yet.
+- Tests written first and failing: `cms.test.ts` (4: query string,
+  category lookup, unknown category, `getPost`), `blog.test.ts` (5),
+  `PostBody.test.tsx` (3: Markdown, raw HTML and `javascript:` links
+  dropped, external links in a new tab), `seo.test.ts` (3 for
+  `postMetadata`); site e2e `blog.spec.ts` (the list, the 404s).
+- Checked for real: 12 temporary posts (half in a temporary category)
+  on the test database. `/blog` showed the 10 newest published first
+  with "Older posts", page 2 the rest, the category's list only its 6;
+  a post rendered its heading, bold text, a new-tab external link and
+  its `<script>` as plain text, with `og:type` article, the publish
+  date and the JSON-LD. Posts deleted afterwards.
 
 Phase 1 (2026-12-07): sorting collection lists.
 
