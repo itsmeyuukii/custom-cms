@@ -252,7 +252,7 @@ default sequence, not a locked contract.
     edits a page's blocks inline in one form, and adds drafts and
     versions (a new `Version` table; the public API is unchanged), in a
     Payload-style layout with light and dark themes.
-19. **Terminal blocks** — design in [TERMINAL_BLOCKS_PLAN.md](TERMINAL_BLOCKS_PLAN.md).
+19. ~~Terminal blocks~~ — done, 2026-12-07 (#106-#107). Design in [TERMINAL_BLOCKS_PLAN.md](TERMINAL_BLOCKS_PLAN.md).
     A third block library, `blocks-terminal`, on top of item 17's
     toolkit: boot intro, profile, biography, principles, stats,
     experience, project archive, open source, contact and a numbered

@@ -4,6 +4,9 @@
    utilities, shared by its blocks and this app's nav and footer
    (docs/BLOCK_LIBRARIES_PLAN.md §6). */
 @import "@custom-cms/blocks-gerardyabut/theme.css";
+/* The terminal library's theme, scoped to its blocks' .terminal class
+   (docs/TERMINAL_BLOCKS_PLAN.md §2). */
+@import "@custom-cms/blocks-terminal/theme.css";
 /* The block libraries live outside this app, so Tailwind must scan them
    for the classes their components use. */
 @source "../../../../packages";

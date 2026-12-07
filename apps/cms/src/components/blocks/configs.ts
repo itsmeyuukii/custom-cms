@@ -6,10 +6,15 @@
 import { mergeConfigs } from "@custom-cms/blocks";
 import { coreConfigs } from "@custom-cms/blocks-core";
 import { gerardyabutConfigs } from "@custom-cms/blocks-gerardyabut";
+import { terminalConfigs } from "@custom-cms/blocks-terminal";
 
 export type { BlockConfig, BlockProps } from "./define";
 
-export const blockConfigs = mergeConfigs(coreConfigs, gerardyabutConfigs);
+export const blockConfigs = mergeConfigs(
+  coreConfigs,
+  gerardyabutConfigs,
+  terminalConfigs,
+);
 
 export type BlockConfigs = typeof blockConfigs;
 export type BlockKey = keyof BlockConfigs;

@@ -3,6 +3,7 @@ import {
   gerardyabutKeys,
   gerardyabutSettings,
 } from "@custom-cms/blocks-gerardyabut";
+import { terminalKeys } from "@custom-cms/blocks-terminal";
 import { defineSite } from "./define";
 
 // apps/gerardyabut. Was `my-portfolio` (site and app folder) until
@@ -13,8 +14,9 @@ export const gerardyabut = defineSite({
   slug: "gerardyabut",
   name: "Gerard Yabut",
   collections: ["posts", "categories", "projects"],
-  // Both libraries, mixed on one page (docs/BLOCK_LIBRARIES_PLAN.md §1).
-  blocks: [...coreKeys, ...gerardyabutKeys],
+  // Every library, mixed on one page (docs/BLOCK_LIBRARIES_PLAN.md §1,
+  // docs/TERMINAL_BLOCKS_PLAN.md).
+  blocks: [...coreKeys, ...gerardyabutKeys, ...terminalKeys],
   // The nav and footer (docs/BLOCK_LIBRARIES_PLAN.md §2), declared in the
   // library so the frontend shares their type. Public.
   settings: gerardyabutSettings,

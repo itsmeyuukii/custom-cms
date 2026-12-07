@@ -6,10 +6,34 @@ lines, monospace key/value panels, numbered sections. The idea comes
 from AidanCreates' "StackbitOS" Framer template. The markup, styles and
 copy here are our own, not a copy of that page.
 
-**Status: design only, nothing implemented yet.** Builds on
+**Status: done (2026-12-07). Its one phase is complete.** Builds on
 [BLOCK_LIBRARIES_PLAN.md](BLOCK_LIBRARIES_PLAN.md) (done): the toolkit
 (`defineBlock`, `defineLibrary`, field types, the renderer) and the way a
 site mixes libraries.
+
+Phase 1 (2026-12-07): the whole library.
+
+- `packages/blocks-terminal`: ten blocks (`configs.ts`, one component
+  each), `Section.tsx` (the `.terminal` scope and the "NN / Heading"
+  heading), `safe.ts`, `project.ts` (`TerminalTargets`) and
+  `theme.css`. The theme also resets headings to the monospace font,
+  since the gerardyabut site gives h1-h3 its display font.
+- Wired into the CMS (`configs.ts`, `registry.tsx`, the gerardyabut
+  site's allowed blocks) and `apps/gerardyabut` (registry, theme
+  import, JetBrains Mono as `--font-terminal-mono`). Projects got the
+  optional `caseStudyUrl`.
+- **Deviation:** arrays have no item limit, since the field types have
+  no `maxItems`.
+- **Tests written first and failing:** the package's `configs.test.ts`
+  and the `Boot`, `Nav`, `Profile`, `Sections` and `Work` component
+  tests (18 in all), and the CMS's `configs.test.ts` (the new keys).
+  `e2e/terminal-blocks.spec.ts` adds a Profile and a Stats grid,
+  publishes, and checks the API and the render.
+- **Real check:** a temporary published page with all ten blocks and a
+  project, seeded in the test database and rendered by
+  `apps/gerardyabut` against the local CMS. Both schemes, the resolved
+  project with its three links, and the boot lines with reduced motion
+  showed as designed. The page and project were then deleted.
 
 ## The core constraint
 

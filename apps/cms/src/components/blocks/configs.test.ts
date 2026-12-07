@@ -25,6 +25,16 @@ describe("block configs", () => {
       | "gerardyabut-services"
       | "gerardyabut-about"
       | "gerardyabut-contact"
+      | "terminal-boot"
+      | "terminal-nav"
+      | "terminal-profile"
+      | "terminal-bio"
+      | "terminal-principles"
+      | "terminal-stats"
+      | "terminal-timeline"
+      | "terminal-projects"
+      | "terminal-opensource"
+      | "terminal-contact"
     >();
   });
 
@@ -48,6 +58,7 @@ describe("isBlockKey", () => {
   it("is true only for registered keys", () => {
     expect(isBlockKey("hero")).toBe(true);
     expect(isBlockKey("card-grid")).toBe(true);
+    expect(isBlockKey("terminal-profile")).toBe(true);
     expect(isBlockKey("nope")).toBe(false);
     // Not fooled by keys every object has.
     expect(isBlockKey("toString")).toBe(false);
