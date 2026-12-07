@@ -167,6 +167,7 @@ export function VersionBanner({
   savedAt,
   authorName,
   discard,
+  previewHref,
   backHref,
 }: {
   kind: "draft" | "version";
@@ -174,6 +175,8 @@ export function VersionBanner({
   authorName: string | null;
   /** Draft only: deletes the drafts since the last publish. */
   discard?: () => Promise<void>;
+  /** Draft only: where the draft renders (`?draft=1`), in a new tab. */
+  previewHref?: string;
   /** Version only: back to the current draft or live content. */
   backHref?: string;
 }) {
@@ -196,6 +199,16 @@ export function VersionBanner({
           </>
         )}
       </p>
+      {previewHref && (
+        <a
+          href={previewHref}
+          target="_blank"
+          rel="noopener"
+          className="font-medium underline"
+        >
+          Preview draft
+        </a>
+      )}
       {discard && (
         <form action={discard}>
           <Button type="submit" variant="secondary">

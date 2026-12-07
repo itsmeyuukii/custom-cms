@@ -87,10 +87,17 @@ test.describe("pages", () => {
     expect(
       (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
     ).toBe(404);
-    const preview = await page.request.get(
-      `/sites/gerardyabut/${slug}?draft=1`,
+    // The draft banner's "Preview draft" opens it in a new tab.
+    const [preview] = await Promise.all([
+      page.context().waitForEvent("page"),
+      page.getByRole("link", { name: "Preview draft" }).click(),
+    ]);
+    await expect(preview).toHaveURL(
+      new RegExp(`/sites/gerardyabut/${slug}\\?draft=1$`),
     );
-    expect(await preview.text()).toContain(heading);
+    await expect(preview.getByText(heading)).toBeVisible();
+    await expect(preview.getByRole("status")).toContainText("Draft preview");
+    await preview.close();
 
     // Publish: status flips, the public route now renders the block
     await save(page, "publish");
