@@ -29,6 +29,8 @@ its licensed source),
 [ADMIN_UI_PLAN.md](ADMIN_UI_PLAN.md) (design for a Payload-style admin:
 real field controls, one edit form per page, drafts and versions, light
 and dark),
+[TERMINAL_BLOCKS_PLAN.md](TERMINAL_BLOCKS_PLAN.md) (a third block
+library: portfolio sections in a developer-OS look, scoped theme),
 [E2E_TESTING_PLAN.md](E2E_TESTING_PLAN.md) (design for Playwright
 e2e + visual regression testing),
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) (design for breaking
@@ -250,6 +252,12 @@ default sequence, not a locked contract.
     edits a page's blocks inline in one form, and adds drafts and
     versions (a new `Version` table; the public API is unchanged), in a
     Payload-style layout with light and dark themes.
+19. **Terminal blocks** — design in [TERMINAL_BLOCKS_PLAN.md](TERMINAL_BLOCKS_PLAN.md).
+    A third block library, `blocks-terminal`, on top of item 17's
+    toolkit: boot intro, profile, biography, principles, stats,
+    experience, project archive, open source, contact and a numbered
+    section index, with a theme scoped to its own blocks so it mixes
+    with the gerardyabut library on one page.
 
 Reasoning for that order, and everything after it, follows.
 
