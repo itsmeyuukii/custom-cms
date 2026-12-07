@@ -17,6 +17,7 @@
     "@custom-cms/blocks-core": "*",
     "@custom-cms/blocks-gerardyabut": "*",
     "@custom-cms/blocks-terminal": "*",
+    "@custom-cms/preview": "*",
     "next": "16.3.5",
     "react": "19.2.8",
     "react-dom": "19.2.8",

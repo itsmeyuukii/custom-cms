@@ -5,8 +5,29 @@ its theme, nav and footer, instead of the CMS's raw render. It works
 for pages, and for collection documents that a site shows inside its
 pages (the portfolio's projects).
 
-**Status: phase 1 of 3 done. Phase 2 (Draft Mode on the site) not
+**Status: phases 1 and 2 of 3 done. Phase 3 (the Preview button) not
 started.**
+
+Phase 2 (2026-12-07): Draft Mode on the site (`apps/gerardyabut`).
+
+- `GET /api/draft?token=` checks the link (`previewTarget`,
+  `src/lib/preview.ts`) against `CMS_PREVIEW_SECRET` and `CMS_SITE`,
+  turns Draft Mode on and redirects to the link's path. Otherwise it
+  answers 401 and sets no cookie.
+- `POST /api/draft/exit` turns it off and goes back to the page the
+  visitor came from, when that's on this site (`exitPath`), else home.
+- `getPage(slug, { draft })` reads the draft endpoint with the secret
+  and `cache: "no-store"`. Without a secret it reads the published
+  page. Both page routes pass `draftMode().isEnabled`, and the layout
+  shows `PreviewBar` with "Exit preview" in Draft Mode.
+- Tests written first and failing: `cms.test.ts` (2), `preview.test.ts`
+  (5) and `PreviewBar.test.tsx` (1).
+- Real check: the CMS and the site ran locally with a shared secret,
+  using a temporary published page with a newer draft. The public page
+  showed the published heading, and a bad link got 401. A signed link
+  redirected (307) to the page, which then showed the draft heading and
+  the bar. Exit redirected (303) back, and the published heading
+  returned.
 
 Phase 1 (2026-12-07): signing and the draft API.
 

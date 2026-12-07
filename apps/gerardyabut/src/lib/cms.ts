@@ -47,8 +47,11 @@ function siteApiUrl(path = ""): string {
 }
 
 /** The response's data, null on a 404, and an error for anything else. */
-async function cmsGet<T>(url: string): Promise<T | null> {
-  const res = await fetch(url, { next: { revalidate: 60 } });
+async function cmsGet<T>(
+  url: string,
+  init: RequestInit = { next: { revalidate: 60 } },
+): Promise<T | null> {
+  const res = await fetch(url, init);
 
   if (res.status === 404) {
     return null;
@@ -73,7 +76,23 @@ export async function getSite(): Promise<CmsSite> {
   return site;
 }
 
-/** A published page, or null if there's none with that slug. */
-export async function getPage(slug: string): Promise<CmsPage | null> {
-  return cmsGet<CmsPage>(siteApiUrl(`pages/${encodeURIComponent(slug)}`));
+/**
+ * A published page, or null if there's none with that slug. In Draft Mode
+ * (`draft`, docs/SITE_PREVIEW_PLAN.md §3) its newest draft instead, from
+ * the CMS's draft endpoint with this site's preview secret, never cached.
+ * Without a secret, Draft Mode shows the published page.
+ */
+export async function getPage(
+  slug: string,
+  { draft = false }: { draft?: boolean } = {},
+): Promise<CmsPage | null> {
+  const path = `pages/${encodeURIComponent(slug)}`;
+  const secret = process.env.CMS_PREVIEW_SECRET;
+  if (draft && secret) {
+    return cmsGet<CmsPage>(siteApiUrl(`preview/${path}`), {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${secret}` },
+    });
+  }
+  return cmsGet<CmsPage>(siteApiUrl(path));
 }
