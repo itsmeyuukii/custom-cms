@@ -56,6 +56,7 @@ export function FieldInput({
   blocks = allBlockChoices,
   upload,
   slugFrom,
+  pageBlocks = false,
 }: {
   field: Field;
   defaultValue?: unknown;
@@ -68,6 +69,8 @@ export function FieldInput({
   upload?: UploadAction;
   /** For the slug field: the name of the field the slug follows. */
   slugFrom?: string;
+  /** For a page's own blocks field: keep row ids, allow hiding. */
+  pageBlocks?: boolean;
 }) {
   if (
     field.type === "array" ||
@@ -75,7 +78,13 @@ export function FieldInput({
     field.type === "upload" ||
     (field.type === "relationship" && field.many)
   ) {
-    const ctx: EditorContext = { options, blocks, upload, disabled };
+    const ctx: EditorContext = {
+      options,
+      blocks,
+      upload,
+      disabled,
+      pageBlocks,
+    };
     return <EditorField field={field} defaultValue={defaultValue} ctx={ctx} />;
   }
 

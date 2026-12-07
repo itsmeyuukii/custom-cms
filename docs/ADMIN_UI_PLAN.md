@@ -6,10 +6,79 @@ A page is edited as one form, with its blocks inline, saved as a draft
 or published. The layout is modelled on Payload CMS's admin, in light
 and dark.
 
-**Status: phases 1 to 3 of 5 done. Phase 4 (the edit view) not
+**Status: phases 1 to 4 of 5 done. Phase 5 (drafts and versions) not
 started.** Builds on [ADMIN_THEME_PLAN.md](ADMIN_THEME_PLAN.md)
 (done): its components in `src/components/ui/` stay, restyled through
 theme tokens.
+
+Phase 4 (2026-12-07): the edit view.
+
+- **One form per page.** The page editor (`pages/[id]/page.tsx`) is a
+  single form built from `pageFields` (`src/sites/page-fields.ts`):
+  Content (title, slug, blocks) and SEO tabs. Its blocks are edited,
+  reordered, duplicated, hidden and removed inline with phase 3's
+  blocks control. In page mode it keeps each block's row id and a
+  hidden flag. The `?add=` block forms and `addBlock` are gone.
+- **Saving:** `savePage` reads the form (`parsePageForm`,
+  `src/sites/page-form.ts`) and calls `savePageContent`
+  (`src/sites/page-save.ts`). Every block is checked against its config
+  and the site's blocks first, then in one transaction:
+  - the page is updated;
+  - references are checked and locked;
+  - blocks keep their rows by id, take their position as their order,
+    and any left out are deleted.
+
+  An error names the block ("Block 1 (Card Grid): cards.0: …"). A block
+  id from another page, or a taken slug, is refused. After a save the
+  fields remount, so new blocks pick up their ids.
+
+- **Hidden blocks:** `Block.hidden` (migration `block_hidden`, adds a
+  column with a default). `findPublishedPage` leaves hidden blocks out,
+  so the API and the CMS's render both drop them.
+- **Shared layout** (`components/admin/EditView.tsx`):
+  - `EditHeader`: title, status badge, "Modified 2 minutes ago"
+    (`src/lib/relative-time.ts`), created date and the actions.
+  - `StatusActions`: Publish, Unpublish, Archive and "Restore as draft",
+    replacing the "Set STATUS" buttons.
+  - `FieldLayout`: fields placed by `groupFields`
+    (`src/fields/layout.ts`): tabs from `admin.tab` (Content first), a
+    sidebar for `admin.position: "sidebar"`, and `admin.width: "half"`.
+  - `components/ui/tabs.tsx`: every panel stays in the form, arrow
+    keys move between tabs, and a field the browser finds invalid
+    brings its tab forward.
+
+  Collection documents (edit and new) use the same layout.
+
+- **Safety:** `ActionForm`'s `guardUnsaved` makes Ctrl/Cmd+S save and
+  asks before leaving with unsaved changes. It compares the form's
+  values against the last save, so the client controls' hidden inputs
+  count too. The header's Save button targets the form by `id`.
+  "Saved." is the confirmation.
+- **Deviations:**
+  - The guard covers reloads and closing the tab, not in-app link
+    clicks: the App Router has no navigation-blocking hook yet.
+  - "Create asks only for the title" applies to pages, as before.
+    Collections still create with their full form, since required
+    fields beyond the title would fail validation. Phase 5's drafts
+    relax that.
+  - There's no toast component: the inline "Saved." status does that
+    job.
+  - No visual baseline for the edit view: its "Modified" and "Created"
+    texts change with the date.
+- **Tests written first and failing:**
+  - `page-form.test.ts`, `page-save.int.test.ts` (reorder, hide, edit,
+    add and remove keeping rows; nothing written when a block is
+    invalid; a block the site doesn't use; another page's block id; a
+    taken slug).
+  - `site.int.test.ts` (hidden blocks left out).
+  - `editor.test.tsx` (page blocks keep ids and hide).
+  - `tabs.test.tsx`, `action-form.test.tsx` (Ctrl/Cmd+S, unsaved
+    guard), `layout.test.ts`, `relative-time.test.ts`.
+- **E2E:** `pages.spec.ts` now adds blocks from the "Add block" menu,
+  saves and publishes. A new test reorders, hides and removes blocks
+  and checks the public API after each save. `sites.spec.ts` uses the
+  new status buttons and the inline blocks. Full chromium run: 55
+  passed, 1 skipped.
 
 Phase 3 (2026-12-07): field controls and admin hints.
 

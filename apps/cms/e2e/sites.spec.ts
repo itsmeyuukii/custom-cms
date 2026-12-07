@@ -82,10 +82,8 @@ test.describe("sites in the public API and render", () => {
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
-    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
-    await expect(
-      page.getByRole("button", { name: "Set PUBLISHED" }),
-    ).toBeDisabled();
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
 
     const api = await page.request.get(`/api/v1/sites/e2e-site/pages/${slug}`);
     expect(api.status()).toBe(200);
@@ -152,8 +150,8 @@ test.describe("site settings", () => {
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
-    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
-    await expect(page.getByRole("link", { name: /View live/ })).toHaveAttribute(
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("link", { name: "View live" })).toHaveAttribute(
       "href",
       `https://e2e.example.dev/${slug}`,
     );
@@ -249,7 +247,7 @@ test.describe("block libraries", () => {
   test("a page mixes a core block and a gerardyabut block", async ({
     page,
   }) => {
-    test.slow(); // a create, two block forms and a publish
+    test.slow(); // a create, a save and a publish
     const slug = `e2e-mix-${Date.now()}`;
     await loginAndWait(page, "editor");
     await page.goto(`${PORTFOLIO}/pages/new`);
@@ -260,34 +258,31 @@ test.describe("block libraries", () => {
       new RegExp(`${PORTFOLIO}/pages/(?!new$)[^/]+$`),
     );
 
-    await page.getByRole("link", { name: "Add Hero", exact: true }).click();
+    const addBlock = async (name: string) => {
+      await page.getByRole("button", { name: "Add block" }).click();
+      await page
+        .getByRole("menuitem", { name: new RegExp(`^${name}`) })
+        .click();
+    };
+    await addBlock("Hero");
     await page
       .getByRole("textbox", { name: "Heading", exact: true })
       .fill("Core hero");
-    await page.getByRole("button", { name: "Add Block" }).click();
-    await expect(page.locator("li pre")).toContainText("Core hero");
-
-    await page.getByRole("link", { name: "Add Portfolio Services" }).click();
-    // The form swaps in after navigation: fill only once it's the new one.
-    await expect(page).toHaveURL(/[?]add=gerardyabut-services$/);
-    await expect(
-      page.getByRole("heading", { name: "Portfolio Services" }),
-    ).toBeVisible();
+    await addBlock("Portfolio Services");
     await page
       .getByRole("textbox", { name: "Heading", exact: true })
+      .last()
       .fill("What I do");
     await page.getByRole("button", { name: "Add Services" }).click();
     await page
       .getByRole("group", { name: "Services" })
       .getByRole("textbox", { name: "Title" })
       .fill("System design");
-    await page.getByRole("button", { name: "Add Block" }).click();
-    await expect(page.locator("li pre").nth(1)).toContainText("System design");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Saved.");
 
-    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
-    await expect(
-      page.getByRole("button", { name: "Set PUBLISHED" }),
-    ).toBeDisabled();
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
 
     const api = await page.request.get(
       `/api/v1/sites/gerardyabut/pages/${slug}`,
@@ -314,11 +309,11 @@ test.describe("block libraries", () => {
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
+    await page.getByRole("button", { name: "Add block" }).click();
+    const menu = page.getByRole("menu", { name: "Blocks" });
+    await expect(menu.getByRole("menuitem", { name: /^Hero/ })).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Add Hero", exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name: /Add Portfolio/ })).toHaveCount(
-      0,
-    );
+      menu.getByRole("menuitem", { name: /^Portfolio/ }),
+    ).toHaveCount(0);
   });
 });

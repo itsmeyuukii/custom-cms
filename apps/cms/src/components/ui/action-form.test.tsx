@@ -108,3 +108,58 @@ describe("ActionForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+// docs/ADMIN_UI_PLAN.md §6: an edit form saves on Ctrl/Cmd+S and asks
+// before the page is left with unsaved changes.
+describe("ActionForm edit guard", () => {
+  function renderGuarded(
+    action: (state: FormState, formData: FormData) => Promise<FormState>,
+  ) {
+    render(
+      <ActionForm action={action} guardUnsaved>
+        <label htmlFor="title">Title</label>
+        <input id="title" name="title" defaultValue="" />
+      </ActionForm>,
+    );
+  }
+
+  function leave() {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it("saves on Ctrl+S and Cmd+S", async () => {
+    const user = userEvent.setup();
+    const action = vi
+      .fn<(state: FormState, formData: FormData) => Promise<FormState>>()
+      .mockResolvedValue({ error: null });
+    renderGuarded(action);
+
+    await user.type(screen.getByLabelText("Title"), "A");
+    await user.keyboard("{Control>}s{/Control}");
+    await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    await user.keyboard("{Meta>}s{/Meta}");
+    await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+  });
+
+  it("asks before leaving with unsaved changes, until they're saved", async () => {
+    const user = userEvent.setup();
+    const action = vi
+      .fn<(state: FormState, formData: FormData) => Promise<FormState>>()
+      .mockResolvedValueOnce({ error: "Nope" })
+      .mockResolvedValue({ error: null });
+    renderGuarded(action);
+
+    expect(leave()).toBe(false);
+    await user.type(screen.getByLabelText("Title"), "A");
+    expect(leave()).toBe(true);
+
+    await user.keyboard("{Control>}s{/Control}");
+    await screen.findByText("Nope");
+    expect(leave()).toBe(true);
+
+    await user.keyboard("{Control>}s{/Control}");
+    await vi.waitFor(() => expect(leave()).toBe(false));
+  });
+});

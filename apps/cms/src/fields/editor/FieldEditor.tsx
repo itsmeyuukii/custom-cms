@@ -30,7 +30,7 @@ import type {
 } from "../types";
 import type { EditorContext } from "./types";
 import { fieldDescription, missingLabel, optionLabel } from "./labels";
-import { cleanValue, moveItem, rowLabel } from "./values";
+import { cleanData, cleanValue, moveItem, rowLabel } from "./values";
 
 type Data = Record<string, unknown>;
 
@@ -109,6 +109,26 @@ function HiddenValue({
         name={field.name}
         value={typeof value === "string" ? value : ""}
       />
+    );
+  }
+  if (field.type === "blocks" && ctx.pageBlocks) {
+    // A page's blocks (docs/ADMIN_UI_PLAN.md §6): each keeps its row id
+    // and hidden flag, and an empty list still submits (it removes all).
+    const items = readBlockItems(value).map((item) => {
+      const block = Object.hasOwn(ctx.blocks, item.component)
+        ? ctx.blocks[item.component]
+        : undefined;
+      return {
+        ...(item.id && { id: item.id }),
+        component: item.component,
+        data: block
+          ? cleanData(block.fields, item.data, ctx.blocks)
+          : item.data,
+        hidden: item.hidden,
+      };
+    });
+    return (
+      <input type="hidden" name={field.name} value={JSON.stringify(items)} />
     );
   }
   const cleaned = cleanValue(field, value, ctx.blocks);
@@ -418,6 +438,8 @@ function RowPanel({
   onMove,
   onDuplicate,
   onRemove,
+  hidden,
+  onToggleHidden,
   children,
 }: {
   title: string;
@@ -427,11 +449,19 @@ function RowPanel({
   onMove: (to: number) => void;
   onDuplicate?: () => void;
   onRemove: () => void;
+  /** Page blocks only: hidden from the site, kept in the admin. */
+  hidden?: boolean;
+  onToggleHidden?: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <li className="rounded-lg bg-surface ring-1 ring-line">
+    <li
+      className={clsx(
+        "rounded-lg ring-1",
+        hidden ? "bg-elevation-1 ring-line opacity-75" : "bg-surface ring-line",
+      )}
+    >
       <div className="flex items-center gap-1 px-2 py-1.5">
         <button
           type="button"
@@ -445,6 +475,11 @@ function RowPanel({
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
           {title}
         </h3>
+        {hidden && (
+          <span className="rounded-full bg-elevation-2 px-2 py-0.5 text-xs text-fg-muted">
+            Hidden
+          </span>
+        )}
         {!disabled && (
           <>
             <button
@@ -465,6 +500,16 @@ function RowPanel({
             >
               <span aria-hidden="true">↓</span>
             </button>
+            {onToggleHidden && (
+              <button
+                type="button"
+                aria-label={`${hidden ? "Show" : "Hide"} ${title}`}
+                onClick={onToggleHidden}
+                className={iconButton}
+              >
+                <span aria-hidden="true">{hidden ? "◌" : "◉"}</span>
+              </button>
+            )}
             {onDuplicate && (
               <button
                 type="button"
@@ -604,7 +649,26 @@ function ArrayControl({
   );
 }
 
-type BlockItem = { component: string; data: Data };
+type BlockItem = {
+  /** A page block's row id, once saved. */
+  id?: string;
+  component: string;
+  data: Data;
+  hidden: boolean;
+};
+
+function readBlockItems(value: unknown): BlockItem[] {
+  return (Array.isArray(value) ? value : []).map((item) =>
+    isRecord(item)
+      ? {
+          ...(typeof item.id === "string" && { id: item.id }),
+          component: typeof item.component === "string" ? item.component : "",
+          data: isRecord(item.data) ? item.data : {},
+          hidden: item.hidden === true,
+        }
+      : { component: "", data: {}, hidden: false },
+  );
+}
 
 function BlocksControl({
   field,
@@ -619,14 +683,7 @@ function BlocksControl({
   id: string;
   ctx: EditorContext;
 }) {
-  const items: BlockItem[] = (Array.isArray(value) ? value : []).map((item) =>
-    isRecord(item)
-      ? {
-          component: typeof item.component === "string" ? item.component : "",
-          data: isRecord(item.data) ? item.data : {},
-        }
-      : { component: "", data: {} },
-  );
+  const items = readBlockItems(value);
   const keys = useRowKeys(items.length);
   const allowed = Object.entries(ctx.blocks).filter(
     ([key]) => !field.allow || field.allow.includes(key),
@@ -660,7 +717,8 @@ function BlocksControl({
                         keys.insert(i + 1);
                         onChange([
                           ...items.slice(0, i + 1),
-                          structuredClone(item),
+                          // A copy is a new block: no row id of its own yet.
+                          { ...structuredClone(item), id: undefined },
                           ...items.slice(i + 1),
                         ]);
                       }
@@ -670,6 +728,17 @@ function BlocksControl({
                   keys.remove(i);
                   onChange(items.filter((_, j) => j !== i));
                 }}
+                hidden={ctx.pageBlocks ? item.hidden : undefined}
+                onToggleHidden={
+                  ctx.pageBlocks
+                    ? () =>
+                        onChange(
+                          items.map((it, j) =>
+                            j === i ? { ...it, hidden: !it.hidden } : it,
+                          ),
+                        )
+                    : undefined
+                }
               >
                 {block ? (
                   <DataFields

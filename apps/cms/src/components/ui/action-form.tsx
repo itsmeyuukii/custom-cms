@@ -17,10 +17,22 @@ import { ErrorMessage } from "./fieldset";
 
 const initialState: FormState = { error: null };
 
+/** The form's values as one string, to tell whether anything changed. */
+function snapshot(form: HTMLFormElement): string {
+  return JSON.stringify(
+    [...new FormData(form)].map(([key, value]) => [
+      key,
+      typeof value === "string" ? value : value.name,
+    ]),
+  );
+}
+
 export function ActionForm({
   action,
   resetOnSuccess = false,
   successMessage,
+  guardUnsaved = false,
+  id,
   className,
   children,
 }: {
@@ -29,17 +41,58 @@ export function ActionForm({
   resetOnSuccess?: boolean;
   /** Shown after a submit succeeds, for forms that stay on the page. */
   successMessage?: string;
+  /**
+   * For edit forms (docs/ADMIN_UI_PLAN.md §6): Ctrl/Cmd+S saves, and
+   * leaving with unsaved changes asks first.
+   */
+  guardUnsaved?: boolean;
+  /** Lets a submit button outside the form (in a header) target it. */
+  id?: string;
   className?: string;
   children: ReactNode;
 }) {
   const [state, formAction] = useActionState(action, initialState);
   const formRef = useRef<HTMLFormElement>(null);
+  // What was last saved (or loaded), and what is being saved now.
+  const saved = useRef<string | null>(null);
+  const submitting = useRef<string | null>(null);
 
   useEffect(() => {
     if (resetOnSuccess && state !== initialState && state.error === null) {
       formRef.current?.reset();
     }
   }, [state, resetOnSuccess]);
+
+  useEffect(() => {
+    if (state !== initialState && state.error === null) {
+      // Read back from the form: a save can change what it holds (a new
+      // block's row id), and the page re-renders with the save.
+      saved.current = formRef.current
+        ? snapshot(formRef.current)
+        : submitting.current;
+    }
+  }, [state]);
+
+  useEffect(() => {
+    const form = formRef.current;
+    if (!guardUnsaved || !form) return;
+    saved.current = snapshot(form);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (snapshot(form) !== saved.current) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [guardUnsaved]);
 
   // JavaScript submits go through onSubmit: React resets a form after
   // every action it runs itself, which would wipe the editor's input
@@ -49,12 +102,14 @@ export function ActionForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    submitting.current = snapshot(event.currentTarget);
     startTransition(() => formAction(formData));
   }
 
   return (
     <form
       ref={formRef}
+      id={id}
       action={formAction}
       onSubmit={handleSubmit}
       className={className}

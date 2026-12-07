@@ -1,0 +1,216 @@
+// docs/ADMIN_UI_PLAN.md §6, phase 4: a page is saved as one form. Blocks
+// keep their rows (by id), are reordered, hidden and removed in one
+// transaction, and every block is checked before anything is written.
+
+import { randomUUID } from "node:crypto";
+import type { Site } from "@prisma/client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { UserError } from "@/lib/form-errors";
+import { prisma } from "@/lib/prisma";
+import { createSite, deleteSites } from "@/test/site-fixtures";
+import { savePageContent } from "./page-save";
+
+const tag = randomUUID().slice(0, 8);
+let site: Site;
+let authorId = "";
+const allowed = ["hero", "card-grid"];
+
+beforeAll(async () => {
+  site = await createSite();
+  authorId = (
+    await prisma.user.create({
+      data: { email: `page-save-${tag}@test.invalid` },
+    })
+  ).id;
+});
+
+afterAll(async () => {
+  await deleteSites([site.id]);
+  await prisma.user.delete({ where: { id: authorId } });
+});
+
+async function pageWithBlocks(slug: string, headings: string[]) {
+  const component = await prisma.component.upsert({
+    where: { key: "hero" },
+    update: {},
+    create: { key: "hero", name: "Hero" },
+  });
+  return prisma.page.create({
+    data: {
+      siteId: site.id,
+      slug,
+      title: slug,
+      authorId,
+      blocks: {
+        create: headings.map((heading, order) => ({
+          order,
+          data: { heading },
+          componentId: component.id,
+        })),
+      },
+    },
+    include: { blocks: { orderBy: { order: "asc" } } },
+  });
+}
+
+function blocksOf(pageId: string) {
+  return prisma.block.findMany({
+    where: { pageId },
+    orderBy: { order: "asc" },
+    include: { component: true },
+  });
+}
+
+describe("savePageContent", () => {
+  it("reorders, hides, edits, adds and removes blocks, keeping their rows", async () => {
+    const page = await pageWithBlocks(`p-${tag}-1`, ["One", "Two", "Three"]);
+    const [one, two] = page.blocks;
+
+    await savePageContent(
+      page.id,
+      {
+        title: "New title",
+        slug: `p-${tag}-1b`,
+        seoTitle: "SEO",
+        seoDesc: null,
+        blocks: [
+          {
+            id: two.id,
+            component: "hero",
+            data: { heading: "Two!" },
+            hidden: true,
+          },
+          {
+            id: one.id,
+            component: "hero",
+            data: { heading: "One" },
+            hidden: false,
+          },
+          {
+            component: "card-grid",
+            data: { cards: [{ title: "C" }] },
+            hidden: false,
+          },
+        ],
+      },
+      { allowedBlocks: allowed },
+    );
+
+    const saved = await prisma.page.findUniqueOrThrow({
+      where: { id: page.id },
+    });
+    expect(saved).toMatchObject({
+      title: "New title",
+      slug: `p-${tag}-1b`,
+      seoTitle: "SEO",
+      seoDesc: null,
+    });
+    const blocks = await blocksOf(page.id);
+    expect(
+      blocks.map((b) => [b.component.key, b.data, b.hidden, b.order]),
+    ).toEqual([
+      ["hero", { heading: "Two!" }, true, 0],
+      ["hero", { heading: "One" }, false, 1],
+      ["card-grid", { cards: [{ title: "C" }] }, false, 2],
+    ]);
+    expect(blocks[0].id).toBe(two.id);
+    expect(blocks[1].id).toBe(one.id);
+  });
+
+  it("writes nothing when one block is invalid", async () => {
+    const page = await pageWithBlocks(`p-${tag}-2`, ["Keep"]);
+    await expect(
+      savePageContent(
+        page.id,
+        {
+          title: "Changed",
+          slug: page.slug,
+          seoTitle: null,
+          seoDesc: null,
+          blocks: [
+            {
+              id: page.blocks[0].id,
+              component: "hero",
+              data: {},
+              hidden: false,
+            },
+          ],
+        },
+        { allowedBlocks: allowed },
+      ),
+    ).rejects.toThrow(/Block 1 \(Hero\).*heading/);
+    expect(
+      (await prisma.page.findUniqueOrThrow({ where: { id: page.id } })).title,
+    ).toBe(page.slug);
+    expect((await blocksOf(page.id)).map((b) => b.data)).toEqual([
+      { heading: "Keep" },
+    ]);
+  });
+
+  it("refuses a block the site doesn't use", async () => {
+    const page = await pageWithBlocks(`p-${tag}-3`, []);
+    await expect(
+      savePageContent(
+        page.id,
+        {
+          title: "A",
+          slug: page.slug,
+          seoTitle: null,
+          seoDesc: null,
+          blocks: [{ component: "card-grid", data: {}, hidden: false }],
+        },
+        { allowedBlocks: ["hero"] },
+      ),
+    ).rejects.toThrow(
+      new UserError(`"Card Grid" blocks aren't used on this site`),
+    );
+  });
+
+  it("refuses another page's block id", async () => {
+    const other = await pageWithBlocks(`p-${tag}-4`, ["Theirs"]);
+    const page = await pageWithBlocks(`p-${tag}-5`, []);
+    await expect(
+      savePageContent(
+        page.id,
+        {
+          title: "A",
+          slug: page.slug,
+          seoTitle: null,
+          seoDesc: null,
+          blocks: [
+            {
+              id: other.blocks[0].id,
+              component: "hero",
+              data: { heading: "Mine" },
+              hidden: false,
+            },
+          ],
+        },
+        { allowedBlocks: allowed },
+      ),
+    ).rejects.toThrow(UserError);
+    expect((await blocksOf(other.id)).map((b) => b.data)).toEqual([
+      { heading: "Theirs" },
+    ]);
+  });
+
+  it("says so when the slug is taken on the site", async () => {
+    const taken = await pageWithBlocks(`p-${tag}-6`, []);
+    const page = await pageWithBlocks(`p-${tag}-7`, []);
+    await expect(
+      savePageContent(
+        page.id,
+        {
+          title: "A",
+          slug: taken.slug,
+          seoTitle: null,
+          seoDesc: null,
+          blocks: [],
+        },
+        { allowedBlocks: allowed },
+      ),
+    ).rejects.toThrow(
+      new UserError(`A page with the slug "${taken.slug}" already exists`),
+    );
+  });
+});

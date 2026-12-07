@@ -8,6 +8,8 @@ export function findPublishedPage(siteId: string, slug: string) {
     where: { siteId_slug: { siteId, slug }, status: "PUBLISHED" },
     include: {
       blocks: {
+        // Hidden blocks stay in the admin only (docs/ADMIN_UI_PLAN.md §6).
+        where: { hidden: false },
         orderBy: { order: "asc" },
         include: { component: true },
       },
