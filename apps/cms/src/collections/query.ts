@@ -15,11 +15,17 @@ export type ListQuery = {
   /** Field name → the ids it must hold (one for a single field). */
   where: Record<string, string[]>;
   populate: string[];
+  /** docs/BLOG_PLAN.md §1: a date field or timestamp; null keeps the default. */
+  sort: { field: string; desc: boolean } | null;
 };
 
 export type QueryError = {
   ok: false;
-  code: "INVALID_PAGINATION" | "INVALID_FILTER" | "INVALID_POPULATE";
+  code:
+    | "INVALID_PAGINATION"
+    | "INVALID_FILTER"
+    | "INVALID_POPULATE"
+    | "INVALID_SORT";
   message: string;
 };
 
@@ -104,6 +110,8 @@ export function parseListQuery(
 
   const populate = parsePopulate(config, params);
   if (!populate.ok) return populate;
+  const sort = parseSort(config, params.get("sort"));
+  if (sort !== null && "ok" in sort) return sort;
 
   return {
     ok: true,
@@ -112,6 +120,7 @@ export function parseListQuery(
       pageSize: pagination.pageSize,
       where,
       populate: populate.populate,
+      sort,
     },
   };
 }
@@ -130,4 +139,31 @@ export function wherePattern(
     pattern[name] = relationshipField(config, name)?.many ? ids : ids[0];
   }
   return pattern;
+}
+
+/** The timestamps any collection can be sorted by. */
+export const SORT_TIMESTAMPS = ["createdAt", "updatedAt"] as const;
+
+/**
+ * `sort=<field>` or `sort=-<field>` (descending): one of the collection's
+ * top-level date fields or a timestamp (docs/BLOG_PLAN.md §1).
+ */
+export function parseSort(
+  config: CollectionConfig,
+  raw: string | null,
+): ListQuery["sort"] | QueryError {
+  if (raw === null) return null;
+  const desc = raw.startsWith("-");
+  const field = desc ? raw.slice(1) : raw;
+  const allowed =
+    (SORT_TIMESTAMPS as readonly string[]).includes(field) ||
+    config.fields.some((f) => f.name === field && f.type === "date");
+  if (!allowed) {
+    return {
+      ok: false,
+      code: "INVALID_SORT",
+      message: `Can't sort by "${raw}": sort takes a date field, createdAt or updatedAt, with - for newest first`,
+    };
+  }
+  return { field, desc };
 }

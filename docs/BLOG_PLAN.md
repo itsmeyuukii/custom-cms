@@ -5,7 +5,24 @@ at `/blog` and a page per post at `/blog/<slug>`, found by search
 engines, previewable as drafts on the real site, and keeping their old
 addresses working when a slug changes.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 done (2026-12-07). Phases 2-5 not started.**
+
+Phase 1 (2026-12-07): sorting collection lists.
+
+- `parseSort` (`src/collections/query.ts`) reads `sort`: a top-level
+  `date` field, `createdAt` or `updatedAt`, `-` for descending; anything
+  else is a 400 `INVALID_SORT`. `ListQuery` gains `sort` (null keeps the
+  default order). `listDocuments` orders by it with missing values last,
+  ties going to the newest created. The public list endpoint passes it
+  through.
+- Tests written first and failing: `query.test.ts` (2 new, plus `sort`
+  in the existing expectations), `sort.int.test.ts` (3: by date both
+  ways with undated last and ties by creation, by a timestamp) and
+  `api.int.test.ts` (400 for `sort=title`).
+- Checked for real: with three temporary posts on the test database,
+  `GET /api/v1/sites/gerardyabut/posts?sort=-publishedAt` listed
+  2026-12-01, 2025-01-01, then the undated one; `?sort=title` answered
+  `INVALID_SORT`. Posts deleted afterwards.
 
 Follows [SEO_PLAN.md](SEO_PLAN.md), which gave posts their SEO fields
 and built the metadata, sitemap and redirect machinery this plan reuses.

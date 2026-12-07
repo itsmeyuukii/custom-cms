@@ -143,10 +143,11 @@ export async function documentsListResponse(
 
   // docs/RELATIONSHIPS_PLAN.md §5: ?where[<field>]=<id> and
   // ?populate=<field>, top-level relationship fields (and upload fields
-  // for populate, docs/UPLOAD_REFERENCES_PLAN.md §5).
+  // for populate, docs/UPLOAD_REFERENCES_PLAN.md §5), and ?sort=
+  // (docs/BLOG_PLAN.md §1).
   const parsed = parseListQuery(config, new URL(request.url).searchParams);
   if (!parsed.ok) return apiError(parsed.code, parsed.message, 400);
-  const { page, pageSize, where, populate } = parsed.query;
+  const { page, pageSize, where, populate, sort } = parsed.query;
 
   const { documents, total } = resolved.siteId
     ? await listDocuments(config, {
@@ -154,6 +155,7 @@ export async function documentsListResponse(
         page,
         pageSize,
         where,
+        sort,
       })
     : { documents: [], total: 0 };
 
