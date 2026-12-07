@@ -33,6 +33,8 @@ and dark),
 library: portfolio sections in a developer-OS look, scoped theme),
 [SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md) (drafts previewed on the
 real site with Next.js Draft Mode),
+[BLOG_PLAN.md](BLOG_PLAN.md) (the portfolio's blog: /blog, a page per
+post, Markdown, RSS, draft preview and redirects for posts),
 [SEO_PLAN.md](SEO_PLAN.md) (SEO fields on pages and posts, site
 defaults, sitemap, robots, search-result preview, redirects),
 [E2E_TESTING_PLAN.md](E2E_TESTING_PLAN.md) (design for Playwright
@@ -271,6 +273,11 @@ default sequence, not a locked contract.
     portfolio's metadata, Open Graph cards, sitemap and robots, a
     search-result preview in the editor, and redirects on slug change.
     Blog pages on the site come right after, as their own plan.
+22. Blog — design in [BLOG_PLAN.md](BLOG_PLAN.md), not started. Depends on
+    item 21. Posts on the portfolio at `/blog` and `/blog/<slug>`, their
+    body as Markdown, newest first through a new `sort` list option, in
+    the sitemap and an RSS feed, previewable as drafts, and redirected
+    when their slug changes.
 
 Reasoning for that order, and everything after it, follows.
 
