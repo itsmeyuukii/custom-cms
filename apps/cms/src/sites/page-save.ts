@@ -22,6 +22,7 @@ import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
 import { assertReferencesExist } from "@/lib/references";
 import { saveVersion } from "@/lib/versions";
+import { recordPublish } from "./redirects";
 import type { PageInput } from "./page-form";
 
 type SaveOptions = { allowedBlocks: readonly string[] };
@@ -121,10 +122,11 @@ export async function savePageContent(
     await prisma.$transaction(async (tx) => {
       // The share image is checked before the write, so a missing one is
       // a form error, not the foreign key's.
-      const { siteId } = await tx.page.findUniqueOrThrow({
+      const before = await tx.page.findUniqueOrThrow({
         where: { id: pageId },
-        select: { siteId: true },
+        select: { siteId: true, slug: true, status: true },
       });
+      const { siteId } = before;
       await assertReferencesExist(tx, seoFields, seoData(input), siteId);
       await tx.page.update({
         where: { id: pageId },
@@ -139,6 +141,9 @@ export async function savePageContent(
           ...(publish && { status: "PUBLISHED" as const }),
         },
       });
+      // A live page published under a new slug keeps its old address
+      // working (docs/SEO_PLAN.md §5).
+      if (publish) await recordPublish(tx, siteId, before, input.slug);
 
       const existing = new Set(
         (

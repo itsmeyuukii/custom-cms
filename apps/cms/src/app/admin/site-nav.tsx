@@ -14,7 +14,6 @@ import { siteHref, switchSiteHref } from "@/sites/nav";
 export type SiteNavSite = {
   slug: string;
   name: string;
-  /** Declares settings fields, so sites:settings can open its Settings. */
   collections: { slug: string; label: string }[];
 };
 
@@ -87,6 +86,11 @@ export function SiteNav({
           <SidebarItem href={siteHref(current.slug, "settings")}>
             Settings
           </SidebarItem>
+          {canEditSiteDetails && (
+            <SidebarItem href={siteHref(current.slug, "redirects")}>
+              Redirects
+            </SidebarItem>
+          )}
         </SidebarGroup>
       )}
     </SidebarSection>

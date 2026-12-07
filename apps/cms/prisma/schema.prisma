@@ -144,6 +144,7 @@ model Site {
 
   pages     Page[]
   documents Document[]
+  redirects Redirect[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -306,4 +307,19 @@ model Version {
 enum VersionKind {
   DRAFT
   PUBLISHED
+}
+
+// An old address of a page and where it lives now (docs/SEO_PLAN.md §5),
+// written when a published page's slug changes or by hand. Paths only,
+// never another domain. Deleted with its site (only tests delete sites).
+model Redirect {
+  id     String @id @default(cuid())
+  siteId String
+  site   Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  from   String // a path: "/old-slug"
+  to     String // a path: "/new-slug"
+
+  createdAt DateTime @default(now())
+
+  @@unique([siteId, from])
 }

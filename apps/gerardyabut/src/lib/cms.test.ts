@@ -2,7 +2,7 @@
 // site's settings and pages from the public API, server to server.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPage, getSite, listPages } from "./cms";
+import { getPage, getRedirect, getSite, listPages } from "./cms";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -134,5 +134,24 @@ describe("listPages", () => {
       "https://cms.test/api/v1/sites/gerardyabut/pages?page=1&pageSize=100",
       "https://cms.test/api/v1/sites/gerardyabut/pages?page=2&pageSize=100",
     ]);
+  });
+});
+
+// docs/SEO_PLAN.md §5: an old address leads to where the page lives now.
+describe("getRedirect", () => {
+  it("is the redirect's path, or null without one", async () => {
+    respond(200, { data: { to: "/about" } });
+    await expect(getRedirect("/old about")).resolves.toBe("/about");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/redirects?path=%2Fold%20about",
+    );
+
+    respond(404, { error: { code: "REDIRECT_NOT_FOUND", message: "x" } });
+    await expect(getRedirect("/nothing")).resolves.toBeNull();
+  });
+
+  it("never follows a target that isn't a path on this site", async () => {
+    respond(200, { data: { to: "//evil.example" } });
+    await expect(getRedirect("/old")).resolves.toBeNull();
   });
 });

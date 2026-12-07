@@ -32,6 +32,7 @@ describe("switchSiteHref", () => {
     ["/admin/sites/blog/c/posts/abc123", "/admin/sites/shop/c/posts"],
     ["/admin/sites/blog/c/categories/new", "/admin/sites/shop/pages"],
     ["/admin/sites/blog/settings", "/admin/sites/shop/settings"],
+    ["/admin/sites/blog/redirects", "/admin/sites/shop/redirects"],
     ["/admin/sites/blog", "/admin/sites/shop/pages"],
     ["/admin/media", "/admin/sites/shop/pages"],
   ])("from %s goes to %s", (pathname, href) => {
