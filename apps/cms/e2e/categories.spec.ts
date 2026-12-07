@@ -83,7 +83,7 @@ test.describe("categories (collection)", () => {
     await page.goto(categoryUrl);
     await page.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-      `Can't delete: used by Post "${postTitle}". Remove those references first.`,
+      `Can't delete: used by Blog "${postTitle}". Remove those references first.`,
     );
     await page.reload();
     await expect(page.getByLabel("Name")).toHaveValue(name);

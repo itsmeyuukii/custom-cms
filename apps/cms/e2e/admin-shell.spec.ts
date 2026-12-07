@@ -59,6 +59,6 @@ test("the dashboard has a card per collection", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "Projects", exact: true }).first(),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Create new Posts" }).first().click();
+  await page.getByRole("link", { name: "Create new Blogs" }).first().click();
   await expect(page).toHaveURL(/\/c\/posts\/new$/);
 });
