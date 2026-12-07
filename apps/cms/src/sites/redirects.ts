@@ -74,6 +74,43 @@ export async function recordPublish(
   await point(tx, siteId, pagePath(slug), to);
 }
 
+/**
+ * A document is being published with `data` (docs/BLOG_PLAN.md §5). Its
+ * address comes from the site's preview map (a post at /blog/<slug>), so
+ * a collection the site doesn't show gets none. As for pages: nothing
+ * redirects away from its address, and if it was live at another one,
+ * the old address redirects to the new. Documents whose address doesn't
+ * follow their data (projects, all at /) never move.
+ */
+export async function recordDocumentPublish(
+  tx: Prisma.TransactionClient,
+  siteId: string,
+  collection: string,
+  before: { data: unknown; status: string },
+  data: Record<string, unknown>,
+  { sites = siteRegistry }: Sites = {},
+) {
+  const row = await tx.site.findUnique({
+    where: { id: siteId },
+    select: { slug: true },
+  });
+  const pathOf = row
+    ? getSiteConfig(row.slug, sites)?.preview?.[collection]
+    : undefined;
+  if (!pathOf) return;
+  const to = parseRedirectPath(pathOf(data));
+  if (!to.ok) return;
+  await tx.redirect.deleteMany({ where: { siteId, from: to.path } });
+  if (before.status !== "PUBLISHED") return;
+  const old =
+    typeof before.data === "object" && before.data !== null
+      ? (before.data as Record<string, unknown>)
+      : {};
+  const from = parseRedirectPath(pathOf(old));
+  if (!from.ok || from.path === to.path) return;
+  await point(tx, siteId, from.path, to.path);
+}
+
 export function listRedirects(siteId: string) {
   return prisma.redirect.findMany({
     where: { siteId },

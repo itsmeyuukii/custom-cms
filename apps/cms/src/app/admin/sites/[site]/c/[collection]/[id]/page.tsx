@@ -26,6 +26,7 @@ import {
 } from "../actions";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { siteHref } from "@/sites/nav";
+import { documentPathPrefix } from "@/sites/preview-link";
 import { sitePreviewReady } from "@/sites/preview-route";
 import { documentTitle } from "@/collections/title";
 
@@ -83,7 +84,7 @@ export default async function EditDocument({
   const tabHeaders = await seoTabHeaders(site, config.fields, {
     titleField: config.titleField,
     slugField: config.slugField,
-    pathPrefix: `/${slug}/`,
+    pathPrefix: documentPathPrefix(site, slug, config.slugField),
   });
   const updateThisDocument = updateDocumentAction.bind(
     null,

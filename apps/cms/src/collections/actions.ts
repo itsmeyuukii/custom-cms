@@ -12,6 +12,7 @@ import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
 import { assertNotReferenced, assertReferencesExist } from "@/lib/references";
 import { discardDraft, saveVersion } from "@/lib/versions";
+import { recordDocumentPublish } from "@/sites/redirects";
 import { siteCollection } from "@/sites/registry";
 import { ensureSite } from "@/sites/site";
 import { validateDocumentData } from "./validation";
@@ -169,6 +170,15 @@ export async function publishDocument(id: string, input: unknown) {
       "PUBLISHED",
       data,
       session.user.id,
+    );
+    // A live post's old address redirects to its new one
+    // (docs/BLOG_PLAN.md §5).
+    await recordDocumentPublish(
+      tx,
+      existing.siteId,
+      existing.collection,
+      existing,
+      data,
     );
     return tx.document.update({
       where: { id },

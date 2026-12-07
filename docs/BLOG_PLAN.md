@@ -5,7 +5,31 @@ at `/blog` and a page per post at `/blog/<slug>`, found by search
 engines, previewable as drafts on the real site, and keeping their old
 addresses working when a slug changes.
 
-**Status: phases 1-4 done (2026-12-07). Phase 5 not started.**
+**Status: done (2026-12-07). All 5 phases complete.**
+
+Phase 5 (2026-12-07): redirects for posts.
+
+- `recordDocumentPublish` (`apps/cms/src/sites/redirects.ts`), called by
+  `publishDocument` in its transaction: the document's address comes
+  from the site's preview map, so a live post published under a new slug
+  redirects `/blog/<old>` to `/blog/<new>` (chains collapsed, the post
+  winning over a redirect from its new address, as for pages). Projects
+  (all at `/`) and collections the site doesn't map get none. The post
+  route already asked `getRedirect` (phase 2).
+- The editor's search preview takes a document's address from the same
+  map (`documentPathPrefix` in `src/sites/preview-link.ts`): posts show
+  `/blog/<slug>` instead of SEO phase 4's `/posts/<slug>` guess.
+- Tests written first and failing: `redirects.int.test.ts` (2: a post
+  renamed twice and published over a redirect; none for a never-live
+  post, a project or an unmapped collection), `preview-link.test.ts`
+  (2); e2e `redirects.spec.ts` gains a post renamed in the admin (the
+  search preview showing `/blog/<slug>`, then the redirect API).
+- Checked for real on the test database: after the e2e rename, the
+  portfolio answered `/blog/<old slug>` with a 308 to `/blog/<new slug>`,
+  which served the post.
+- The e2e rename tests were flaky (a second publish sometimes sent the
+  old slug); they now reload the editor between publishes
+  (PROJECT_PLAN §7).
 
 Phase 4 (2026-12-07): draft preview of posts.
 
