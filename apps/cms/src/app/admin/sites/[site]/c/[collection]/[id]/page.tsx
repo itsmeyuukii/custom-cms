@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { requireSiteCollection } from "@/sites/admin";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
-import { mediaOptions, relationshipOptions } from "@/collections/options";
+import { loadEditor } from "@/fields/editor/load";
 import { documentData } from "@/collections/serialize";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
@@ -49,10 +49,12 @@ export default async function EditDocument({
   ]);
 
   const data: Record<string, unknown> = documentData(config, document);
-  const [options, media] = await Promise.all([
-    relationshipOptions(config.fields, document.siteId, data),
-    mediaOptions(config.fields, data),
-  ]);
+  const editor = await loadEditor(
+    config.fields,
+    document.siteId,
+    data,
+    session?.user?.roleSlugs,
+  );
   const updateThisDocument = updateDocumentAction.bind(
     null,
     site.slug,
@@ -134,8 +136,10 @@ export default async function EditDocument({
               key={field.name}
               field={field}
               defaultValue={data[field.name]}
-              options={options[field.name]}
-              media={media}
+              {...editor}
+              slugFrom={
+                field.name === config.slugField ? config.titleField : undefined
+              }
               disabled={!canUpdate}
             />
           ))}

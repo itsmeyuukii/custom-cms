@@ -20,7 +20,16 @@ export const posts = defineCollection({
   },
   fields: [
     { name: "title", type: "text", required: true },
-    { name: "slug", type: "text", required: true, unique: true },
+    {
+      name: "slug",
+      type: "text",
+      required: true,
+      unique: true,
+      admin: {
+        description:
+          "The post's name in its address: lowercase letters, numbers and dashes. Made from the title until you edit it.",
+      },
+    },
     { name: "excerpt", type: "textarea" },
     { name: "body", type: "richText", required: true },
     { name: "publishedAt", type: "date" },

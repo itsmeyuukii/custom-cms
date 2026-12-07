@@ -10,6 +10,11 @@ const anchor = {
   type: "text",
   label: "Anchor (for #links)",
   maxLength: 40,
+  admin: {
+    description:
+      "Letters, numbers and dashes, without the #. A nav link to #work jumps to the section whose anchor is work.",
+    placeholder: "work",
+  },
 } as const;
 const eyebrow = {
   name: "eyebrow",
@@ -68,7 +73,16 @@ export const projects = defineBlock({
       label: "Side link",
       format: "link-url",
     },
-    { name: "projects", type: "relationship", to: "projects", many: true },
+    {
+      name: "projects",
+      type: "relationship",
+      to: "projects",
+      many: true,
+      admin: {
+        description:
+          "Shown in this order. The first featured one is shown large, above the rest.",
+      },
+    },
   ],
 });
 

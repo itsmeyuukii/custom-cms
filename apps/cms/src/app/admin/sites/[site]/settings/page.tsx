@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
-import { mediaOptions } from "@/collections/options";
+import { loadEditor } from "@/fields/editor/load";
 import { FieldInput } from "@/fields/FieldInput";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
@@ -40,16 +40,21 @@ export default async function SiteSettings({
 
   const row = await prisma.site.findUnique({
     where: { slug: site.slug },
-    select: { domain: true, settings: true },
+    select: { id: true, domain: true, settings: true },
   });
   const details =
     row?.settings && typeof row.settings === "object"
       ? (row.settings as Record<string, unknown>)
       : {};
-  const media =
+  const editor =
     showDetails && site.settings
-      ? await mediaOptions(site.settings, details)
-      : [];
+      ? await loadEditor(
+          site.settings,
+          row?.id ?? null,
+          details,
+          session?.user?.roleSlugs,
+        )
+      : null;
 
   return (
     <div className="max-w-2xl">
@@ -107,7 +112,7 @@ export default async function SiteSettings({
                   key={field.name}
                   field={field}
                   defaultValue={details[field.name]}
-                  media={media}
+                  {...editor}
                 />
               ))}
             </FieldGroup>

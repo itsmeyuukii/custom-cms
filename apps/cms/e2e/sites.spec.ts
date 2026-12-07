@@ -276,9 +276,11 @@ test.describe("block libraries", () => {
     await page
       .getByRole("textbox", { name: "Heading", exact: true })
       .fill("What I do");
+    await page.getByRole("button", { name: "Add Services" }).click();
     await page
-      .getByRole("textbox", { name: "Services" })
-      .fill('[{ "title": "System design" }]');
+      .getByRole("group", { name: "Services" })
+      .getByRole("textbox", { name: "Title" })
+      .fill("System design");
     await page.getByRole("button", { name: "Add Block" }).click();
     await expect(page.locator("li pre").nth(1)).toContainText("System design");
 

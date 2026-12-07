@@ -18,7 +18,16 @@ export const projects = defineCollection({
   },
   fields: [
     { name: "title", type: "text", required: true },
-    { name: "slug", type: "text", required: true, unique: true },
+    {
+      name: "slug",
+      type: "text",
+      required: true,
+      unique: true,
+      admin: {
+        description:
+          "The project's name in its address: lowercase letters, numbers and dashes. Made from the title until you edit it.",
+      },
+    },
     { name: "category", type: "text" },
     { name: "year", type: "text" },
     { name: "description", type: "textarea", required: true },

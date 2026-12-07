@@ -25,6 +25,23 @@ export interface BaseField {
   label?: string; // defaults to a title-cased `name`
   required?: boolean;
   unique?: boolean; // enforced in app code (e.g. slug fields)
+  /**
+   * How the admin shows the field (docs/ADMIN_UI_PLAN.md §3). Optional,
+   * and only the form uses it: stored data and validation don't change.
+   */
+  admin?: AdminHints;
+}
+
+export interface AdminHints {
+  /** Help text under the input. */
+  description?: string;
+  placeholder?: string;
+  /** In the edit view's right-hand column, not the main form. */
+  position?: "sidebar";
+  /** Which tab of the edit view; default "Content". */
+  tab?: string;
+  /** Half width: two such fields sit side by side. */
+  width?: "half";
 }
 
 export interface TextField extends BaseField {

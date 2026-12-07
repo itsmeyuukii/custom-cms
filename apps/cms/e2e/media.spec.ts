@@ -1,6 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { loginAndWait } from "./fixtures";
 import { createMediaRow, trackCleanUp } from "./media-fixtures";
+
+/** Picks an image for an upload field through its "Choose" dialog. */
+async function pickImage(page: Page, field: string, filename: string) {
+  const group = page.getByRole("group", { name: field });
+  const dialog = page.getByRole("dialog", { name: "Choose an image" });
+  if (!(await dialog.isVisible())) {
+    await group.getByRole("button", { name: "Choose" }).click();
+  }
+  await dialog.getByRole("searchbox", { name: "Search images" }).fill(filename);
+  await dialog.getByRole("button", { name: filename }).click();
+  await expect(group.getByText(filename)).toBeVisible();
+}
 
 // 1x1 transparent PNG.
 const PNG = Buffer.from(
@@ -120,7 +132,7 @@ test.describe("media in use", () => {
       await page.getByLabel("Title").fill(postTitle);
       await page.getByLabel("Slug").fill(postSlug);
       await page.getByLabel("Body").fill("Has a cover.");
-      await page.getByRole("radio", { name: filename }).check();
+      await pickImage(page, "Cover", filename);
       await page.getByRole("button", { name: "Create" }).click();
       await expect(page).toHaveURL(
         /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
@@ -140,8 +152,8 @@ test.describe("media in use", () => {
       await page.goto(postUrl);
       await page
         .getByRole("group", { name: "Cover" })
-        .getByRole("radio", { name: "None" })
-        .check();
+        .getByRole("button", { name: "Remove" })
+        .click();
       const saved = page.waitForResponse(
         (response) =>
           response.request().method() === "POST" &&
@@ -159,7 +171,7 @@ test.describe("media in use", () => {
   });
 });
 
-// docs/UPLOAD_REFERENCES_PLAN.md §4: the cover is picked from thumbnails.
+// docs/ADMIN_UI_PLAN.md §4: the cover is picked in a dialog of thumbnails.
 test.describe("media picker", () => {
   const made = trackCleanUp();
 
@@ -178,18 +190,22 @@ test.describe("media picker", () => {
       await page.getByLabel("Slug").fill(postSlug);
       await page.getByLabel("Body").fill("Has a picked cover.");
       const cover = page.getByRole("group", { name: "Cover" });
-      await expect(cover.getByRole("radio", { name: "None" })).toBeChecked();
+      await expect(cover.getByText("No image")).toBeVisible();
+      await cover.getByRole("button", { name: "Choose" }).click();
+      const dialog = page.getByRole("dialog", { name: "Choose an image" });
       await expect(
-        cover.locator(`img[src="${media.url}"]`).first(),
+        dialog.locator(`img[src="${media.url}"]`).first(),
       ).toBeVisible();
-      await cover.getByRole("radio", { name: filename }).check();
+      await pickImage(page, "Cover", filename);
+      await expect(dialog).toHaveCount(0);
       await page.getByRole("button", { name: "Create" }).click();
       await expect(page).toHaveURL(
         /\/admin\/sites\/gerardyabut\/c\/posts\/(?!new$)[^/]+$/,
       );
 
       await page.reload();
-      await expect(cover.getByRole("radio", { name: filename })).toBeChecked();
+      await expect(cover.getByText(filename)).toBeVisible();
+      await expect(cover.locator(`img[src="${media.url}"]`)).toBeVisible();
     }
   });
 });
