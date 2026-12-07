@@ -60,7 +60,9 @@ test.describe("visual: content", () => {
 
   test("new page form", async ({ page }) => {
     await page.goto("/admin/sites/gerardyabut/pages/new");
-    await expect(page.getByLabel("Title")).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: "Title", exact: true }),
+    ).toBeVisible();
     await expectPageScreenshot(page, "page-new.png");
   });
 
@@ -72,7 +74,9 @@ test.describe("visual: content", () => {
 
   test("new post form", async ({ page }) => {
     await page.goto("/admin/sites/gerardyabut/c/posts/new");
-    await expect(page.getByLabel("Title")).toBeVisible();
+    await expect(
+      page.getByRole("textbox", { name: "Title", exact: true }),
+    ).toBeVisible();
     await expectPageScreenshot(page, "post-new.png");
   });
 });
