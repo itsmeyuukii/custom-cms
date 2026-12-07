@@ -5,7 +5,32 @@ it is (a title, a description, a share image), the site publishes a
 sitemap and a robots file, editors see how a page will look in search
 results, and a changed slug no longer breaks old links.
 
-**Status: phases 1 and 2 done (2026-12-07). Phases 3-5 not started.**
+**Status: phases 1-3 done (2026-12-07). Phases 4 and 5 not started.**
+
+Phase 3 (2026-12-07): sitemap and robots.
+
+- `apps/gerardyabut/src/lib/sitemap.ts`: `sitemapEntries` (every
+  published page on the site's domain, home at `/`, `lastModified` from
+  `updatedAt`), `robotsRules` and `isProduction`. `app/sitemap.ts` and
+  `app/robots.ts` fetch and call them, after `connection()` so they're
+  built per request rather than at build time, when the CMS may not be
+  reachable. `listPages()` in `src/lib/cms.ts` pages through the list
+  100 at a time.
+- **Beyond §3:** the sitemap also leaves out pages whose canonical URL
+  points elsewhere (their main copy isn't here), and production's
+  robots.txt disallows `/api/` (the Draft Mode routes).
+- **Deviation:** the pages list endpoint is unchanged. It already
+  returns whole rows, `noindex`, `canonical` and `updatedAt` included,
+  so there was nothing to pin.
+- Tests written first and failing: `sitemap.test.ts` (6) and
+  `cms.test.ts` "pages through the list" (two requests for 101 pages).
+  The site's e2e spec checks both files are served.
+- Checked for real against the test database with the site's domain set:
+  robots.txt allowed `/`, disallowed `/api/` and named
+  `https://gerard.example/sitemap.xml`. The sitemap listed 45 of the 50
+  published pages; the five left out were exactly the `noindex` ones
+  (a temporary one and four from e2e runs), and a temporary draft wasn't
+  there. Data restored afterwards.
 
 Phase 2 (2026-12-07): site defaults and the site's metadata.
 
