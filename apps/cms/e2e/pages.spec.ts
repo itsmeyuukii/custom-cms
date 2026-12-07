@@ -4,7 +4,7 @@ import { loginAndWait } from "./fixtures";
 /** Creates a draft page on the portfolio and opens its edit view. */
 async function createPage(page: Page, slug: string, title = `E2E ${slug}`) {
   await page.goto("/admin/sites/gerardyabut/pages/new");
-  await page.getByLabel("Title").fill(title);
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await page.getByLabel("Slug").fill(slug);
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(
@@ -222,6 +222,39 @@ test.describe("pages", () => {
     expect(await liveHeadings(page, slug)).toEqual(["Live"]);
   });
 
+  // docs/SEO_PLAN.md §1: the SEO tab's fields reach the public API.
+  test("editor sets a page's SEO fields", async ({ page }) => {
+    const slug = `e2e-seo-${Date.now()}`;
+    await loginAndWait(page, "editor");
+    await createPage(page, slug);
+
+    await page.getByRole("tab", { name: "SEO" }).click();
+    await page.getByLabel("SEO title").fill("Search title");
+    await page.getByLabel("SEO description").fill("Search description");
+    await page.getByLabel("Hide from search engines").check();
+    await page.getByLabel("Canonical URL").fill("javascript:alert(1)");
+    await page.getByRole("button", { name: "Publish changes" }).click();
+    await expect(page.getByText(/canonical/)).toBeVisible();
+
+    await page.getByLabel("Canonical URL").fill("https://example.dev/seo");
+    await save(page, "publish");
+
+    const api = await page.request.get(
+      `/api/v1/sites/gerardyabut/pages/${slug}`,
+    );
+    expect((await api.json()).data).toMatchObject({
+      seoTitle: "Search title",
+      seoDesc: "Search description",
+      seoImage: null,
+      noindex: true,
+      canonical: "https://example.dev/seo",
+    });
+
+    await page.reload();
+    await page.getByRole("tab", { name: "SEO" }).click();
+    await expect(page.getByLabel("Hide from search engines")).toBeChecked();
+  });
+
   test("a Card Grid whose cards don't match its fields is not saved", async ({
     page,
   }) => {
@@ -285,7 +318,9 @@ test.describe("pages", () => {
     await loginAndWait(page, "editor");
     for (const attempt of [1, 2]) {
       await page.goto("/admin/sites/gerardyabut/pages/new");
-      await page.getByLabel("Title").fill(`E2E ${slug} ${attempt}`);
+      await page
+        .getByRole("textbox", { name: "Title", exact: true })
+        .fill(`E2E ${slug} ${attempt}`);
       await page.getByLabel("Slug").fill(slug);
       await page.getByRole("button", { name: "Create" }).click();
       if (attempt === 1) {
@@ -299,7 +334,9 @@ test.describe("pages", () => {
       "That slug is already in use",
     );
     await expect(page).toHaveURL(/\/admin\/sites\/gerardyabut\/pages\/new$/);
-    await expect(page.getByLabel("Title")).toHaveValue(`E2E ${slug} 2`);
+    await expect(
+      page.getByRole("textbox", { name: "Title", exact: true }),
+    ).toHaveValue(`E2E ${slug} 2`);
   });
 
   test("viewer can open a page but has no write controls", async ({
@@ -311,7 +348,9 @@ test.describe("pages", () => {
     await loginAndWait(editor, "editor");
     const slug = `e2e-viewer-${Date.now()}`;
     await editor.goto("/admin/sites/gerardyabut/pages/new");
-    await editor.getByLabel("Title").fill(`E2E ${slug}`);
+    await editor
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`E2E ${slug}`);
     await editor.getByLabel("Slug").fill(slug);
     await editor.getByRole("button", { name: "Create" }).click();
     await expect(editor).toHaveURL(

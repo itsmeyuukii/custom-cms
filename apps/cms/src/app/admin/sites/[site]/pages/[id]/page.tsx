@@ -76,6 +76,9 @@ export default async function EditPage({
     slug: page.slug,
     seoTitle: page.seoTitle ?? "",
     seoDesc: page.seoDesc ?? "",
+    seoImage: page.seoImageId ?? "",
+    noindex: page.noindex,
+    canonical: page.canonical ?? "",
     blocks: page.blocks.map((block) => ({
       id: block.id,
       component: block.component.key,
@@ -89,6 +92,9 @@ export default async function EditPage({
           ...shown.snapshot,
           seoTitle: shown.snapshot.seoTitle ?? "",
           seoDesc: shown.snapshot.seoDesc ?? "",
+          seoImage: shown.snapshot.seoImage ?? "",
+          noindex: shown.snapshot.noindex ?? false,
+          canonical: shown.snapshot.canonical ?? "",
         }
       : live;
   const editor = await loadEditor(fields, page.siteId, data, roleSlugs);

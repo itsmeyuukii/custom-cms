@@ -4,6 +4,7 @@
 // parallel collection:posts:* taxonomy, per the access-shape note in
 // COLLECTIONS_PLAN.md §2.
 
+import { seoFields } from "@/fields/seo";
 import { defineCollection } from "./types";
 
 export const posts = defineCollection({
@@ -36,5 +37,7 @@ export const posts = defineCollection({
     { name: "category", type: "relationship", to: "categories" },
     // A Media id, checked like a relationship (docs/UPLOAD_REFERENCES_PLAN.md).
     { name: "cover", type: "upload" },
+    // Search results and link previews (docs/SEO_PLAN.md §1).
+    ...seoFields,
   ],
 });

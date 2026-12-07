@@ -27,7 +27,13 @@ const secret = `secret-${randomUUID()}`;
 let a = { id: "", slug: "" };
 let b = { id: "", slug: "" };
 let sites: Record<string, ReturnType<typeof defineSite>> = {};
-const made = { user: "", component: "", project: "", archived: "" };
+const made = {
+  user: "",
+  component: "",
+  project: "",
+  archived: "",
+  media: "",
+};
 const draftSlug = `draft-${randomUUID().slice(0, 8)}`;
 const liveSlug = `live-${randomUUID().slice(0, 8)}`;
 
@@ -52,6 +58,17 @@ beforeAll(async () => {
   made.user = (
     await prisma.user.create({
       data: { email: `preview-${randomUUID()}@test.invalid` },
+    })
+  ).id;
+  made.media = (
+    await prisma.media.create({
+      data: {
+        filename: "share.png",
+        url: `https://example.invalid/${randomUUID()}.png`,
+        mimeType: "image/png",
+        size: 1,
+        uploaderId: made.user,
+      },
     })
   ).id;
   made.component = (
@@ -122,6 +139,8 @@ beforeAll(async () => {
         slug: draftSlug,
         seoTitle: "",
         seoDesc: "",
+        seoImage: made.media,
+        noindex: true,
         blocks: [
           {
             component: key,
@@ -167,6 +186,7 @@ afterAll(async () => {
   delete process.env[previewSecretEnv(a.slug)];
   await deleteSites([a.id, b.id]);
   await prisma.component.delete({ where: { id: made.component } });
+  await prisma.media.delete({ where: { id: made.media } });
   await prisma.user.delete({ where: { id: made.user } });
 });
 
@@ -204,6 +224,17 @@ describe("preview page API", () => {
     expect(json.data.blocks).toHaveLength(1);
     expect(json.data.blocks[0].component.key).toBe(componentKey);
     expect(json.data.blocks[0].data.heading).toBe("Drafted block");
+  });
+
+  // docs/SEO_PLAN.md §1: the draft's SEO fields, its share image resolved.
+  it("serves the draft's SEO fields", async () => {
+    const { json } = await body(await get(a.slug, draftSlug, secret));
+    expect(json.data).toMatchObject({
+      noindex: true,
+      canonical: null,
+      seoImage: { id: made.media, filename: "share.png" },
+    });
+    expect(json.data).not.toHaveProperty("seoImageId");
   });
 
   it("resolves related documents from their drafts, in any live status", async () => {

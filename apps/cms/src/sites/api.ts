@@ -14,6 +14,7 @@ import { auth } from "@/lib/auth";
 import { parsePagination } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import type { SiteConfig } from "./define";
+import { withSeoImage } from "./page-seo";
 import { findPublishedPage, listPublishedPages } from "./pages";
 import { resolvePageBlocks } from "./resolve";
 import { getSiteConfig, siteRegistry } from "./registry";
@@ -114,7 +115,7 @@ export async function pageResponse(
   }
   const session = await auth();
   return apiSuccess({
-    ...page,
+    ...(await withSeoImage(page)),
     blocks: await resolvePageBlocks(page.blocks, {
       siteId,
       roleSlugs: session?.user?.roleSlugs,

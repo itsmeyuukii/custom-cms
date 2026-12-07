@@ -15,6 +15,8 @@
 
 import { Prisma } from "@prisma/client";
 import { blockConfigs, isBlockKey } from "@/components/blocks/configs";
+import { seoFields } from "@/fields/seo";
+import { fieldsToZod } from "@/fields/validation";
 import { validateBlockData } from "@/lib/block-validation";
 import { UserError } from "@/lib/form-errors";
 import { prisma } from "@/lib/prisma";
@@ -50,6 +52,30 @@ function checkBlocks(
   });
 }
 
+/** The page's SEO fields as field data, empty ones left out. */
+function seoData(input: PageInput): Record<string, unknown> {
+  const { seoTitle, seoDesc, seoImage, noindex, canonical } = input;
+  return Object.fromEntries(
+    Object.entries({ seoTitle, seoDesc, seoImage, noindex, canonical }).filter(
+      ([, value]) => value !== null,
+    ),
+  );
+}
+
+/**
+ * The SEO fields checked like a collection's (docs/SEO_PLAN.md §1): the
+ * canonical URL's format here, the share image's existence on save.
+ */
+function checkSeo(input: PageInput) {
+  const result = fieldsToZod(seoFields).safeParse(seoData(input));
+  if (!result.success) {
+    const message = result.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new UserError(`SEO: ${message}`);
+  }
+}
+
 /** The form as a version stores it. */
 function snapshotOf(input: PageInput): Prisma.InputJsonObject {
   return {
@@ -57,6 +83,9 @@ function snapshotOf(input: PageInput): Prisma.InputJsonObject {
     slug: input.slug,
     seoTitle: input.seoTitle,
     seoDesc: input.seoDesc,
+    seoImage: input.seoImage,
+    noindex: input.noindex,
+    canonical: input.canonical,
     blocks: input.blocks.map((block) => ({
       ...(block.id && { id: block.id }),
       component: block.component,
@@ -74,6 +103,7 @@ export async function savePageContent(
   publish?: { authorId: string | null },
 ): Promise<void> {
   const blocks = checkBlocks(input, options, false);
+  checkSeo(input);
 
   // Component rows exist for Block.componentId, named as in code.
   const components = new Map<string, string>();
@@ -89,16 +119,25 @@ export async function savePageContent(
 
   try {
     await prisma.$transaction(async (tx) => {
-      const page = await tx.page.update({
+      // The share image is checked before the write, so a missing one is
+      // a form error, not the foreign key's.
+      const { siteId } = await tx.page.findUniqueOrThrow({
+        where: { id: pageId },
+        select: { siteId: true },
+      });
+      await assertReferencesExist(tx, seoFields, seoData(input), siteId);
+      await tx.page.update({
         where: { id: pageId },
         data: {
           title: input.title,
           slug: input.slug,
           seoTitle: input.seoTitle,
           seoDesc: input.seoDesc,
+          seoImageId: input.seoImage,
+          noindex: input.noindex,
+          canonical: input.canonical,
           ...(publish && { status: "PUBLISHED" as const }),
         },
-        select: { siteId: true },
       });
 
       const existing = new Set(
@@ -112,7 +151,7 @@ export async function savePageContent(
             tx,
             blockConfigs[block.key].fields,
             block.data,
-            page.siteId,
+            siteId,
           );
         } catch (error) {
           if (!(error instanceof UserError)) throw error;
@@ -169,6 +208,7 @@ export async function savePageDraft(
   { authorId, ...options }: VersionOptions,
 ): Promise<void> {
   checkBlocks(input, options, true);
+  checkSeo(input);
   await saveVersion(prisma, { pageId }, "DRAFT", snapshotOf(input), authorId);
 }
 

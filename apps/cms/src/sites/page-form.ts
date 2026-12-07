@@ -18,6 +18,10 @@ export type PageInput = {
   slug: string;
   seoTitle: string | null;
   seoDesc: string | null;
+  /** A Media id (docs/SEO_PLAN.md §1), checked on save. */
+  seoImage: string | null;
+  noindex: boolean;
+  canonical: string | null;
   blocks: PageBlockInput[];
 };
 
@@ -66,6 +70,9 @@ export function parsePageForm(formData: FormData): PageInput {
     slug,
     seoTitle: text(formData, "seoTitle") || null,
     seoDesc: text(formData, "seoDesc") || null,
+    seoImage: text(formData, "seoImage") || null,
+    noindex: formData.get("noindex") === "on",
+    canonical: text(formData, "canonical") || null,
     blocks: parseBlocks(text(formData, "blocks")),
   };
 }

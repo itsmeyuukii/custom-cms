@@ -74,6 +74,9 @@ describe("savePageContent", () => {
         slug: `p-${tag}-1b`,
         seoTitle: "SEO",
         seoDesc: null,
+        seoImage: null,
+        noindex: false,
+        canonical: null,
         blocks: [
           {
             id: two.id,
@@ -128,6 +131,9 @@ describe("savePageContent", () => {
           slug: page.slug,
           seoTitle: null,
           seoDesc: null,
+          seoImage: null,
+          noindex: false,
+          canonical: null,
           blocks: [
             {
               id: page.blocks[0].id,
@@ -158,6 +164,9 @@ describe("savePageContent", () => {
           slug: page.slug,
           seoTitle: null,
           seoDesc: null,
+          seoImage: null,
+          noindex: false,
+          canonical: null,
           blocks: [{ component: "card-grid", data: {}, hidden: false }],
         },
         { allowedBlocks: ["hero"] },
@@ -180,6 +189,9 @@ describe("savePageContent", () => {
           slug: page.slug,
           seoTitle: null,
           seoDesc: null,
+          seoImage: null,
+          noindex: false,
+          canonical: null,
           blocks: [
             {
               id: other.blocks[0].id,
@@ -211,6 +223,9 @@ describe("savePageContent", () => {
           slug: taken.slug,
           seoTitle: null,
           seoDesc: null,
+          seoImage: null,
+          noindex: false,
+          canonical: null,
           blocks: [],
         },
         { allowedBlocks: allowed },
@@ -229,6 +244,9 @@ describe("drafts and publishing", () => {
     slug,
     seoTitle: null,
     seoDesc: null,
+    seoImage: null,
+    noindex: false,
+    canonical: null,
     blocks: [
       {
         component: "hero",
@@ -320,6 +338,84 @@ describe("drafts and publishing", () => {
     expect(
       (await prisma.page.findUniqueOrThrow({ where: { id: page.id } })).status,
     ).toBe("DRAFT");
+    expect(await listVersions({ pageId: page.id })).toEqual([]);
+  });
+});
+
+// docs/SEO_PLAN.md §1: the share image, noindex and canonical URL are
+// saved with the page, checked like any upload or link field.
+describe("SEO fields", () => {
+  const seoInput = (slug: string, seo: object) => ({
+    title: "SEO page",
+    slug,
+    seoTitle: "Search title",
+    seoDesc: "Search description",
+    seoImage: null,
+    noindex: false,
+    canonical: null,
+    blocks: [],
+    ...seo,
+  });
+
+  it("publishes them to the page and its version", async () => {
+    const page = await pageWithBlocks(`p-${tag}-s1`, []);
+    const media = await prisma.media.create({
+      data: {
+        filename: `seo-${tag}.png`,
+        url: `https://example.invalid/seo-${tag}.png`,
+        mimeType: "image/png",
+        size: 1,
+        uploaderId: authorId,
+      },
+    });
+    try {
+      const input = seoInput(page.slug, {
+        seoImage: media.id,
+        noindex: true,
+        canonical: "https://example.dev/elsewhere",
+      });
+      await publishPage(page.id, input, { allowedBlocks: allowed, authorId });
+
+      expect(
+        await prisma.page.findUniqueOrThrow({ where: { id: page.id } }),
+      ).toMatchObject({
+        seoImageId: media.id,
+        noindex: true,
+        canonical: "https://example.dev/elsewhere",
+      });
+      const [version] = await listVersions({ pageId: page.id });
+      expect(version.snapshot).toMatchObject({
+        seoImage: media.id,
+        noindex: true,
+        canonical: "https://example.dev/elsewhere",
+      });
+    } finally {
+      await prisma.page.update({
+        where: { id: page.id },
+        data: { seoImageId: null },
+      });
+      await prisma.media.delete({ where: { id: media.id } });
+    }
+  });
+
+  it("refuses a share image that doesn't exist", async () => {
+    const page = await pageWithBlocks(`p-${tag}-s2`, []);
+    await expect(
+      publishPage(page.id, seoInput(page.slug, { seoImage: `gone-${tag}` }), {
+        allowedBlocks: allowed,
+        authorId,
+      }),
+    ).rejects.toThrow(`seoImage: no Media with id "gone-${tag}"`);
+  });
+
+  it("refuses an unsafe canonical URL, in a draft too", async () => {
+    const page = await pageWithBlocks(`p-${tag}-s3`, []);
+    const input = seoInput(page.slug, { canonical: "javascript:alert(1)" });
+    for (const save of [publishPage, savePageDraft]) {
+      await expect(
+        save(page.id, input, { allowedBlocks: allowed, authorId }),
+      ).rejects.toThrow(UserError);
+    }
     expect(await listVersions({ pageId: page.id })).toEqual([]);
   });
 });

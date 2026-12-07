@@ -76,7 +76,9 @@ test.describe("admin form errors", () => {
 
     const slug = `e2e-gone-${Date.now()}`;
     await first.goto("/admin/sites/gerardyabut/c/posts/new");
-    await first.getByLabel("Title").fill(`E2E ${slug}`);
+    await first
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`E2E ${slug}`);
     await first.getByLabel("Slug").fill(slug);
     await first.getByLabel("Body").fill("Deleted twice.");
     await first.getByRole("button", { name: "Create" }).click();

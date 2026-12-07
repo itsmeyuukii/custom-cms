@@ -32,10 +32,32 @@ describe("parsePageForm", () => {
       slug: "home",
       seoTitle: null,
       seoDesc: "About me",
+      seoImage: null,
+      noindex: false,
+      canonical: null,
       blocks: [
         { id: "b1", component: "hero", data: { heading: "Hi" }, hidden: false },
         { id: undefined, component: "hero", data: {}, hidden: true },
       ],
+    });
+  });
+
+  // docs/SEO_PLAN.md §1.
+  it("reads the share image, noindex and canonical URL", () => {
+    expect(
+      parsePageForm(
+        form({
+          title: "A",
+          slug: "a",
+          seoImage: " media-1 ",
+          noindex: "on",
+          canonical: "https://example.dev/a",
+        }),
+      ),
+    ).toMatchObject({
+      seoImage: "media-1",
+      noindex: true,
+      canonical: "https://example.dev/a",
     });
   });
 

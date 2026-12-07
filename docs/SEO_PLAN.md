@@ -5,7 +5,40 @@ it is (a title, a description, a share image), the site publishes a
 sitemap and a robots file, editors see how a page will look in search
 results, and a changed slug no longer breaks old links.
 
-**Status: design only, nothing implemented yet.**
+**Status: phase 1 done (2026-12-07). Phases 2-5 not started.**
+
+Phase 1 (2026-12-07): the SEO fields.
+
+- `src/fields/seo.ts` holds the five fields (`as const`, so typed data
+  is inferred). The page form ends with them, and posts spread them into
+  their fields. **Deviation from §1:** a spread, not a `seo: true` flag
+  on the collection config. A flag would have meant routing every reader
+  of `config.fields` (form, validation, versions, references, content
+  check) through a helper; the spread needs none of that, and the
+  collection's type still says what it holds.
+- Migration `page_seo_fields`: `Page.seoImageId` (a foreign key to
+  `Media`, `onDelete: Restrict`), `noindex` and `canonical`. On save
+  (`src/sites/page-save.ts`), the SEO fields are validated with the
+  same Zod schema as a collection's (the canonical URL's format, drafts
+  too), and the share image's existence is checked before the write, so
+  a missing image is a form error rather than a foreign key error.
+  Version snapshots carry all five.
+- Deleting an image a page shares is refused by name ("used by Page "x"
+  (share image)"): `findReferrers` gains a `page` referrer.
+- The public and draft page APIs answer `seoImage` resolved
+  (`src/sites/page-seo.ts`) and leave `seoImageId` out. **Deviation:**
+  the image is the existing `ResolvedImage` shape (id, url, alt,
+  filename, mimeType, size). Media has no width or height to give.
+  Drafts saved before these fields existed keep the rows' values.
+- Tests written first and failing: `seo.test.ts` (4),
+  `page-form.test.ts` (new fields read), `page-save.int.test.ts` (saved
+  to row and version; a missing image and a `javascript:` canonical
+  refused, in a draft too), `media.int.test.ts` (a shared image can't
+  be deleted), `api.int.test.ts` and `preview-api.int.test.ts` (the
+  image resolved). `pages.spec.ts` "editor sets a page's SEO fields"
+  fills the SEO tab, sees a bad canonical refused, publishes and reads
+  the fields back from the public API. Post forms now hold an "SEO
+  title", so the e2e specs find the title box by its exact name.
 
 Blog pages on the site (`/blog`, `/blog/<slug>`) are a separate plan
 that follows this one. This plan gives posts their SEO fields so that

@@ -141,6 +141,26 @@ describe("deleteMediaRow", () => {
     expect(await prisma.media.count({ where: { id } })).toBe(1);
   });
 
+  // docs/SEO_PLAN.md §1: a page's share image is a column, not block data.
+  it("refuses while a page uses the image to share, naming it", async () => {
+    const { id } = await image();
+    const page = await prisma.page.create({
+      data: {
+        siteId: created.site,
+        title: `Shared ${tag}`,
+        slug: `shared-${tag}`,
+        authorId: created.user,
+        seoImageId: id,
+      },
+    });
+
+    await expect(deleteMediaRow(id, configs)).rejects.toThrow(
+      `Can't delete: used by Page "Shared ${tag}" (share image). Remove those references first.`,
+    );
+    expect(await prisma.media.count({ where: { id } })).toBe(1);
+    await prisma.page.delete({ where: { id: page.id } });
+  });
+
   it("deletes an unused image and returns its file's URL", async () => {
     const media = await image();
 

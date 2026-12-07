@@ -152,12 +152,18 @@ model Site {
 // A Page is composed of an ordered list of Blocks, each referencing a
 // reusable Component with a JSON payload of props/content for that instance.
 model Page {
-  id       String        @id @default(cuid())
-  title    String
-  slug     String
-  status   ContentStatus @default(DRAFT)
-  seoTitle String?
-  seoDesc  String?
+  id         String        @id @default(cuid())
+  title      String
+  slug       String
+  status     ContentStatus @default(DRAFT)
+  seoTitle   String?
+  seoDesc    String?
+  // The rest of its SEO fields (docs/SEO_PLAN.md §1). The share image
+  // blocks deleting its Media row, like an upload field in block data.
+  seoImageId String?
+  seoImage   Media?        @relation(fields: [seoImageId], references: [id], onDelete: Restrict)
+  noindex    Boolean       @default(false)
+  canonical  String?
 
   blocks   Block[]
   versions Version[]
@@ -226,6 +232,9 @@ model Media {
 
   uploaderId String
   uploader   User   @relation(fields: [uploaderId], references: [id])
+
+  /// Pages using it as their share image (docs/SEO_PLAN.md §1).
+  sharedBy Page[]
 
   createdAt DateTime @default(now())
 }

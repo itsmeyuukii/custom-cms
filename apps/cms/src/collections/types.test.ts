@@ -39,6 +39,12 @@ describe("posts", () => {
       category?: string;
       // A Media id (docs/UPLOAD_REFERENCES_PLAN.md).
       cover?: string;
+      // docs/SEO_PLAN.md §1.
+      seoTitle?: string;
+      seoDesc?: string;
+      seoImage?: string;
+      noindex?: boolean;
+      canonical?: string;
     }>();
   });
 });
