@@ -31,6 +31,8 @@ real field controls, one edit form per page, drafts and versions, light
 and dark),
 [TERMINAL_BLOCKS_PLAN.md](TERMINAL_BLOCKS_PLAN.md) (a third block
 library: portfolio sections in a developer-OS look, scoped theme),
+[SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md) (drafts previewed on the
+real site with Next.js Draft Mode),
 [E2E_TESTING_PLAN.md](E2E_TESTING_PLAN.md) (design for Playwright
 e2e + visual regression testing),
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) (design for breaking
@@ -258,6 +260,10 @@ default sequence, not a locked contract.
     experience, project archive, open source, contact and a numbered
     section index, with a theme scoped to its own blocks so it mixes
     with the gerardyabut library on one page.
+20. **Site preview** — design in [SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md).
+    Depends on item 18 (drafts). The admin's Preview opens the draft on
+    the real site through Next.js Draft Mode: a signed short-lived link,
+    a per-site secret, and a draft endpoint that fails closed.
 
 Reasoning for that order, and everything after it, follows.
 
