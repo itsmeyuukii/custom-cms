@@ -92,3 +92,42 @@ describe("pages per site", () => {
     expect(total).toBe(1);
   });
 });
+
+// docs/ADMIN_UI_PLAN.md §8 phase 4: a hidden block stays on the page in
+// the admin, but the public API and render leave it out.
+describe("hidden blocks", () => {
+  it("are left out of a published page", async () => {
+    const siteId = (await ensureSite(`test-${tag}-hidden`)).id;
+    siteIds.push(siteId);
+    const component = await prisma.component.upsert({
+      where: { key: "hero" },
+      update: {},
+      create: { key: "hero", name: "Hero" },
+    });
+    await prisma.page.create({
+      data: {
+        siteId,
+        slug: "home",
+        title: "Home",
+        status: "PUBLISHED",
+        authorId,
+        blocks: {
+          create: [
+            { order: 0, data: { heading: "Shown" }, componentId: component.id },
+            {
+              order: 1,
+              data: { heading: "Hidden" },
+              componentId: component.id,
+              hidden: true,
+            },
+          ],
+        },
+      },
+    });
+
+    const page = await findPublishedPage(siteId, "home");
+    expect(page?.blocks.map((block) => block.data)).toEqual([
+      { heading: "Shown" },
+    ]);
+  });
+});

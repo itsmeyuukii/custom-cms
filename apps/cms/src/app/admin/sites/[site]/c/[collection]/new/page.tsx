@@ -5,7 +5,7 @@ import { FieldInput } from "@/fields/FieldInput";
 import { loadEditor } from "@/fields/editor/load";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
-import { FieldGroup } from "@/components/ui/fieldset";
+import { FieldLayout } from "@/components/admin/EditView";
 import { requireSiteCollection } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
 import { findSiteId } from "@/sites/site";
@@ -40,7 +40,7 @@ export default async function NewDocument({
   const createThisDocument = createDocumentAction.bind(null, site.slug, slug);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-6xl">
       <Breadcrumbs
         items={[
           { label: site.name, href: siteHref(site.slug, "pages") },
@@ -52,19 +52,19 @@ export default async function NewDocument({
         ]}
       />
       <h1 className="text-2xl font-semibold text-fg">New {config.label}</h1>
-      <ActionForm action={createThisDocument} className="mt-6">
-        <FieldGroup>
-          {config.fields.map((field) => (
+      <ActionForm action={createThisDocument}>
+        <FieldLayout
+          fields={config.fields}
+          render={(field) => (
             <FieldInput
-              key={field.name}
               field={field}
               {...editor}
               slugFrom={
                 field.name === config.slugField ? config.titleField : undefined
               }
             />
-          ))}
-        </FieldGroup>
+          )}
+        />
         <Button type="submit" className="mt-6">
           Create
         </Button>

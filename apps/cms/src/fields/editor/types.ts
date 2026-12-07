@@ -34,4 +34,6 @@ export type EditorContext = {
   /** Absent without media:upload: the picker then only chooses. */
   upload?: UploadAction;
   disabled: boolean;
+  /** A page's own blocks: rows keep their ids and can be hidden. */
+  pageBlocks?: boolean;
 };

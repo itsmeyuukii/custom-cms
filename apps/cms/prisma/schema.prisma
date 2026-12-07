@@ -192,9 +192,12 @@ model Component {
 // One placed instance of a Component on a Page, with its own prop data
 // and position within the page.
 model Block {
-  id    String @id @default(cuid())
-  order Int
-  data  Json
+  id     String  @id @default(cuid())
+  order  Int
+  data   Json
+  // Kept on the page in the admin, left out of the API and render
+  // (docs/ADMIN_UI_PLAN.md §6).
+  hidden Boolean @default(false)
 
   pageId String
   page   Page   @relation(fields: [pageId], references: [id], onDelete: Cascade)

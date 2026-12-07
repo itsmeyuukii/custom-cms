@@ -402,3 +402,50 @@ describe("form reset", () => {
     expect(submitted(container, "links")).toEqual([{ label: "A" }]);
   });
 });
+
+// docs/ADMIN_UI_PLAN.md §6: a page's blocks keep their row ids, and can
+// be hidden from the site without being removed.
+describe("page blocks", () => {
+  const body = { name: "blocks", type: "blocks" } as const satisfies Field;
+
+  it("keeps each block's id and hides a block", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <FieldInput
+        field={body}
+        blocks={blocks}
+        pageBlocks
+        defaultValue={[
+          { id: "b1", component: "quote", data: { text: "Hi" } },
+          { id: "b2", component: "quote", data: { text: "Yo" }, hidden: true },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Hidden")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hide Quote" }));
+    expect(submitted(container, "blocks")).toEqual([
+      { id: "b1", component: "quote", data: { text: "Hi" }, hidden: true },
+      { id: "b2", component: "quote", data: { text: "Yo" }, hidden: true },
+    ]);
+    await user.click(screen.getAllByRole("button", { name: "Show Quote" })[1]);
+    expect(submitted(container, "blocks")).toEqual([
+      { id: "b1", component: "quote", data: { text: "Hi" }, hidden: true },
+      { id: "b2", component: "quote", data: { text: "Yo" }, hidden: false },
+    ]);
+  });
+
+  it("submits an empty list when every block is removed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <FieldInput
+        field={body}
+        blocks={blocks}
+        pageBlocks
+        defaultValue={[{ id: "b1", component: "hero", data: {} }]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Remove Hero" }));
+    expect(submitted(container, "blocks")).toEqual([]);
+  });
+});

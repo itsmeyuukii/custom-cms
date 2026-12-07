@@ -1,5 +1,44 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { loginAndWait } from "./fixtures";
+
+/** Creates a draft page on the portfolio and opens its edit view. */
+async function createPage(page: Page, slug: string, title = `E2E ${slug}`) {
+  await page.goto("/admin/sites/gerardyabut/pages/new");
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Slug").fill(slug);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(
+    /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
+  );
+}
+
+/** Adds a block from the page's "Add block" menu. */
+async function addBlock(page: Page, name: string) {
+  await page.getByRole("button", { name: "Add block" }).click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}`) }).click();
+}
+
+/** Saves the page's form and waits for it to land. */
+async function save(page: Page) {
+  // "Saved." stays up from an earlier save: wait for this one's request.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(new URL(page.url()).pathname),
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+}
+
+async function liveHeadings(page: Page, slug: string) {
+  const response = await page.request.get(
+    `/api/v1/sites/gerardyabut/pages/${slug}`,
+  );
+  const blocks: { data: { heading?: string } }[] = (await response.json()).data
+    .blocks;
+  return blocks.map((block) => block.data.heading);
+}
 
 test.describe("pages", () => {
   test("editor creates a page, adds a block, publishes it, then archives it", async ({
@@ -10,46 +49,46 @@ test.describe("pages", () => {
     const heading = `Hello from ${slug}`;
 
     await loginAndWait(page, "editor");
-
-    // Create
-    await page.goto("/admin/sites/gerardyabut/pages/new");
-    await page.getByLabel("Title").fill(title);
-    await page.getByLabel("Slug").fill(slug);
-    await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(
-      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
-    );
+    await createPage(page, slug, title);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
-    await expect(page.getByText("DRAFT", { exact: true })).toBeVisible();
+    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
 
     // A draft is never served publicly.
     expect(
       (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
     ).toBe(404);
 
-    // Add a Hero through the form generated from its fields
-    await page.getByRole("link", { name: "Add Hero" }).click();
+    // Add a Hero inline, as a form generated from its fields
+    await addBlock(page, "Hero");
     await page
       .getByRole("textbox", { name: "Heading", exact: true })
       .fill(heading);
     await page.getByLabel("CTA label").fill("Read more");
     await page.getByLabel("CTA link").fill("/about");
-    await page.getByRole("button", { name: "Add Block" }).click();
-    await expect(page.locator("li pre")).toContainText(heading);
-    await expect(page.locator("li pre")).toContainText('"ctaHref": "/about"');
-    // Optional fields left empty aren't stored.
-    await expect(page.locator("li pre")).not.toContainText("subheading");
+    await save(page);
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { level: 3, name: `Hero: ${heading}` }),
+    ).toBeVisible();
 
     // Publish: status flips, the public route now renders the block
-    await page.getByRole("button", { name: "Set PUBLISHED" }).click();
-    await expect(
-      page.getByRole("button", { name: "Set PUBLISHED" }),
-    ).toBeDisabled();
-    await expect(page.getByRole("link", { name: /View live/ })).toBeVisible();
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View live" })).toBeVisible();
 
     const live = await page.request.get(`/sites/gerardyabut/${slug}`);
     expect(live.status()).toBe(200);
     expect(await live.text()).toContain(heading);
+    const api = await page.request.get(
+      `/api/v1/sites/gerardyabut/pages/${slug}`,
+    );
+    const [block] = (await api.json()).data.blocks;
+    // Optional fields left empty aren't stored.
+    expect(block.data).toEqual({
+      heading,
+      ctaLabel: "Read more",
+      ctaHref: "/about",
+    });
 
     // Listed in the admin index with its status
     // (searched, since the list is paginated: docs/ADMIN_UI_PLAN.md §6)
@@ -59,80 +98,106 @@ test.describe("pages", () => {
 
     // Archive: pulled from the public site again
     await row.getByRole("link", { name: title }).click();
-    await page.getByRole("button", { name: "Set ARCHIVED" }).click();
+    await page.getByRole("button", { name: "Archive" }).click();
     await expect(
-      page.getByRole("button", { name: "Set ARCHIVED" }),
-    ).toBeDisabled();
+      page.getByRole("button", { name: "Restore as draft" }),
+    ).toBeVisible();
     expect(
       (await page.request.get(`/sites/gerardyabut/${slug}`)).status(),
     ).toBe(404);
   });
 
-  test("a Card Grid whose cards don't match its fields is not added", async ({
+  // docs/ADMIN_UI_PLAN.md §6: blocks are reordered, hidden and removed
+  // inline, and the site follows on save.
+  test("editor reorders, hides and removes blocks", async ({ page }) => {
+    const slug = `e2e-blocks-${Date.now()}`;
+    await loginAndWait(page, "editor");
+    await createPage(page, slug);
+
+    for (const heading of ["First", "Second", "Third"]) {
+      await addBlock(page, "Hero");
+      await page
+        .getByRole("textbox", { name: "Heading", exact: true })
+        .last()
+        .fill(heading);
+    }
+    await save(page);
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
+    expect(await liveHeadings(page, slug)).toEqual([
+      "First",
+      "Second",
+      "Third",
+    ]);
+
+    await page.getByRole("button", { name: "Move Hero: Third up" }).click();
+    await page.getByRole("button", { name: "Hide Hero: First" }).click();
+    await page.getByRole("button", { name: "Remove Hero: Second" }).click();
+    await save(page);
+    expect(await liveHeadings(page, slug)).toEqual(["Third"]);
+
+    // Hidden, not gone: it's still in the admin, and shows again.
+    await page.reload();
+    await expect(page.getByText("Hidden", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Show Hero: First" }).click();
+    await save(page);
+    expect(await liveHeadings(page, slug)).toEqual(["First", "Third"]);
+  });
+
+  test("a Card Grid whose cards don't match its fields is not saved", async ({
     page,
   }) => {
     const slug = `e2e-invalid-block-${Date.now()}`;
-
     await loginAndWait(page, "editor");
-    await page.goto("/admin/sites/gerardyabut/pages/new");
-    await page.getByLabel("Title").fill(`E2E ${slug}`);
-    await page.getByLabel("Slug").fill(slug);
-    await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(
-      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
-    );
+    await createPage(page, slug);
     const pageUrl = page.url();
 
     // A card needs a `title`: the server says so, not the browser.
-    await page.getByRole("link", { name: "Add Card Grid" }).click();
-    await expect(page).toHaveURL(/[?]add=card-grid$/);
+    await addBlock(page, "Card Grid");
     await page.getByRole("button", { name: "Add Cards" }).click();
     const description = page.getByRole("textbox", { name: "Description" });
     await description.fill("no title");
-    await page.getByRole("button", { name: "Add Block" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
 
     // The editor sees why, and keeps what they typed to fix it.
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      `Invalid data for "card-grid": cards.0: must have required property 'title'`,
+      `Block 1 (Card Grid): cards.0: must have required property 'title'`,
     );
     await expect(description).toHaveValue("no title");
 
+    page.on("dialog", (dialog) => dialog.accept());
     await page.goto(pageUrl);
-    await expect(page.getByText("No blocks yet.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Card Grid/ })).toHaveCount(
+      0,
+    );
   });
 
-  test("a Hero with a javascript: link is not added (SECURITY_REVIEW #9)", async ({
+  test("a Hero with a javascript: link is not saved (SECURITY_REVIEW #9)", async ({
     page,
   }) => {
     const slug = `e2e-unsafe-link-${Date.now()}`;
-
     await loginAndWait(page, "editor");
-    await page.goto("/admin/sites/gerardyabut/pages/new");
-    await page.getByLabel("Title").fill(`E2E ${slug}`);
-    await page.getByLabel("Slug").fill(slug);
-    await page.getByRole("button", { name: "Create" }).click();
-    await expect(page).toHaveURL(
-      /\/admin\/sites\/gerardyabut\/pages\/(?!new$)[^/]+$/,
-    );
+    await createPage(page, slug);
     const pageUrl = page.url();
 
-    await page.getByRole("link", { name: "Add Hero" }).click();
+    await addBlock(page, "Hero");
     await page
       .getByRole("textbox", { name: "Heading", exact: true })
       .fill("Hi");
     await page.getByLabel("CTA label").fill("Click");
     await page.getByLabel("CTA link").fill("javascript:alert(1)");
-    await page.getByRole("button", { name: "Add Block" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
 
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      `Invalid data for "hero": ctaHref: must be a path on this site (/...), a #anchor, or an http, https or mailto URL`,
+      `Block 1 (Hero): ctaHref: must be a path on this site (/...), a #anchor, or an http, https or mailto URL`,
     );
     await expect(page.getByLabel("CTA link")).toHaveValue(
       "javascript:alert(1)",
     );
 
+    page.on("dialog", (dialog) => dialog.accept());
     await page.goto(pageUrl);
-    await expect(page.getByText("No blocks yet.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Hero/ })).toHaveCount(0);
   });
 
   test("creating a page with a slug that's taken says so", async ({ page }) => {
@@ -184,11 +249,10 @@ test.describe("pages", () => {
     await expect(
       viewer.getByRole("heading", { name: `E2E ${slug}` }),
     ).toBeVisible();
-    await expect(viewer.getByRole("button", { name: /^Set / })).toHaveCount(0);
-    await expect(viewer.getByRole("button", { name: "Add Block" })).toHaveCount(
-      0,
-    );
-    await expect(viewer.getByRole("link", { name: /^Add / })).toHaveCount(0);
+    for (const name of ["Publish", "Archive", "Save", "Add block"]) {
+      await expect(viewer.getByRole("button", { name })).toHaveCount(0);
+    }
+    await expect(viewer.getByRole("textbox", { name: "Title" })).toBeDisabled();
     await viewerContext.close();
   });
 });

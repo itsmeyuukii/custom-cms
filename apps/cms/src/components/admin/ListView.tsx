@@ -29,7 +29,7 @@ export const statusColors = {
   ARCHIVED: "zinc",
 } as const;
 
-const statusLabels: Record<ContentStatus, string> = {
+export const statusLabels: Record<ContentStatus, string> = {
   DRAFT: "Draft",
   PUBLISHED: "Published",
   ARCHIVED: "Archived",
