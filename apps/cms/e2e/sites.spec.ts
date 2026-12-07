@@ -66,7 +66,7 @@ test.describe("sites in the admin", () => {
     await nav.getByRole("button", { name: /Gerard Yabut/ }).click();
     await page.getByRole("menuitem", { name: "E2E Site" }).click();
     await expect(page).toHaveURL(`${E2E}/c/posts`);
-    await expect(nav.getByRole("link", { name: "Posts" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Blogs" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Categories" })).toHaveCount(0);
   });
 });

@@ -9,8 +9,10 @@ import { defineCollection } from "./types";
 
 export const posts = defineCollection({
   slug: "posts",
-  label: "Post",
-  labelPlural: "Posts",
+  // Shown as the blog (docs/BLOG_PLAN.md): its posts are /blog on the
+  // site. The slug stays "posts", like the API path and permission keys.
+  label: "Blog",
+  labelPlural: "Blogs",
   slugField: "slug",
   titleField: "title",
   access: {

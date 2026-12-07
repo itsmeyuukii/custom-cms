@@ -239,7 +239,7 @@ describe("collections", () => {
       ),
     ).toEqual({
       status: 404,
-      json: { error: { code: "NOT_FOUND", message: "Post not found" } },
+      json: { error: { code: "NOT_FOUND", message: "Blog not found" } },
     });
   });
 

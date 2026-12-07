@@ -68,7 +68,7 @@ test.describe("visual: content", () => {
 
   test("posts list, empty", async ({ page }) => {
     await page.goto("/admin/sites/gerardyabut/c/posts");
-    await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Blogs" })).toBeVisible();
     await expectPageScreenshot(page, "posts.png");
   });
 
