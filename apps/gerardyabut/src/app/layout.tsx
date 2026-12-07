@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { draftMode } from "next/headers";
 import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
+import { PreviewBar } from "@/components/PreviewBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import { getSite } from "@/lib/cms";
@@ -46,6 +48,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Fetched once per render: Next.js memoizes the same fetch across
   // generateMetadata, layouts and pages.
   const settings = await getSettings();
+  const { isEnabled: previewing } = await draftMode();
 
   return (
     <html
@@ -56,6 +59,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <SiteNav settings={settings} />
         <main className="flex-1">{children}</main>
         <SiteFooter settings={settings} />
+        {previewing && <PreviewBar />}
       </body>
     </html>
   );

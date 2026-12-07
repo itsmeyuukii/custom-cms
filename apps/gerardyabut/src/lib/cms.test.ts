@@ -78,3 +78,32 @@ describe("getPage", () => {
     await expect(getPage("home")).rejects.toThrow("CMS_SITE is not set");
   });
 });
+
+// docs/SITE_PREVIEW_PLAN.md §3: in Draft Mode, pages come from the CMS's
+// draft endpoint, with the site's preview secret, never cached.
+describe("getPage in Draft Mode", () => {
+  it("reads the draft endpoint with the secret, uncached", async () => {
+    vi.stubEnv("CMS_PREVIEW_SECRET", "s3cret");
+    const page = { id: "p1", slug: "home", title: "Draft", blocks: [] };
+    respond(200, { data: page });
+
+    await expect(getPage("home", { draft: true })).resolves.toEqual(page);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/preview/pages/home",
+    );
+    expect(init).toMatchObject({
+      cache: "no-store",
+      headers: { authorization: "Bearer s3cret" },
+    });
+  });
+
+  it("falls back to the published page without a secret", async () => {
+    vi.stubEnv("CMS_PREVIEW_SECRET", "");
+    respond(404, { error: { code: "NOT_FOUND", message: "Not found" } });
+    await getPage("home", { draft: true });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/pages/home",
+    );
+  });
+});
