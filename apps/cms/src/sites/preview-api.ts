@@ -4,6 +4,9 @@
 // token, and a site without a secret configured gets nothing.
 
 import { constantTimeEqual } from "@custom-cms/preview";
+import { populateDocuments } from "@/collections/find";
+import { parsePopulate } from "@/collections/query";
+import { collectionRegistry } from "@/collections/registry";
 import type { CollectionConfig } from "@/collections/types";
 import type { BlockConfig } from "@/components/blocks/define";
 import { apiError, apiSuccess } from "@/lib/api-response";
@@ -124,4 +127,116 @@ export async function previewPageResponse(
       }),
     }),
   );
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The document (any status but archived) a draft preview at `slug` means:
+ * the one whose slug that is, else the one whose newest draft renames it
+ * to that (the editor previews the draft's address).
+ */
+async function findPreviewDocument(
+  siteId: string,
+  config: CollectionConfig,
+  slug: string,
+) {
+  const live = {
+    siteId,
+    collection: config.slug,
+    status: { not: "ARCHIVED" as const },
+  };
+  const document = await prisma.document.findFirst({
+    where: { ...live, slug },
+  });
+  if (document || !config.slugField) return document;
+  const drafts = await prisma.version.findMany({
+    where: {
+      kind: "DRAFT",
+      snapshot: { path: [config.slugField], equals: slug },
+      document: live,
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: { document: true },
+  });
+  for (const draft of drafts) {
+    if (!draft.document) continue;
+    const newest = await currentDraft({ documentId: draft.document.id });
+    if (newest?.id === draft.id) return draft.document;
+  }
+  return null;
+}
+
+/**
+ * A document in any status but archived, as its newest draft when it has
+ * one (docs/BLOG_PLAN.md §4), populated like the public endpoint. Related
+ * documents are the published ones, as there.
+ */
+export async function previewDocumentResponse(
+  siteSlug: string,
+  collectionSlug: string,
+  slug: string,
+  request: Request,
+  {
+    sites = siteRegistry,
+    collections = collectionRegistry,
+  }: {
+    sites?: Record<string, SiteConfig>;
+    collections?: Record<string, CollectionConfig>;
+  } = {},
+): Promise<Response> {
+  const site = getSiteConfig(siteSlug, sites);
+  if (!site || !authorized(request, previewSecret(site.slug))) {
+    return noStore(
+      apiError("UNAUTHORIZED", "A valid preview secret is required", 401),
+    );
+  }
+  const config =
+    site.collections.includes(collectionSlug) &&
+    Object.hasOwn(collections, collectionSlug)
+      ? collections[collectionSlug]
+      : null;
+  if (!config) {
+    return noStore(
+      apiError(
+        "COLLECTION_NOT_FOUND",
+        `Unknown collection: "${collectionSlug}"`,
+        404,
+      ),
+    );
+  }
+  const parsed = parsePopulate(config, new URL(request.url).searchParams);
+  if (!parsed.ok) return noStore(apiError(parsed.code, parsed.message, 400));
+
+  const siteId = await findSiteId(site.slug);
+  const document = siteId
+    ? await findPreviewDocument(siteId, config, slug)
+    : null;
+  if (!document) {
+    return noStore(apiError("NOT_FOUND", `${config.label} not found`, 404));
+  }
+
+  const draft = await currentDraft({ documentId: document.id });
+  const shown = isObject(draft?.snapshot)
+    ? {
+        ...document,
+        data: draft.snapshot as typeof document.data,
+        slug:
+          config.slugField &&
+          typeof draft.snapshot[config.slugField] === "string"
+            ? (draft.snapshot[config.slugField] as string)
+            : document.slug,
+      }
+    : document;
+  // Public read access, as the public endpoint gives a visitor.
+  const [json] = await populateDocuments(
+    undefined,
+    config,
+    [shown],
+    parsed.populate,
+    { collections },
+  );
+  return noStore(apiSuccess(json));
 }
