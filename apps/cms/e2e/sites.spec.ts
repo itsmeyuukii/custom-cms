@@ -22,7 +22,9 @@ test.describe("sites in the admin", () => {
       [E2E, `E2E site ${slug}`],
     ]) {
       await page.goto(`${base}/pages/new`);
-      await page.getByLabel("Title").fill(title);
+      await page
+        .getByRole("textbox", { name: "Title", exact: true })
+        .fill(title);
       await page.getByLabel("Slug").fill(slug);
       await page.getByRole("button", { name: "Create" }).click();
       await expect(page).toHaveURL(new RegExp(`${base}/pages/(?!new$)[^/]+$`));
@@ -78,7 +80,9 @@ test.describe("sites in the public API and render", () => {
     const slug = `e2e-public-${Date.now()}`;
     await loginAndWait(page, "editor");
     await page.goto(`${E2E}/pages/new`);
-    await page.getByLabel("Title").fill(`Public ${slug}`);
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`Public ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
@@ -146,7 +150,9 @@ test.describe("site settings", () => {
 
     const slug = `e2e-live-${Date.now()}`;
     await page.goto(`${E2E}/pages/new`);
-    await page.getByLabel("Title").fill(`Live ${slug}`);
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`Live ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));
@@ -251,7 +257,9 @@ test.describe("block libraries", () => {
     const slug = `e2e-mix-${Date.now()}`;
     await loginAndWait(page, "editor");
     await page.goto(`${PORTFOLIO}/pages/new`);
-    await page.getByLabel("Title").fill(`Mix ${slug}`);
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`Mix ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(
@@ -303,7 +311,9 @@ test.describe("block libraries", () => {
     await loginAndWait(page, "editor");
     await page.goto(`${E2E}/pages/new`);
     const slug = `e2e-core-only-${Date.now()}`;
-    await page.getByLabel("Title").fill(`Core only ${slug}`);
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`Core only ${slug}`);
     await page.getByLabel("Slug").fill(slug);
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(new RegExp(`${E2E}/pages/(?!new$)[^/]+$`));

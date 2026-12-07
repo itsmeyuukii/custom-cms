@@ -24,6 +24,7 @@ let a = { id: "", slug: "" };
 let b = { id: "", slug: "" };
 let sites: Record<string, ReturnType<typeof defineSite>> = {};
 let authorId = "";
+let mediaId = "";
 
 const request = (query = "") => new Request(`http://cms.test/x${query}`);
 async function body(response: Response) {
@@ -80,6 +81,31 @@ beforeAll(async () => {
       authorId,
     },
   });
+  mediaId = (
+    await prisma.media.create({
+      data: {
+        filename: `share-${tag}.png`,
+        url: `https://example.invalid/share-${tag}.png`,
+        mimeType: "image/png",
+        size: 1,
+        alt: "Share",
+        uploaderId: authorId,
+      },
+    })
+  ).id;
+  await prisma.page.create({
+    data: {
+      siteId: a.id,
+      slug: `shared-${tag}`,
+      title: "Shared",
+      status: "PUBLISHED",
+      authorId,
+      seoTitle: "Search title",
+      seoImageId: mediaId,
+      noindex: true,
+      canonical: "https://example.dev/shared",
+    },
+  });
   await prisma.document.create({
     data: {
       siteId: a.id,
@@ -93,6 +119,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await deleteSites([a.id, b.id]);
+  await prisma.media.delete({ where: { id: mediaId } });
   await prisma.user.delete({ where: { id: authorId } });
 });
 
@@ -110,6 +137,30 @@ describe("pages", () => {
       status: 404,
       json: { error: { code: "PAGE_NOT_FOUND", message: "Page not found" } },
     });
+  });
+
+  // docs/SEO_PLAN.md §1.
+  it("serves the SEO fields, the share image resolved", async () => {
+    const { json } = await body(
+      await pageResponse(a.slug, `shared-${tag}`, { sites }),
+    );
+    expect(json.data).toMatchObject({
+      seoTitle: "Search title",
+      seoDesc: null,
+      noindex: true,
+      canonical: "https://example.dev/shared",
+      seoImage: {
+        id: mediaId,
+        url: `https://example.invalid/share-${tag}.png`,
+        alt: "Share",
+      },
+    });
+    expect(json.data).not.toHaveProperty("seoImageId");
+
+    const plain = await body(
+      await pageResponse(a.slug, `only-a-${tag}`, { sites }),
+    );
+    expect(plain.json.data).toMatchObject({ seoImage: null, noindex: false });
   });
 
   it("serves each site's own page for a shared slug", async () => {

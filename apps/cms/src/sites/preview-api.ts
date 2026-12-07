@@ -10,6 +10,7 @@ import { apiError, apiSuccess } from "@/lib/api-response";
 import { prisma } from "@/lib/prisma";
 import { currentDraft } from "@/lib/versions";
 import type { SiteConfig } from "./define";
+import { withSeoImage } from "./page-seo";
 import { snapshotBlocks } from "./preview";
 import { getSiteConfig, siteRegistry } from "./registry";
 import { resolvePageBlocks } from "./resolve";
@@ -94,13 +95,26 @@ export async function previewPageResponse(
         slug: text(snapshot.slug, page.slug),
         seoTitle: text(snapshot.seoTitle, page.seoTitle ?? "") || null,
         seoDesc: text(snapshot.seoDesc, page.seoDesc ?? "") || null,
+        // Drafts saved before these fields existed keep the rows' values.
+        seoImageId:
+          "seoImage" in snapshot
+            ? text(snapshot.seoImage, "") || null
+            : page.seoImageId,
+        noindex:
+          typeof snapshot.noindex === "boolean"
+            ? snapshot.noindex
+            : page.noindex,
+        canonical:
+          "canonical" in snapshot
+            ? text(snapshot.canonical, "") || null
+            : page.canonical,
         blocks: snapshotBlocks(snapshot),
       }
     : { ...fields, blocks: rows };
 
   return noStore(
     apiSuccess({
-      ...shown,
+      ...(await withSeoImage(shown)),
       blocks: await resolvePageBlocks(shown.blocks, {
         siteId,
         roleSlugs: undefined,

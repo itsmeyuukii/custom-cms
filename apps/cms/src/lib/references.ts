@@ -141,7 +141,9 @@ function referenceTarget(target: DeleteTarget): ReferenceTarget {
 
 export type Referrer =
   | { kind: "document"; id: string; collection: string; title: string }
-  | { kind: "block"; id: string; pageId: string; pageTitle: string };
+  | { kind: "block"; id: string; pageId: string; pageTitle: string }
+  // A page's share image, a column of its own (docs/SEO_PLAN.md §1).
+  | { kind: "page"; id: string; pageTitle: string };
 
 export type Configs = {
   collections: readonly CollectionConfig[];
@@ -209,6 +211,17 @@ export async function findReferrers(
     for (const row of rows) referrers.push({ kind: "block", ...row });
   }
 
+  if (target.kind === "media") {
+    const pages = await tx.page.findMany({
+      where: { seoImageId: target.id },
+      select: { id: true, title: true },
+      orderBy: { createdAt: "asc" },
+    });
+    for (const page of pages) {
+      referrers.push({ kind: "page", id: page.id, pageTitle: page.title });
+    }
+  }
+
   return referrers;
 }
 
@@ -216,6 +229,9 @@ const NAMED_REFERRERS = 5;
 
 function describeReferrer(referrer: Referrer, configs: Configs): string {
   if (referrer.kind === "block") return `Page "${referrer.pageTitle}" (block)`;
+  if (referrer.kind === "page") {
+    return `Page "${referrer.pageTitle}" (share image)`;
+  }
   const config = configs.collections.find(
     (c) => c.slug === referrer.collection,
   );

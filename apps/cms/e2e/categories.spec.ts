@@ -29,7 +29,9 @@ test.describe("categories (collection)", () => {
     const categoryId = new URL(categoryUrl).pathname.split("/").pop()!;
 
     await page.goto("/admin/sites/gerardyabut/c/posts/new");
-    await page.getByLabel("Title").fill(`E2E Post ${stamp}`);
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`E2E Post ${stamp}`);
     await page.getByLabel("Slug").fill(`e2e-post-category-${stamp}`);
     await page.getByLabel("Body").fill("Filed under a category.");
     // New categories are drafts, and the picker says so.
@@ -63,7 +65,9 @@ test.describe("categories (collection)", () => {
     const categoryUrl = await createCategory(page, name, `e2e-used-${stamp}`);
 
     await page.goto("/admin/sites/gerardyabut/c/posts/new");
-    await page.getByLabel("Title").fill(postTitle);
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(postTitle);
     await page.getByLabel("Slug").fill(`e2e-uses-category-${stamp}`);
     await page.getByLabel("Body").fill("Holds on to its category.");
     await page
