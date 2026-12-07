@@ -103,9 +103,12 @@ export function FieldLayout({
   fields,
   render,
   extraTabs = [],
+  tabHeaders = {},
 }: {
   fields: readonly Field[];
   render: (field: Field) => ReactNode;
+  /** Shown above a tab's fields, by tab label (the SEO tab's preview). */
+  tabHeaders?: Readonly<Record<string, ReactNode>>;
   /** Tabs after the fields' own, such as Versions. */
   extraTabs?: { label: string; content: ReactNode }[];
 }) {
@@ -132,7 +135,14 @@ export function FieldLayout({
         tabs={[
           ...tabs.map((tab) => ({
             label: tab.label,
-            content: column(tab.fields),
+            content: (
+              <>
+                {tabHeaders[tab.label] && (
+                  <div className="mb-6">{tabHeaders[tab.label]}</div>
+                )}
+                {column(tab.fields)}
+              </>
+            ),
           })),
           ...extraTabs,
         ]}

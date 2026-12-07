@@ -12,6 +12,7 @@ import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { FieldInput } from "@/fields/FieldInput";
 import { loadEditor } from "@/fields/editor/load";
+import { seoTabHeaders } from "@/components/admin/seo-tab";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/rbac";
@@ -98,6 +99,7 @@ export default async function EditPage({
         }
       : live;
   const editor = await loadEditor(fields, page.siteId, data, roleSlugs);
+  const tabHeaders = await seoTabHeaders(site, fields, { pathPrefix: "/" });
 
   // The site's own frontend once its domain is set (MULTI_SITE_PLAN §4),
   // until then the CMS's own render of it.
@@ -195,6 +197,7 @@ export default async function EditPage({
         >
           <FieldLayout
             fields={fields}
+            tabHeaders={tabHeaders}
             render={(field) => (
               <FieldInput
                 field={field}

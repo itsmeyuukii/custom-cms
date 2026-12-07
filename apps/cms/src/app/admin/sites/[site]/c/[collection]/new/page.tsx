@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
 import { loadEditor } from "@/fields/editor/load";
+import { seoTabHeaders } from "@/components/admin/seo-tab";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { FieldLayout } from "@/components/admin/EditView";
@@ -36,6 +37,12 @@ export default async function NewDocument({
     {},
     session?.user?.roleSlugs,
   );
+  // Until posts have pages on the site, their address is a guess.
+  const tabHeaders = await seoTabHeaders(site, config.fields, {
+    titleField: config.titleField,
+    slugField: config.slugField,
+    pathPrefix: `/${slug}/`,
+  });
   // The site is bound here, never read from the form (MULTI_SITE_PLAN §3).
   const createThisDocument = createDocumentAction.bind(null, site.slug, slug);
 
@@ -55,6 +62,7 @@ export default async function NewDocument({
       <ActionForm action={createThisDocument}>
         <FieldLayout
           fields={config.fields}
+          tabHeaders={tabHeaders}
           render={(field) => (
             <FieldInput
               field={field}
