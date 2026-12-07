@@ -1,0 +1,231 @@
+// docs/SITE_PREVIEW_PLAN.md §2: the draft endpoint a site reads in Draft
+// Mode. It fails closed without the site's preview secret, serves a page
+// in any status from its newest draft, and resolves related documents
+// from their drafts too.
+
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { defineBlock } from "@/components/blocks/define";
+import { prisma } from "@/lib/prisma";
+import { createSite, deleteSites } from "@/test/site-fixtures";
+import { defineSite } from "./define";
+import { previewPageResponse, previewSecretEnv } from "./preview-api";
+
+vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
+
+const showcase = defineBlock({
+  key: "showcase",
+  name: "Showcase",
+  fields: [
+    { name: "heading", type: "text" },
+    { name: "projects", type: "relationship", to: "projects", many: true },
+  ],
+});
+const blocks = { showcase };
+
+const secret = `secret-${randomUUID()}`;
+let a = { id: "", slug: "" };
+let b = { id: "", slug: "" };
+let sites: Record<string, ReturnType<typeof defineSite>> = {};
+const made = { user: "", component: "", project: "", archived: "" };
+const draftSlug = `draft-${randomUUID().slice(0, 8)}`;
+const liveSlug = `live-${randomUUID().slice(0, 8)}`;
+
+function request(token?: string) {
+  return new Request("http://cms.test/preview", {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+}
+
+async function body(response: Response) {
+  return { status: response.status, json: await response.json() };
+}
+
+beforeAll(async () => {
+  a = await createSite();
+  b = await createSite();
+  const site = (slug: string) =>
+    defineSite({ slug, name: slug, collections: ["projects"] });
+  sites = { [a.slug]: site(a.slug), [b.slug]: site(b.slug) };
+  process.env[previewSecretEnv(a.slug)] = secret;
+
+  made.user = (
+    await prisma.user.create({
+      data: { email: `preview-${randomUUID()}@test.invalid` },
+    })
+  ).id;
+  made.component = (
+    await prisma.component.create({
+      data: { key: `showcase-${randomUUID()}`, name: "Showcase" },
+    })
+  ).id;
+  const key = (
+    await prisma.component.findUniqueOrThrow({
+      where: { id: made.component },
+    })
+  ).key;
+  blocksByKey = { [key]: showcase };
+  componentKey = key;
+
+  // A project never published, with a newer draft.
+  const project = await prisma.document.create({
+    data: {
+      siteId: a.id,
+      collection: "projects",
+      slug: `p-${randomUUID()}`,
+      status: "DRAFT",
+      data: { title: "Saved", slug: "p", description: "saved" },
+    },
+  });
+  made.project = project.id;
+  await prisma.version.create({
+    data: {
+      documentId: project.id,
+      kind: "DRAFT",
+      snapshot: { title: "Drafted", slug: "p", description: "drafted" },
+    },
+  });
+  made.archived = (
+    await prisma.document.create({
+      data: {
+        siteId: a.id,
+        collection: "projects",
+        slug: `p-${randomUUID()}`,
+        status: "ARCHIVED",
+        data: { title: "Gone", slug: "g", description: "gone" },
+      },
+    })
+  ).id;
+
+  // A page never published, whose newest draft differs from its rows.
+  const draftPage = await prisma.page.create({
+    data: {
+      siteId: a.id,
+      slug: draftSlug,
+      title: "Saved title",
+      authorId: made.user,
+      blocks: {
+        create: {
+          order: 0,
+          componentId: made.component,
+          data: { heading: "Saved block" },
+        },
+      },
+    },
+  });
+  await prisma.version.create({
+    data: {
+      pageId: draftPage.id,
+      kind: "DRAFT",
+      snapshot: {
+        title: "Drafted title",
+        slug: draftSlug,
+        seoTitle: "",
+        seoDesc: "",
+        blocks: [
+          {
+            component: key,
+            data: { heading: "Drafted block", projects: [project.id] },
+          },
+          { component: key, data: { heading: "Hidden" }, hidden: true },
+        ],
+      },
+    },
+  });
+
+  // A published page without drafts: served from its rows.
+  await prisma.page.create({
+    data: {
+      siteId: a.id,
+      slug: liveSlug,
+      title: "Live title",
+      status: "PUBLISHED",
+      authorId: made.user,
+      blocks: {
+        create: [
+          {
+            order: 0,
+            componentId: made.component,
+            data: { heading: "Live block", projects: [made.archived] },
+          },
+          {
+            order: 1,
+            componentId: made.component,
+            data: { heading: "Hidden row" },
+            hidden: true,
+          },
+        ],
+      },
+    },
+  });
+});
+
+let blocksByKey: Record<string, typeof showcase> = {};
+let componentKey = "";
+
+afterAll(async () => {
+  delete process.env[previewSecretEnv(a.slug)];
+  await deleteSites([a.id, b.id]);
+  await prisma.component.delete({ where: { id: made.component } });
+  await prisma.user.delete({ where: { id: made.user } });
+});
+
+const get = (site: string, slug: string, token?: string) =>
+  previewPageResponse(site, slug, request(token), {
+    sites,
+    blocks: blocksByKey,
+  });
+
+describe("preview page API", () => {
+  it("refuses a missing or wrong secret, and a site without one", async () => {
+    for (const response of [
+      await get(a.slug, draftSlug),
+      await get(a.slug, draftSlug, "wrong"),
+      await get(b.slug, draftSlug, secret),
+    ]) {
+      expect(await body(response)).toEqual({
+        status: 401,
+        json: {
+          error: {
+            code: "UNAUTHORIZED",
+            message: "A valid preview secret is required",
+          },
+        },
+      });
+    }
+  });
+
+  it("serves a draft page's newest draft, without hidden blocks", async () => {
+    const response = await get(a.slug, draftSlug, secret);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { status, json } = await body(response);
+    expect(status).toBe(200);
+    expect(json.data.title).toBe("Drafted title");
+    expect(json.data.blocks).toHaveLength(1);
+    expect(json.data.blocks[0].component.key).toBe(componentKey);
+    expect(json.data.blocks[0].data.heading).toBe("Drafted block");
+  });
+
+  it("resolves related documents from their drafts, in any live status", async () => {
+    const { json } = await body(await get(a.slug, draftSlug, secret));
+    expect(json.data.blocks[0].data.projects).toEqual([
+      expect.objectContaining({ id: made.project, title: "Drafted" }),
+    ]);
+  });
+
+  it("serves a page without drafts from its rows, archived projects left out", async () => {
+    const { status, json } = await body(await get(a.slug, liveSlug, secret));
+    expect(status).toBe(200);
+    expect(json.data.title).toBe("Live title");
+    expect(
+      json.data.blocks.map((block: { data: { heading: string } }) => [
+        block.data.heading,
+      ]),
+    ).toEqual([["Live block"]]);
+    expect(json.data.blocks[0].data.projects).toEqual([]);
+  });
+
+  it("is a 404 for a page that doesn't exist", async () => {
+    expect((await get(a.slug, "nope", secret)).status).toBe(404);
+  });
+});

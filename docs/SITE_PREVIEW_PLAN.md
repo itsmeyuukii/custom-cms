@@ -5,7 +5,31 @@ its theme, nav and footer, instead of the CMS's raw render. It works
 for pages, and for collection documents that a site shows inside its
 pages (the portfolio's projects).
 
-**Status: design only, nothing implemented yet.** Builds on
+**Status: phase 1 of 3 done. Phase 2 (Draft Mode on the site) not
+started.**
+
+Phase 1 (2026-12-07): signing and the draft API.
+
+- `packages/preview` (`@custom-cms/preview`): `signPreview`,
+  `verifyPreview`, `safePreviewPath` and `constantTimeEqual`, on Web
+  Crypto. 8 unit tests, written first and failing.
+- `GET /api/v1/sites/<site>/preview/pages/<slug>`
+  (`src/sites/preview-api.ts`): the secret comes from
+  `PREVIEW_SECRET_<SITE>` (`previewSecretEnv`), it's checked in
+  constant time, and every answer is `no-store`. A page's newest draft
+  is served from its snapshot (`snapshotBlocks`), otherwise its rows.
+- `resolvePageBlocks({ preview: true })`: related documents in any
+  status except archived, each as its newest draft when it has one.
+- `preview-api.int.test.ts` (5 tests, failed first): 401 for a missing
+  or wrong secret and for a site without one; a draft page's snapshot
+  without hidden blocks; a draft project resolved from its draft; rows
+  when there's no draft, with archived projects left out; 404.
+- Real check: the CMS running on the test database with a local secret.
+  The endpoint returned 401 with no secret and with a wrong one, and
+  200 with `cache-control: no-store` and the page's blocks with the
+  right one.
+
+Builds on
 [ADMIN_UI_PLAN.md](ADMIN_UI_PLAN.md) §5 (done): drafts are `Version`
 snapshots, and the CMS already previews a page's newest draft at
 `/sites/<site>/<slug>?draft=1`.

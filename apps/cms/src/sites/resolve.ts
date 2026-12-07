@@ -15,10 +15,29 @@ import { blockConfigs } from "@/components/blocks/configs";
 import type { BlockConfig } from "@/components/blocks/define";
 import { collectReferences, type Reference } from "@/fields/references";
 import { replaceReferences, type Resolved } from "@/fields/replace";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 type Blocks = Readonly<Record<string, BlockConfig>>;
 type Json = Record<string, unknown>;
+
+/** Each document's newest version's snapshot, when that version is a draft. */
+async function newestDrafts(documentIds: string[]) {
+  const drafts = new Map<string, Prisma.JsonValue>();
+  if (documentIds.length === 0) return drafts;
+  const versions = await prisma.version.findMany({
+    where: { documentId: { in: documentIds } },
+    distinct: ["documentId"],
+    orderBy: [{ documentId: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+    select: { documentId: true, kind: true, snapshot: true },
+  });
+  for (const version of versions) {
+    if (version.kind === "DRAFT" && version.documentId) {
+      drafts.set(version.documentId, version.snapshot);
+    }
+  }
+  return drafts;
+}
 
 type StoredBlock = { data: unknown; component: { key: string } };
 
@@ -33,9 +52,15 @@ export async function resolvePageBlocks<B extends StoredBlock>(
     roleSlugs,
     registry = blockConfigs,
     collections = collectionRegistry,
+    preview = false,
   }: {
     siteId: string;
     roleSlugs: string[] | undefined;
+    /**
+     * Draft preview (docs/SITE_PREVIEW_PLAN.md §2): related documents in
+     * any status but archived, each as its newest draft if it has one.
+     */
+    preview?: boolean;
     registry?: Blocks;
     collections?: Record<string, CollectionConfig>;
   },
@@ -73,11 +98,17 @@ export async function resolvePageBlocks<B extends StoredBlock>(
         where: {
           siteId,
           collection: slug,
-          status: "PUBLISHED",
+          status: preview ? { not: "ARCHIVED" } : "PUBLISHED",
           id: { in: [...ids] },
         },
       });
-      for (const row of rows) {
+      const drafts = preview
+        ? await newestDrafts(rows.map((row) => row.id))
+        : new Map<string, Prisma.JsonValue>();
+      for (const stored of rows) {
+        const row = drafts.has(stored.id)
+          ? { ...stored, data: drafts.get(stored.id)! }
+          : stored;
         const json: Json = documentToJson(config, row);
         loaded.push({ config, json });
         documents.set(`${slug}:${row.id}`, json);

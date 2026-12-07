@@ -1,0 +1,21 @@
+{
+  "name": "@custom-cms/preview",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Signed preview links shared by the CMS and its sites (docs/SITE_PREVIEW_PLAN.md §1)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "eslint": "^9",
+    "eslint-config-next": "16.3.5",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}

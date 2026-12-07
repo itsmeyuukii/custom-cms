@@ -102,7 +102,10 @@ app. `packages/` holds the block library packages both apps import
 - Read endpoints are public and only ever return `status: "PUBLISHED"`
   content — draft/archived content must never leak through the public
   API regardless of who's asking (no auth check needed _because_ of
-  this filter, not despite it).
+  this filter, not despite it). The one exception is the draft endpoint
+  `/api/v1/sites/[site]/preview/...` (`docs/SITE_PREVIEW_PLAN.md`): it
+  serves drafts, so it requires the site's preview secret and answers
+  401 without it. Never add a draft read anywhere else.
 - Write endpoints (none exist yet) must use the same role/permission
   system as the admin UI — no separate auth path.
 
