@@ -100,6 +100,8 @@ export default async function EditPage({
     : `/sites/${site.slug}/${page.slug}`;
   const pageHref = siteHref(site.slug, "pages", page.id);
   const formId = `page-${page.id}`;
+  // The newest draft, rendered by the CMS (docs/ADMIN_UI_PLAN.md §5).
+  const previewUrl = `/sites/${site.slug}/${page.slug}?draft=1`;
 
   return (
     <div className="max-w-6xl">
@@ -117,11 +119,7 @@ export default async function EditPage({
         createdAt={page.createdAt}
       >
         {canWrite && (
-          <ButtonLink
-            href={`/sites/${site.slug}/${page.slug}?draft=1`}
-            target="_blank"
-            variant="secondary"
-          >
+          <ButtonLink href={previewUrl} target="_blank" variant="secondary">
             Preview
           </ButtonLink>
         )}
@@ -172,6 +170,7 @@ export default async function EditPage({
             discard={
               canWrite ? discardPageDraft.bind(null, page.id) : undefined
             }
+            previewHref={canWrite ? previewUrl : undefined}
           />
         )
       )}
