@@ -246,3 +246,30 @@ describe("listPosts with a page size", () => {
     );
   });
 });
+
+// docs/BLOG_PLAN.md §4: in Draft Mode, a post's newest draft from the
+// draft endpoint, with the site's preview secret, never cached.
+describe("getPost in Draft Mode", () => {
+  it("reads the draft endpoint with the secret, uncached", async () => {
+    vi.stubEnv("CMS_PREVIEW_SECRET", "s3cret");
+    respond(200, { data: { slug: "hello", title: "Draft" } });
+    await getPost("hello", { draft: true });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/preview/posts/hello?populate=category%2Ccover%2CseoImage",
+    );
+    expect(init).toMatchObject({
+      cache: "no-store",
+      headers: { authorization: "Bearer s3cret" },
+    });
+  });
+
+  it("falls back to the published post without a secret", async () => {
+    vi.stubEnv("CMS_PREVIEW_SECRET", "");
+    respond(404, { error: { code: "NOT_FOUND", message: "x" } });
+    await getPost("hello", { draft: true });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://cms.test/api/v1/sites/gerardyabut/posts/hello?populate=category%2Ccover%2CseoImage",
+    );
+  });
+});

@@ -237,12 +237,24 @@ export async function listPosts({
   };
 }
 
-/** A published post with its category and images, or null. */
-export async function getPost(slug: string): Promise<CmsPost | null> {
+/**
+ * A published post with its category and images, or null. In Draft Mode
+ * its newest draft instead (docs/BLOG_PLAN.md §4), like `getPage`.
+ */
+export async function getPost(
+  slug: string,
+  { draft = false }: { draft?: boolean } = {},
+): Promise<CmsPost | null> {
   const params = new URLSearchParams({ populate: "category,cover,seoImage" });
-  return cmsGet<CmsPost>(
-    siteApiUrl(`posts/${encodeURIComponent(slug)}?${params}`),
-  );
+  const path = `posts/${encodeURIComponent(slug)}?${params}`;
+  const secret = process.env.CMS_PREVIEW_SECRET;
+  if (draft && secret) {
+    return cmsGet<CmsPost>(siteApiUrl(`preview/${path}`), {
+      cache: "no-store",
+      headers: { authorization: `Bearer ${secret}` },
+    });
+  }
+  return cmsGet<CmsPost>(siteApiUrl(path));
 }
 
 /**

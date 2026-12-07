@@ -5,7 +5,35 @@ at `/blog` and a page per post at `/blog/<slug>`, found by search
 engines, previewable as drafts on the real site, and keeping their old
 addresses working when a slug changes.
 
-**Status: phases 1-3 done (2026-12-07). Phases 4 and 5 not started.**
+**Status: phases 1-4 done (2026-12-07). Phase 5 not started.**
+
+Phase 4 (2026-12-07): draft preview of posts.
+
+- `previewDocumentResponse` (`apps/cms/src/sites/preview-api.ts`) at
+  `GET /api/v1/sites/<site>/preview/<collection>/<slug>`: the same
+  bearer secret and `no-store` as the page endpoint, a document in any
+  status but archived, as its newest draft, `populate` checked like the
+  public endpoint. It finds the document by its slug, else by a newest
+  draft renaming it to that slug (the Preview button sends editors to
+  the draft's address). Related documents are the published ones, as on
+  the public endpoint.
+- gerardyabut's preview map gains `posts: /blog/<slug>` (moved here from
+  phase 2), so the post editor's Preview button appears once the site
+  has a domain and a preview secret. On the site, `getPost(slug,
+{ draft })` reads the draft endpoint in Draft Mode, and the post route
+  passes `draft` to its metadata (`noindex`).
+- Tests written first and failing: `preview-api.int.test.ts` (5: 401s,
+  a never-published draft populated, found by new and old slug, 404s
+  for archived, missing and another collection, 400 for a bad
+  `populate`), the site's `cms.test.ts` (2: draft endpoint with the
+  secret, fallback without), `gerardyabut.site.test.ts` (the map).
+- Checked for real on the test database: a published post with a draft
+  renaming it, and a never-published post. The endpoint answered 401
+  without the secret and the draft with it, while the public API still
+  404'd the new slug. Through a signed link, `/api/draft` turned on
+  Draft Mode and redirected to `/blog/<new slug>`, which showed the
+  draft's title and Markdown with `robots: noindex`; the old slug and
+  the never-published post showed their drafts too. Posts deleted.
 
 Phase 3 (2026-12-07): sitemap and RSS.
 

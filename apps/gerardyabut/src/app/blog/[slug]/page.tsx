@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { draftMode } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { PostBody } from "@/components/PostBody";
 import { PostMeta } from "@/components/PostCard";
@@ -7,19 +8,22 @@ import { getPost, getRedirect, getSite } from "@/lib/cms";
 import { postMetadata, toSeoSite } from "@/lib/seo";
 
 // A post (docs/BLOG_PLAN.md §2). Rendered on first request, then cached
-// like the fetch (60 seconds).
+// like the fetch (60 seconds). In Draft Mode, its newest draft, uncached
+// (§4).
 
 export async function generateMetadata({
   params,
 }: PageProps<"/blog/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const [post, site] = await Promise.all([getPost(slug), getSite()]);
-  return post ? postMetadata(post, toSeoSite(site)) : {};
+  const { isEnabled: draft } = await draftMode();
+  const [post, site] = await Promise.all([getPost(slug, { draft }), getSite()]);
+  return post ? postMetadata(post, toSeoSite(site), { draft }) : {};
 }
 
 export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
   const { slug } = await params;
-  const [post, site] = await Promise.all([getPost(slug), getSite()]);
+  const { isEnabled: draft } = await draftMode();
+  const [post, site] = await Promise.all([getPost(slug, { draft }), getSite()]);
   if (!post) {
     // An old address of a post that moved (docs/BLOG_PLAN.md §5).
     const to = await getRedirect(`/blog/${slug}`);

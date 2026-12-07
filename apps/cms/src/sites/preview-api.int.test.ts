@@ -9,7 +9,11 @@ import { defineBlock } from "@/components/blocks/define";
 import { prisma } from "@/lib/prisma";
 import { createSite, deleteSites } from "@/test/site-fixtures";
 import { defineSite } from "./define";
-import { previewPageResponse, previewSecretEnv } from "./preview-api";
+import {
+  previewDocumentResponse,
+  previewPageResponse,
+  previewSecretEnv,
+} from "./preview-api";
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 
@@ -258,5 +262,148 @@ describe("preview page API", () => {
 
   it("is a 404 for a page that doesn't exist", async () => {
     expect((await get(a.slug, "nope", secret)).status).toBe(404);
+  });
+});
+
+// docs/BLOG_PLAN.md §4: a document's newest draft, for a site in Draft
+// Mode (a post on /blog/<slug>), by its current slug or its draft's.
+describe("preview document API", () => {
+  const tag = randomUUID().slice(0, 8);
+  const slugs = {
+    fresh: `fresh-${tag}`,
+    live: `live-doc-${tag}`,
+    renamed: `renamed-${tag}`,
+    archived: `archived-${tag}`,
+  };
+
+  beforeAll(async () => {
+    // Never published, with a newer draft holding an image.
+    const fresh = await prisma.document.create({
+      data: {
+        siteId: a.id,
+        collection: "projects",
+        slug: slugs.fresh,
+        data: { title: "Saved", slug: slugs.fresh, description: "x" },
+      },
+    });
+    await prisma.version.create({
+      data: {
+        documentId: fresh.id,
+        kind: "DRAFT",
+        snapshot: {
+          title: "Drafted doc",
+          slug: slugs.fresh,
+          description: "x",
+          image: made.media,
+        },
+      },
+    });
+    // Published, with a draft that renames it.
+    const live = await prisma.document.create({
+      data: {
+        siteId: a.id,
+        collection: "projects",
+        slug: slugs.live,
+        status: "PUBLISHED",
+        data: { title: "Live doc", slug: slugs.live, description: "x" },
+      },
+    });
+    await prisma.version.create({
+      data: {
+        documentId: live.id,
+        kind: "DRAFT",
+        snapshot: {
+          title: "Renamed doc",
+          slug: slugs.renamed,
+          description: "x",
+        },
+      },
+    });
+    await prisma.document.create({
+      data: {
+        siteId: a.id,
+        collection: "projects",
+        slug: slugs.archived,
+        status: "ARCHIVED",
+        data: { title: "Gone", slug: slugs.archived, description: "x" },
+      },
+    });
+  });
+
+  const getDoc = (
+    site: string,
+    collection: string,
+    slug: string,
+    token?: string,
+    query = "",
+  ) =>
+    previewDocumentResponse(
+      site,
+      collection,
+      slug,
+      new Request(`http://cms.test/preview${query}`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      }),
+      { sites },
+    );
+
+  it("refuses a missing or wrong secret, and a site without one", async () => {
+    for (const response of [
+      await getDoc(a.slug, "projects", slugs.fresh),
+      await getDoc(a.slug, "projects", slugs.fresh, "wrong"),
+      await getDoc(b.slug, "projects", slugs.fresh, secret),
+    ]) {
+      expect(response.status).toBe(401);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("serves a never-published document's newest draft, populated", async () => {
+    const response = await getDoc(
+      a.slug,
+      "projects",
+      slugs.fresh,
+      secret,
+      "?populate=image",
+    );
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { status, json } = await body(response);
+    expect(status).toBe(200);
+    expect(json.data).toMatchObject({
+      title: "Drafted doc",
+      slug: slugs.fresh,
+      status: "DRAFT",
+      image: { id: made.media, filename: "share.png" },
+    });
+  });
+
+  it("finds a draft by its new slug, and by the document's current one", async () => {
+    for (const slug of [slugs.renamed, slugs.live]) {
+      const { status, json } = await body(
+        await getDoc(a.slug, "projects", slug, secret),
+      );
+      expect(status).toBe(200);
+      expect(json.data).toMatchObject({
+        title: "Renamed doc",
+        slug: slugs.renamed,
+      });
+    }
+  });
+
+  it("is a 404 for an archived or missing document, or another collection", async () => {
+    for (const [collection, slug] of [
+      ["projects", slugs.archived],
+      ["projects", "nope"],
+      ["posts", slugs.fresh],
+    ]) {
+      expect((await getDoc(a.slug, collection, slug, secret)).status).toBe(404);
+    }
+  });
+
+  it("refuses an unknown populate field", async () => {
+    expect(
+      (await getDoc(a.slug, "projects", slugs.fresh, secret, "?populate=nope"))
+        .status,
+    ).toBe(400);
   });
 });
