@@ -43,7 +43,9 @@ app. `packages/` holds the block library packages both apps import
   in block library packages at the repo root
   (`docs/BLOCK_LIBRARIES_PLAN.md`): `packages/blocks` is the toolkit
   (field types, `defineBlock`, `defineLibrary`, the renderer) and
-  `packages/blocks-core` holds Hero and CardGrid. Adding a block to a
+  `packages/blocks-core` holds Hero and CardGrid;
+  `packages/blocks-gerardyabut` and `packages/blocks-terminal`
+  (`docs/TERMINAL_BLOCKS_PLAN.md`) hold portfolio sections. Adding a block to a
   library means: a `<name>.config.ts` in its package (`defineBlock`, with
   the same field config as collections), an entry in the package's
   configs map (`src/index.ts`), and the component (props typed

@@ -40,6 +40,13 @@ export const projects = defineCollection({
     },
     { name: "repoUrl", type: "text", label: "Code link", format: "link-url" },
     { name: "demoUrl", type: "text", label: "Live link", format: "link-url" },
+    // The terminal library's Project archive (docs/TERMINAL_BLOCKS_PLAN.md §3).
+    {
+      name: "caseStudyUrl",
+      type: "text",
+      label: "Case study link",
+      format: "link-url",
+    },
     { name: "featured", type: "boolean" },
   ],
 });

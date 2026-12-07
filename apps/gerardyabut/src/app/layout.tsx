@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, Space_Grotesk } from "next/font/google";
+import { DM_Sans, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { SiteSettings } from "@custom-cms/blocks-gerardyabut";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
@@ -10,6 +10,13 @@ const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+});
+
+// The terminal library's blocks (docs/TERMINAL_BLOCKS_PLAN.md §2).
+const terminalMono = JetBrains_Mono({
+  variable: "--font-terminal-mono",
+  subsets: ["latin"],
+  weight: ["400", "600"],
 });
 
 const dmSans = DM_Sans({
@@ -43,7 +50,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${dmSans.variable} h-full antialiased`}
+      className={`${spaceGrotesk.variable} ${dmSans.variable} ${terminalMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background">
         <SiteNav settings={settings} />
