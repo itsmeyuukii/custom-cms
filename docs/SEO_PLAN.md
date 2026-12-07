@@ -5,7 +5,34 @@ it is (a title, a description, a share image), the site publishes a
 sitemap and a robots file, editors see how a page will look in search
 results, and a changed slug no longer breaks old links.
 
-**Status: phases 1-3 done (2026-12-07). Phases 4 and 5 not started.**
+**Status: phases 1-4 done (2026-12-07). Phase 5 (redirects) not started.**
+
+Phase 4 (2026-12-07): the search-result preview.
+
+- `src/fields/search-preview.ts`: `searchPreview` (address, title through
+  the site's pattern, first filled-in description, the site's default
+  last) and `clip`, both pure. `SearchPreview` and `LengthCounter`
+  (`src/fields/editor/`) follow the form through `useFormInput`, an
+  `input` listener on the enclosing form read a tick later (so a slug
+  following its title has settled). No field control changed shape.
+- **Deviation from §4's names:** the counter hint is
+  `admin.recommendedLength` (60 on the SEO title, 160 on the
+  description), since `maxLength` already means an enforced limit on
+  text fields. The preview goes in through a `tabHeaders` prop on
+  `FieldLayout`, not an `admin.tabHeader` on fields, since field configs
+  are plain data and can't hold a component.
+- `src/components/admin/seo-tab.tsx` adds the preview to any edit view
+  whose fields include `seoTitle`: the page editor, and new and existing
+  posts. The site's details come from `searchPreviewSite` (domain,
+  pattern, default description, home title). A post's excerpt stands in
+  for its description. Until the blog plan gives posts pages, their
+  previewed address is `/posts/<slug>`.
+- Tests written first and failing: `search-preview.test.ts` (5) and
+  `SearchPreview.test.tsx` (2: the preview follows typing in the title
+  and slug, the counter warns past its limit). `pages.spec.ts` "editor
+  sets a page's SEO fields" now checks the preview shows the page's
+  address, title and description and the counter reads `12 / 60`, in a
+  real browser against the test database.
 
 Phase 3 (2026-12-07): sitemap and robots.
 

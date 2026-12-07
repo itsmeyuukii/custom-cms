@@ -4,6 +4,7 @@
 // builds its metadata from one shape, whichever it got. `as const` keeps
 // the literal configs, so a collection spreading these infers their data.
 
+import { DESC_LENGTH, TITLE_LENGTH } from "./search-preview";
 import type { Field } from "./types";
 
 export const seoFields = [
@@ -12,6 +13,7 @@ export const seoFields = [
     type: "text",
     label: "SEO title",
     admin: {
+      recommendedLength: TITLE_LENGTH,
       tab: "SEO",
       description:
         "For search results and the browser tab. Empty: the title is used.",
@@ -21,7 +23,11 @@ export const seoFields = [
     name: "seoDesc",
     type: "textarea",
     label: "SEO description",
-    admin: { tab: "SEO", description: "A sentence or two for search results." },
+    admin: {
+      tab: "SEO",
+      description: "A sentence or two for search results.",
+      recommendedLength: DESC_LENGTH,
+    },
   },
   {
     name: "seoImage",

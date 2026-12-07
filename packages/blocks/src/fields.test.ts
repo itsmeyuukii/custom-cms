@@ -38,6 +38,7 @@ describe("admin hints", () => {
       placeholder?: string;
       position?: "sidebar";
       tab?: string;
+      recommendedLength?: number;
       width?: "half";
     }>();
   });

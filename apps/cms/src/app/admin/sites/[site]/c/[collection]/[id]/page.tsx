@@ -14,6 +14,7 @@ import { requireSiteCollection } from "@/sites/admin";
 import { hasCollectionAccess } from "@/collections/access";
 import { FieldInput } from "@/fields/FieldInput";
 import { loadEditor } from "@/fields/editor/load";
+import { seoTabHeaders } from "@/components/admin/seo-tab";
 import { documentData } from "@/collections/serialize";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -78,6 +79,12 @@ export default async function EditDocument({
     data,
     session?.user?.roleSlugs,
   );
+  // Until posts have pages on the site, their address is a guess.
+  const tabHeaders = await seoTabHeaders(site, config.fields, {
+    titleField: config.titleField,
+    slugField: config.slugField,
+    pathPrefix: `/${slug}/`,
+  });
   const updateThisDocument = updateDocumentAction.bind(
     null,
     site.slug,
@@ -190,6 +197,7 @@ export default async function EditDocument({
         >
           <FieldLayout
             fields={config.fields}
+            tabHeaders={tabHeaders}
             render={(field) => (
               <FieldInput
                 field={field}

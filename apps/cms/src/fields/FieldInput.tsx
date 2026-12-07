@@ -20,6 +20,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EditorField } from "./editor/FieldEditor";
 import { fieldDescription, optionLabel } from "./editor/labels";
+import { LengthCounter } from "./editor/LengthCounter";
 import { SlugInput } from "./editor/SlugInput";
 import type {
   BlockChoices,
@@ -146,6 +147,13 @@ export function FieldInput({
           options={options}
         />
       )}
+      {(field.type === "text" || field.type === "textarea") &&
+        field.admin?.recommendedLength && (
+          <LengthCounter
+            target={field.name}
+            max={field.admin.recommendedLength}
+          />
+        )}
       {help}
     </FormField>
   );

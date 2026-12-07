@@ -231,6 +231,12 @@ test.describe("pages", () => {
     await page.getByRole("tab", { name: "SEO" }).click();
     await page.getByLabel("SEO title").fill("Search title");
     await page.getByLabel("SEO description").fill("Search description");
+    // docs/SEO_PLAN.md §4: the preview and counters follow the typing.
+    const preview = page.getByRole("figure", { name: "Search preview" });
+    await expect(preview).toContainText(`/${slug}`);
+    await expect(preview).toContainText("Search title |");
+    await expect(preview).toContainText("Search description");
+    await expect(page.getByText("12 / 60", { exact: true })).toBeVisible();
     await page.getByLabel("Hide from search engines").check();
     await page.getByLabel("Canonical URL").fill("javascript:alert(1)");
     await page.getByRole("button", { name: "Publish changes" }).click();

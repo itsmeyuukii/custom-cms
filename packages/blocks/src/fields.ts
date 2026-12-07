@@ -40,6 +40,11 @@ export interface AdminHints {
   position?: "sidebar";
   /** Which tab of the edit view; default "Content". */
   tab?: string;
+  /**
+   * A text field's length search results show (docs/SEO_PLAN.md §4): the
+   * form counts characters against it. A hint, never enforced.
+   */
+  recommendedLength?: number;
   /** Half width: two such fields sit side by side. */
   width?: "half";
 }
