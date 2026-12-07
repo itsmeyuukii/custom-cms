@@ -205,6 +205,26 @@ describe("collections", () => {
     });
   });
 
+  // docs/BLOG_PLAN.md §1.
+  it("sorts by a date field, and refuses any other sort", async () => {
+    const sorted = await body(
+      await documentsListResponse(
+        a.slug,
+        "posts",
+        request("?sort=-publishedAt"),
+        { sites },
+      ),
+    );
+    expect(sorted.status).toBe(200);
+    const refused = await body(
+      await documentsListResponse(a.slug, "posts", request("?sort=title"), {
+        sites,
+      }),
+    );
+    expect(refused.status).toBe(400);
+    expect(refused.json.error.code).toBe("INVALID_SORT");
+  });
+
   it("serves a document under its own site only", async () => {
     expect(
       (await documentResponse(a.slug, "posts", `post-${tag}`, request(), {

@@ -10,6 +10,7 @@ const books = defineCollection({
   label: "Book",
   fields: [
     { name: "title", type: "text" },
+    { name: "published", type: "date" },
     { name: "shelf", type: "relationship", to: "shelves" },
     { name: "tags", type: "relationship", to: "tags", many: true },
     { name: "cover", type: "upload" },
@@ -28,7 +29,7 @@ describe("parseListQuery", () => {
   it("has no filter or populate by default", () => {
     expect(parse("")).toEqual({
       ok: true,
-      query: { page: 1, pageSize: 10, where: {}, populate: [] },
+      query: { page: 1, pageSize: 10, where: {}, populate: [], sort: null },
     });
   });
 
@@ -40,6 +41,7 @@ describe("parseListQuery", () => {
         pageSize: 10,
         where: { shelf: ["s1"], tags: ["t1", "t2"] },
         populate: [],
+        sort: null,
       },
     });
   });
@@ -118,5 +120,36 @@ describe("wherePattern", () => {
       shelf: "s1",
       tags: ["t1", "t2"],
     });
+  });
+});
+
+// docs/BLOG_PLAN.md §1: newest-published first, as an API option.
+describe("parseListQuery sort", () => {
+  const sort = (query: string) => {
+    const result = parse(query);
+    return result.ok ? result.query.sort : result;
+  };
+
+  it("takes a date field or a timestamp, - for descending", () => {
+    expect(sort("sort=-published")).toEqual({ field: "published", desc: true });
+    expect(sort("sort=published")).toEqual({ field: "published", desc: false });
+    expect(sort("sort=-updatedAt")).toEqual({ field: "updatedAt", desc: true });
+    expect(sort("sort=createdAt")).toEqual({ field: "createdAt", desc: false });
+  });
+
+  it("refuses anything else", () => {
+    for (const query of [
+      "sort=title",
+      "sort=nope",
+      "sort=--published",
+      "sort=",
+      "sort=-",
+    ]) {
+      expect(sort(query)).toEqual({
+        ok: false,
+        code: "INVALID_SORT",
+        message: expect.stringContaining("sort"),
+      });
+    }
   });
 });

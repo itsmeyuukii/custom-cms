@@ -22,6 +22,23 @@ import type { CollectionConfig } from "./types";
  * Prisma's Json filters don't generate, so the page's ids come from raw
  * SQL and the rows from `findMany`.
  */
+/**
+ * The list order (docs/BLOG_PLAN.md §1): newest updated by default; a
+ * sort field (checked by parseSort) with missing values last and ties
+ * going to the newest created.
+ */
+function orderBy(sort: ListQuery["sort"]): Prisma.Sql {
+  if (!sort) return Prisma.sql`"updatedAt" DESC, id DESC`;
+  const direction = sort.desc ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  const key =
+    sort.field === "createdAt"
+      ? Prisma.sql`"createdAt"`
+      : sort.field === "updatedAt"
+        ? Prisma.sql`"updatedAt"`
+        : Prisma.sql`data->>${sort.field}`;
+  return Prisma.sql`${key} ${direction} NULLS LAST, "createdAt" DESC, id DESC`;
+}
+
 export async function listDocuments(
   config: CollectionConfig,
   {
@@ -29,7 +46,9 @@ export async function listDocuments(
     page,
     pageSize,
     where,
-  }: { siteId: string } & Pick<ListQuery, "page" | "pageSize" | "where">,
+    sort = null,
+  }: { siteId: string } & Pick<ListQuery, "page" | "pageSize" | "where"> &
+    Partial<Pick<ListQuery, "sort">>,
 ): Promise<{ documents: Document[]; total: number }> {
   const filter =
     Object.keys(where).length === 0
@@ -43,7 +62,7 @@ export async function listDocuments(
   const [rows, [{ total }]] = await Promise.all([
     prisma.$queryRaw<{ id: string }[]>`
       SELECT id ${matching}
-      ORDER BY "updatedAt" DESC, id DESC
+      ORDER BY ${orderBy(sort)}
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     prisma.$queryRaw<{ total: number }[]>`
       SELECT COUNT(*)::int AS total ${matching}`,
