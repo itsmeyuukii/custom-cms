@@ -1,0 +1,284 @@
+# SEO — Design Plan
+
+Goal: every published page tells search engines and link previews what
+it is (a title, a description, a share image), the site publishes a
+sitemap and a robots file, editors see how a page will look in search
+results, and a changed slug no longer breaks old links.
+
+**Status: design only, nothing implemented yet.**
+
+Blog pages on the site (`/blog`, `/blog/<slug>`) are a separate plan
+that follows this one. This plan gives posts their SEO fields so that
+plan only has to render them.
+
+## Context: what exists today
+
+- Pages already have `seoTitle` and `seoDesc` (columns on `Page`, an
+  SEO tab in the page editor, `src/sites/page-fields.ts`), and the
+  public page API returns them. Nothing on the site reads them.
+- The portfolio site (`apps/gerardyabut`) sets metadata in two places:
+  the layout (a title template from the site's name and role) and
+  `[slug]/page.tsx` (the page title). The home page sets nothing of its
+  own. There is no Open Graph or Twitter card data, no canonical URL,
+  no `sitemap.xml` and no `robots.txt`.
+- Posts have no SEO fields. Projects have no page of their own on the
+  site (they show inside blocks), so they don't need any.
+- A slug change takes the old address straight to a 404.
+
+## Decisions
+
+1. **One set of SEO fields, the same names everywhere.** Pages and any
+   collection that opts in get the same five fields: `seoTitle`,
+   `seoDesc`, `seoImage`, `noindex`, `canonical`. A frontend builds
+   metadata from one shape whether it got a page or a post.
+2. **Pages keep columns; collections keep their data.** The page's new
+   fields are columns next to the two that exist (an additive
+   migration, no data rewrite). A collection's are ordinary fields in
+   its `Document.data`, appended by a `seo: true` flag on the
+   collection config. No new `Seo` table.
+3. **Site-wide defaults live in site settings**, on a built-in SEO tab
+   every site gets (not declared by each library): a title template, a
+   default description and a default share image.
+4. **The frontend builds its metadata itself**, in
+   `apps/gerardyabut/src/lib/seo.ts`. It's one site today; per
+   docs/MONOREPO_PLAN.md a shared package waits for a second site.
+5. **Redirects are rows, created automatically** when a published
+   page's slug changes, and served by a public endpoint. The site asks
+   that endpoint only when a page isn't found, so a normal page view
+   costs nothing extra.
+
+## 1. The SEO fields
+
+`src/fields/seo.ts`:
+
+```ts
+export const seoFields: Field[] = [
+  {
+    name: "seoTitle",
+    type: "text",
+    label: "SEO title",
+    admin: { tab: "SEO", description: "..." },
+  },
+  {
+    name: "seoDesc",
+    type: "textarea",
+    label: "SEO description",
+    admin: { tab: "SEO", description: "..." },
+  },
+  {
+    name: "seoImage",
+    type: "upload",
+    label: "Share image",
+    admin: {
+      tab: "SEO",
+      description:
+        "Shown when the link is shared. 1200 × 630 works everywhere.",
+    },
+  },
+  {
+    name: "noindex",
+    type: "boolean",
+    label: "Hide from search engines",
+    admin: { tab: "SEO" },
+  },
+  {
+    name: "canonical",
+    type: "text",
+    label: "Canonical URL",
+    format: "link-url",
+    admin: {
+      tab: "SEO",
+      description: "Only if this content's main copy lives at another address.",
+    },
+  },
+];
+```
+
+- `pageFields()` replaces its two SEO fields with `seoFields`.
+- `CollectionConfig` gains `seo?: boolean`. When true,
+  `collectionFields(config)` appends `seoFields`; the form,
+  validation, versions and content check all read fields through it.
+  Posts set `seo: true`.
+- `Page` gains `seoImage String?` (a Media id, checked like an upload
+  field on save), `noindex Boolean @default(false)` and
+  `canonical String?`. Page version snapshots carry all five (older
+  snapshots without them load as empty).
+- Public and draft page responses resolve `seoImage` to
+  `{ url, alt, width, height }` like an upload inside a block; a
+  collection's `seoImage` resolves with `?populate=seoImage`, which
+  already works for upload fields.
+
+Fallbacks, applied by the frontend (§3), not stored:
+
+| Field       | Page                      | Post                                 |
+| ----------- | ------------------------- | ------------------------------------ |
+| title       | `seoTitle` → `title`      | `seoTitle` → `title`                 |
+| description | `seoDesc` → site default  | `seoDesc` → `excerpt` → site default |
+| image       | `seoImage` → site default | `seoImage` → `cover` → site default  |
+
+## 2. Site-wide SEO settings
+
+`src/sites/settings.ts` validates against
+`settingsFields(site) = [...(site.settings ?? []), ...siteSeoFields]`,
+so every site has settings now (the "has no settings" error goes).
+
+```ts
+export const siteSeoFields: Field[] = [
+  {
+    name: "seoTitleTemplate",
+    type: "text",
+    label: "Title pattern",
+    admin: {
+      tab: "SEO",
+      description: "%s is the page's title, e.g. %s | Gerard Yabut.",
+    },
+  },
+  {
+    name: "seoDefaultDesc",
+    type: "textarea",
+    label: "Default description",
+    admin: { tab: "SEO" },
+  },
+  {
+    name: "seoDefaultImage",
+    type: "upload",
+    label: "Default share image",
+    admin: { tab: "SEO" },
+  },
+];
+```
+
+The site endpoint (`GET /api/v1/sites/<site>`) resolves
+`seoDefaultImage` like the page's `seoImage`. `seoTitleTemplate` must
+contain `%s` once (a `refine` on the field's schema).
+
+## 3. The site's metadata
+
+`apps/gerardyabut/src/lib/seo.ts`, pure and unit-tested:
+
+```ts
+export function pageMetadata(
+  content: SeoContent, // seoTitle, seoDesc, seoImage, noindex, canonical, title, ...
+  site: CmsSite, // settings (with the SEO defaults) and domain
+  path: string, // "/" or "/about"
+): Metadata;
+```
+
+It returns `title`, `description`, `alternates.canonical` (the
+`canonical` field, else `domain + path`), `openGraph` (title,
+description, url, siteName, image with size and alt, `type: website`)
+and `twitter` (`summary_large_image` with an image, `summary`
+without), and `robots: { index: false }` for `noindex`.
+
+- The layout sets `metadataBase` from the site's `domain` and the
+  title template from `seoTitleTemplate` (falling back to today's
+  `%s | <name>`).
+- `page.tsx` (home) and `[slug]/page.tsx` call `pageMetadata`. The home
+  page's title is used as the whole title (`title.absolute`), not
+  through the template.
+- Draft Mode metadata comes from the draft, like the content, and is
+  always `noindex`.
+
+### Sitemap and robots
+
+- `app/sitemap.ts`: every published page except `noindex` ones, from
+  the pages list endpoint (page through it 100 at a time), with
+  `lastModified` from `updatedAt`. Home is `/`. The blog plan adds
+  posts.
+- `app/robots.ts`: on production (`VERCEL_ENV === "production"`, or no
+  `VERCEL_ENV` outside Vercel), allow all and point at the sitemap;
+  everywhere else, disallow all, so preview deployments stay out of
+  search results.
+- Both need absolute URLs, so both use the site's `domain`. With no
+  domain set, the sitemap is empty and robots has no `Sitemap:` line
+  (both log a warning), since a sitemap can't hold relative URLs.
+- The pages list endpoint gains `noindex` and `updatedAt` in its items
+  (it returns whole rows today; this pins them in its select).
+
+## 4. Search-result preview in the editor
+
+At the top of the SEO tab, a `SearchPreview` client component shows a
+mock search result: the site's domain and path, the title (through the
+site's title pattern) and the description, using the fallbacks from
+§1 as the user types. Under the title and description fields, a
+counter (`42 / 60`, `120 / 160`) turns to a warning colour past the
+limit. These are hints: nothing is refused for length.
+
+Mechanism: fields gain an optional `admin.maxLength` hint that the
+text and textarea controls show as a counter, and the form gains an
+optional `admin.tabHeader` slot per tab, where pages and SEO-enabled
+collections put `SearchPreview`. It reads the form's current values
+with an `input` listener on the form, so no field control changes
+shape.
+
+## 5. Redirects
+
+```prisma
+model Redirect {
+  id        String   @id @default(cuid())
+  siteId    String
+  site      Site     @relation(fields: [siteId], references: [id])
+  from      String   // a path: "/old-slug"
+  to        String   // a path: "/new-slug"
+  createdAt DateTime @default(now())
+
+  @@unique([siteId, from])
+}
+```
+
+- **Created on publish.** When a page that was published under one
+  slug is published under another (`savePage` with `_intent: publish`,
+  or publishing a draft that changed the slug), a redirect from the old
+  path to the new one is written in the same transaction.
+- **No chains, no loops.** Existing redirects pointing at the old path
+  are rewritten to point at the new one. A redirect whose `from` is now
+  a live page's path is deleted (the page wins). A redirect never
+  points at itself.
+- **Admin:** a Redirects page under the site (`sites:settings`
+  permission): the list, delete, and add one by hand (paths checked
+  with `safePreviewPath`'s rules: one leading `/`, no `//`, no scheme).
+- **Public endpoint:** `GET /api/v1/sites/<site>/redirects?path=/old`
+  answers `{ data: { to } }` or 404. Paths only, so it can't be used
+  as an open redirect to another domain.
+- **The site:** when `getPage` returns null, `[slug]/page.tsx` asks
+  the endpoint and calls `permanentRedirect(to)`; otherwise
+  `notFound()`. Cached like other fetches (60 seconds).
+- Deleting a page leaves its redirects alone (someone may re-create
+  the page); the admin list is where they're cleaned up.
+- Collection documents get redirects once they have paths on the site
+  (the blog plan): it reuses the same table and rules.
+
+## Phased build order
+
+1. **SEO fields.** `seoFields`, the `seo` collection flag (posts), the
+   page migration, page save and snapshots, `seoImage` resolved in the
+   page APIs, content check. Tests first: `seo.test.ts` (fields
+   appended, validation), `page-save.int.test.ts` (new columns saved,
+   bad media id refused), `api.int.test.ts` (resolved image).
+2. **Site defaults and the site's metadata.** `siteSeoFields` on every
+   site's settings, the site endpoint resolving the default image,
+   `seo.ts` in the site and its use in the layout and both page
+   routes. Tests first: `settings.test.ts` (template must hold `%s`),
+   `apps/gerardyabut/src/lib/seo.test.ts` (fallbacks, canonical,
+   noindex, cards).
+3. **Sitemap and robots.** `sitemap.ts`, `robots.ts`, the pages list
+   pinning `noindex` and `updatedAt`. Tests first: the URL list builder
+   and the robots rules as unit tests.
+4. **Search-result preview.** `admin.maxLength` counters,
+   `admin.tabHeader`, `SearchPreview`. Component tests first, then the
+   page editor's e2e spec checks the preview follows typing.
+5. **Redirects.** The model and migration, creation on publish, the
+   admin page, the public endpoint and the site's fallback. Tests
+   first: `redirects.int.test.ts` (created on slug change, chains
+   collapsed, a live page beats a redirect), the endpoint's
+   int test (404, path only), e2e for the admin page.
+
+## Open questions
+
+- Structured data (JSON-LD `Person` on the home page, `Article` on
+  posts): cheap to add once blog pages exist; left for that plan.
+- A per-page Open Graph image generated from the title
+  (`opengraph-image.tsx`) as the last fallback instead of the site
+  default: nice, not needed to start.
+- Whether projects ever get pages of their own. If they do, they set
+  `seo: true` and need nothing else from this plan.

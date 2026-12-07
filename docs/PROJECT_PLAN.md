@@ -33,6 +33,8 @@ and dark),
 library: portfolio sections in a developer-OS look, scoped theme),
 [SITE_PREVIEW_PLAN.md](SITE_PREVIEW_PLAN.md) (drafts previewed on the
 real site with Next.js Draft Mode),
+[SEO_PLAN.md](SEO_PLAN.md) (SEO fields on pages and posts, site
+defaults, sitemap, robots, search-result preview, redirects),
 [E2E_TESTING_PLAN.md](E2E_TESTING_PLAN.md) (design for Playwright
 e2e + visual regression testing),
 [PORTFOLIO_THEME_PLAN.md](PORTFOLIO_THEME_PLAN.md) (design for breaking
@@ -264,6 +266,11 @@ default sequence, not a locked contract.
     Depends on item 18 (drafts). The admin's Preview opens the draft on
     the real site through Next.js Draft Mode: a signed short-lived link,
     a per-site secret, and a draft endpoint that fails closed.
+21. SEO — design in [SEO_PLAN.md](SEO_PLAN.md), not started.
+    One set of SEO fields on pages and posts, site-wide defaults, the
+    portfolio's metadata, Open Graph cards, sitemap and robots, a
+    search-result preview in the editor, and redirects on slug change.
+    Blog pages on the site come right after, as their own plan.
 
 Reasoning for that order, and everything after it, follows.
 
