@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { verifyPreview } from "@custom-cms/preview";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { cleanupRbac, createRole } from "@/test/rbac-fixtures";
 import { createSite, deleteSites } from "@/test/site-fixtures";
 import { defineSite } from "./define";
 import { previewSecretEnv } from "./preview-api";
@@ -17,8 +18,24 @@ const secret = `secret-${randomUUID()}`;
 let a = { id: "", slug: "" };
 let sites: Record<string, ReturnType<typeof defineSite>> = {};
 const made = { user: "", page: "", home: "", project: "", post: "" };
+// The seed grants pages:edit and projects:edit; CI's database isn't
+// seeded, so they're created here when missing (and only then removed).
+const needed = ["pages:edit", "projects:edit"];
+const createdKeys: string[] = [];
+let editor: string[] = [];
+let viewer: string[] = [];
 
 beforeAll(async () => {
+  for (const key of needed) {
+    if (!(await prisma.permission.findUnique({ where: { key } }))) {
+      await prisma.permission.create({
+        data: { key, label: key, group: "test" },
+      });
+      createdKeys.push(key);
+    }
+  }
+  editor = [await createRole(needed)];
+  viewer = [await createRole()];
   a = await createSite();
   await prisma.site.update({
     where: { id: a.id },
@@ -61,10 +78,8 @@ afterAll(async () => {
   delete process.env[previewSecretEnv(a.slug)];
   await deleteSites([a.id]);
   await prisma.user.delete({ where: { id: made.user } });
+  await cleanupRbac([...editor, ...viewer], createdKeys);
 });
-
-const editor = ["editor"];
-const viewer = ["viewer"];
 
 async function linkPath(location: string) {
   const url = new URL(location);
