@@ -34,6 +34,8 @@ test.describe("redirects", () => {
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page).toHaveURL(/\/pages\/(?!new$)[^/]+$/);
     await publish(page);
+    // A fresh form, so the rename below can't race the publish's refresh.
+    await page.reload();
 
     // A saved slug is locked behind Unlock (docs/ADMIN_UI_PLAN.md §4).
     await page.getByRole("button", { name: "Unlock" }).click();
@@ -46,6 +48,43 @@ test.describe("redirects", () => {
     await page.goto("/admin/sites/gerardyabut/redirects");
     const row = page.getByRole("row").filter({ hasText: `/${oldSlug}` });
     await expect(row).toContainText(`/${newSlug}`);
+  });
+
+  // docs/BLOG_PLAN.md §5: posts too, at their address on the site.
+  test("renaming a live post redirects its old /blog address", async ({
+    page,
+  }) => {
+    const stamp = Date.now();
+    const oldSlug = `e2e-old-post-${stamp}`;
+    const newSlug = `e2e-new-post-${stamp}`;
+
+    await loginAndWait(page, "editor");
+    await page.goto("/admin/sites/gerardyabut/c/posts/new");
+    await page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(`E2E ${oldSlug}`);
+    await page.getByLabel("Slug").fill(oldSlug);
+    await page.getByLabel("Body").fill("Written by the e2e suite.");
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(/\/c\/posts\/(?!new$)[^/]+$/);
+    await publish(page);
+    // A fresh form, so the rename below can't race the publish's refresh.
+    await page.reload();
+
+    // The search preview shows the post's address on the site.
+    await page.getByRole("tab", { name: "SEO" }).click();
+    await expect(page.getByText(`/blog/${oldSlug}`)).toBeVisible();
+    await page.getByRole("tab", { name: "Content" }).click();
+
+    const unlock = page.getByRole("button", { name: "Unlock" });
+    if (await unlock.isVisible()) await unlock.click();
+    await page.getByLabel("Slug").fill(newSlug);
+    await publish(page);
+
+    const response = await page.request.get(api(`/blog/${oldSlug}`));
+    expect(await response.json()).toEqual({
+      data: { to: `/blog/${newSlug}` },
+    });
   });
 
   test("editor adds and deletes a redirect by hand", async ({ page }) => {

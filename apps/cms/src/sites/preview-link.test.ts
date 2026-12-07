@@ -3,7 +3,8 @@
 
 import { verifyPreview } from "@custom-cms/preview";
 import { describe, expect, it } from "vitest";
-import { pagePath, previewUrl } from "./preview-link";
+import { defineSite } from "./define";
+import { documentPathPrefix, pagePath, previewUrl } from "./preview-link";
 
 describe("pagePath", () => {
   it("is / for the home page and /<slug> otherwise", () => {
@@ -42,5 +43,28 @@ describe("previewUrl", () => {
     expect(
       await previewUrl({ ...base, domain: "https://a.dev", secret: undefined }),
     ).toBeNull();
+  });
+});
+
+// docs/BLOG_PLAN.md §5: the editor's search preview shows a document at
+// its address on the site, from the site's preview map.
+describe("documentPathPrefix", () => {
+  const site = defineSite({
+    slug: "s",
+    name: "S",
+    collections: ["posts", "projects", "categories"],
+    preview: {
+      posts: (data) => `/blog/${String(data.slug)}`,
+      projects: () => "/",
+    },
+  });
+
+  it("is the map's path before the slug", () => {
+    expect(documentPathPrefix(site, "posts")).toBe("/blog/");
+  });
+
+  it("falls back to /<collection>/ when the path doesn't end in the slug", () => {
+    expect(documentPathPrefix(site, "projects")).toBe("/projects/");
+    expect(documentPathPrefix(site, "categories")).toBe("/categories/");
   });
 });

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FieldLayout } from "@/components/admin/EditView";
 import { requireSiteCollection } from "@/sites/admin";
 import { siteHref } from "@/sites/nav";
+import { documentPathPrefix } from "@/sites/preview-link";
 import { findSiteId } from "@/sites/site";
 import { createDocumentAction } from "../actions";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
@@ -41,7 +42,7 @@ export default async function NewDocument({
   const tabHeaders = await seoTabHeaders(site, config.fields, {
     titleField: config.titleField,
     slugField: config.slugField,
-    pathPrefix: `/${slug}/`,
+    pathPrefix: documentPathPrefix(site, slug, config.slugField),
   });
   // The site is bound here, never read from the form (MULTI_SITE_PLAN §3).
   const createThisDocument = createDocumentAction.bind(null, site.slug, slug);

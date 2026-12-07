@@ -273,8 +273,8 @@ default sequence, not a locked contract.
     portfolio's metadata, Open Graph cards, sitemap and robots, a
     search-result preview in the editor, and redirects on slug change.
     Blog pages on the site come right after, as their own plan.
-22. Blog — design in [BLOG_PLAN.md](BLOG_PLAN.md), not started. Depends on
-    item 21. Posts on the portfolio at `/blog` and `/blog/<slug>`, their
+22. ~~Blog~~ — done, 2026-12-07 (#119-#124). Design in [BLOG_PLAN.md](BLOG_PLAN.md).
+    Depends on item 21. Posts on the portfolio at `/blog` and `/blog/<slug>`, their
     body as Markdown, newest first through a new `sort` list option, in
     the sitemap and an RSS feed, previewable as drafts, and redirected
     when their slug changes.
@@ -663,6 +663,7 @@ itself later is still an open question, not a decision made.
 - **With `@prisma/adapter-pg`, a unique-constraint error (`P2002`) has no `meta.target`.** The usual way to tell which field collided is missing; the only trace is the constraint name under `meta.driverAdapterError.cause.constraint.index` (e.g. `Role_slug_key`). `toFormState` in `src/lib/form-errors.ts` reads the field from there.
 - **React 19 resets a form after every action it runs, including a failed one,** so a `<form action>` wipes what the editor typed exactly when the server rejects it. `ActionForm` submits through `onSubmit` + `preventDefault()` + `startTransition` instead, but still sets `action`: without it React renders none of the hidden progressive-enhancement fields, which the RBAC replay test (SECURITY_REVIEW #1) relies on to call the action directly as a viewer.
 - **Next renders its own `role="alert"` element (the route announcer)** on every page, so `getByRole("alert")` finds two. Scope form-error assertions: `getByRole("main").getByRole("alert")`.
+- **Editing a form again right after a publish can race its refresh.** An e2e test that published, then filled the slug and published again sometimes sent the old slug: the first publish's re-render reset the field after the fill. `e2e/redirects.spec.ts` reloads the editor between the two publishes; do the same in any test that edits a form twice.
 - **Next 16's `error.tsx` gets `retry`, not `reset`.** Older examples (and training data) use `reset`; the bundled docs under `node_modules/next/dist/docs/` are the source of truth here, as `apps/cms/AGENTS.md` warns.
 
 ---

@@ -14,6 +14,7 @@ import {
   addRedirect,
   deleteRedirect,
   listRedirects,
+  recordDocumentPublish,
   redirectResponse,
 } from "./redirects";
 
@@ -153,5 +154,74 @@ describe("redirectResponse", () => {
         )
       ).status,
     ).toBe(404);
+  });
+});
+
+// docs/BLOG_PLAN.md §5: a live post published under a new slug redirects
+// its old address, with paths from the site's preview map. Documents
+// whose address doesn't follow their slug (projects, at /) get none.
+describe("redirects on a document's publish", () => {
+  let docSite: Site;
+  let docSites: Record<string, ReturnType<typeof defineSite>> = {};
+
+  beforeAll(async () => {
+    docSite = await createSite();
+    docSites = {
+      [docSite.slug]: defineSite({
+        slug: docSite.slug,
+        name: "D",
+        collections: ["posts", "projects", "categories"],
+        preview: {
+          posts: (data) => `/blog/${String(data.slug)}`,
+          projects: () => "/",
+        },
+      }),
+    };
+  });
+
+  afterAll(async () => {
+    await deleteSites([docSite.id]);
+  });
+
+  const publish = (
+    collection: string,
+    before: { slug: string; status: "DRAFT" | "PUBLISHED" },
+    slug: string,
+  ) =>
+    prisma.$transaction((tx) =>
+      recordDocumentPublish(
+        tx,
+        docSite.id,
+        collection,
+        { data: { slug: before.slug }, status: before.status },
+        { slug },
+        { sites: docSites },
+      ),
+    );
+
+  async function docPairs() {
+    return (await listRedirects(docSite.id))
+      .map((r) => `${r.from} -> ${r.to}`)
+      .sort();
+  }
+
+  it("follows a live post's slug through the site's map, collapsing chains", async () => {
+    await publish("posts", { slug: "a", status: "PUBLISHED" }, "b");
+    expect(await docPairs()).toEqual(["/blog/a -> /blog/b"]);
+    await publish("posts", { slug: "b", status: "PUBLISHED" }, "c");
+    expect(await docPairs()).toEqual([
+      "/blog/a -> /blog/c",
+      "/blog/b -> /blog/c",
+    ]);
+    // A post published at an address that redirects: the post wins.
+    await publish("posts", { slug: "new", status: "DRAFT" }, "a");
+    expect(await docPairs()).toEqual(["/blog/b -> /blog/c"]);
+  });
+
+  it("leaves none for a never-live post, a project, or an unmapped collection", async () => {
+    await publish("posts", { slug: "x", status: "DRAFT" }, "y");
+    await publish("projects", { slug: "p", status: "PUBLISHED" }, "q");
+    await publish("categories", { slug: "c1", status: "PUBLISHED" }, "c2");
+    expect(await docPairs()).toEqual(["/blog/b -> /blog/c"]);
   });
 });
